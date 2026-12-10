@@ -1,0 +1,35 @@
+// TEMPLATE. Copy to src/themes/<id>.theme.ts (drop the .txt), fill every field, then run `bun run test`.
+// The file name must be exactly `<id>.theme.ts`. Nothing else to register: the registry finds the file.
+// Rules (spec §18): flat terminal colours, used like an ANSI palette. No gradients, glow or translucency.
+// The one exception (spec §22): a Theme may name a background picture with `wallpaper` below; its panels are then translucent.
+import { defineTheme } from './types'
+
+export default defineTheme({
+  // Lowercase letters, digits and "-". Same as the file name. `:theme <id>` takes this.
+  id: 'my-theme',
+  // Shown in pickers.
+  name: 'My Theme',
+  // 'monkale-fm' for your own palette. For a palette adapted from another project, name its author and fill
+  // `source` and `license` below (the contract test fails without them).
+  author: 'monkale-fm',
+  // source: 'https://github.com/owner/repo',
+  // license: 'MIT',
+  // true when bg is darker than fg.
+  dark: true,
+  // Position in pickers and in `t`/`T` cycling. Lower first. Leave out to sort last.
+  // order: 160,
+  tokens: {
+    bg: '#000000', // page and canvas background
+    surface: '#101010', // panels, inputs, status line: a step away from bg
+    fg: '#d0d0d0', // normal text: contrast with bg at least 4.5
+    muted: '#808080', // dim text (ANSI faint): contrast with bg at least 3.0, below fg
+    accent: '#ff00aa', // playing item, focus, the one primary button: contrast with bg at least 3.0
+    accent2: '#00ddff', // titles and live data: contrast with bg at least 3.0
+    warn: '#ffcc00', // caution: contrast with bg at least 3.0
+    error: '#ff3355', // error: contrast with bg at least 3.0
+    // border: '#3a3a3a', // 1 px box lines. Optional: derived from bg, accent and muted. Contrast with bg above 1.6 and below muted.
+  },
+  // Optional: a background picture. `scene` is a procedural scene id from src/ui/wallpaper/scenes/, `panelAlpha` is the surface opacity over it
+  // (0.72 to 0.85), `dim` the default darkening. The tests check fg, muted and accent on the panel over black and over white. See sakura.theme.ts.
+  // wallpaper: { scene: 'sakura-dusk', panelAlpha: 0.78, dim: 0.25 },
+})

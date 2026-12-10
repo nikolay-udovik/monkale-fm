@@ -1,0 +1,19 @@
+legacy
+node_modules
+dist
+.release/*
+!.release/history.log
+*.log
+!.release/history.log
+.lab/
+.env.local
+.env
+
+# crash core dumps
+/core.[0-9]*
+
+# Claude Code worktrees (forked sessions)
+/.claude/worktrees/
+
+# Local planning notes: not part of the source
+/.scratch/

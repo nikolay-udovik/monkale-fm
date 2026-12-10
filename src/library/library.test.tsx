@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { render } from 'preact'
+import { act } from 'preact/test-utils'
+import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, history, listeners, nowPlaying, results, settings } from '../core/store'
+import type { Station } from '../core/types'
+
+import { LIBRARY_FILTERS, defaultFilter, defaultPage, filterStations, libraryFilter, libraryList, stepFilter } from './state'
+import { LibraryView } from './LibraryView'
+import { dispatchKey } from '../ui/keymap'
+
+
+const st = (uuid: string, extra: Partial<Station> = {}): Station => ({ uuid, name: `Station ${uuid}`, url: `https://${uuid}.example/s`, tags: ['jazz'], countrycode: 'DE', ...extra })
+const key = (k: string, extra: object = {}) => ({ key: k, ctrl: false, shift: false, alt: false, meta: false, count: 1, ...extra })
+
+describe('filter helpers', () => {
+  it('offers only Favorites and Recent: no Live', () => {
+    expect(LIBRARY_FILTERS.map((f) => `${f.glyph} ${f.label}`)).toEqual(['♥ Favorites', '⟲ Recent'])
+  })
+  it('steps and wraps', () => {
+    expect(stepFilter('favorites', 1)).toBe('recent')
+    expect(stepFilter('recent', 1)).toBe('favorites')
+    expect(stepFilter('favorites', -1)).toBe('recent')
+  })
+  it('opens on Library only when there is something in it', () => {
+    expect(defaultPage(0, 0)).toBe('discover')
+    expect(defaultPage(1, 0)).toBe('library')
+    expect(defaultPage(0, 3)).toBe('library')
+    expect(defaultFilter(2, 5)).toBe('favorites')
+    expect(defaultFilter(0, 5)).toBe('recent')
+    expect(defaultFilter(0, 0)).toBe('favorites')
+  })
+})
+
+describe('filterStations', () => {
+  const favs = [{ station: st('f1'), addedAt: 1 }, { station: st('f2'), addedAt: 2 }]
+  const hist = [{ station: st('h2'), playedAt: 20 }, { station: st('h1'), playedAt: 10 }]
+  it('Favorites keeps the saved order', () => {
+    expect(filterStations('favorites', favs, hist).map((s) => s.uuid)).toEqual(['f1', 'f2'])
+  })
+  it('Recent keeps History order, newest first', () => {
+    expect(filterStations('recent', favs, hist).map((s) => s.uuid)).toEqual(['h2', 'h1'])
+  })
+})
+
+describe('Library page', () => {
+  let root: HTMLElement
+  beforeEach(() => {
+    ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    cursors.value = {}
+    activeTab.value = 'library'
+    libraryFilter.value = 'favorites'
+    favorites.value = [{ station: st('f1'), addedAt: 1 }, { station: st('f2'), addedAt: 2 }]
+    history.value = [{ station: st('h1'), playedAt: Date.now() - 5 * 60_000 }]
+    listeners.value = []
+    results.value = []
+    nowPlaying.value = { ...IDLE_NOW_PLAYING }
+    settings.value = { ...settings.value, socialEnabled: false }
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    act(() => render(<LibraryView />, root))
+  })
+  afterEach(() => {
+    act(() => render(null, root))
+    root.remove()
+  })
+
+  const chips = () => [...root.querySelectorAll('.mr-subtab')]
+  const bar = () => root.querySelector('.mr-subtabs')!
+  it('has the shared sub-tab bar with counts, Favorites on, and no Live tab', () => {
+    expect(chips().map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['[ ♥ Favorites 2 ]', '[ ⟲ Recent 1 ]'])
+    expect(root.textContent).not.toContain('Live')
+    expect(chips()[0]!.getAttribute('aria-selected')).toBe('true')
+    expect(chips()[0]!.classList.contains('is-on')).toBe(true)
+    expect(root.querySelectorAll('.mr-row').length).toBe(2)
+  })
+  it('the bar is the first thing on the page, with the [ and ] keys declared on its arrows', () => {
+    expect(root.querySelector('.lib')!.firstElementChild).toBe(bar())
+    expect([...bar().querySelectorAll('[data-key]')].map((k) => k.getAttribute('data-key'))).toEqual(['[', ']'])
+    expect(bar().querySelector('.mr-kbd')).toBeNull()
+  })
+  it('clicking a tab switches the list; Recent shows relative time', () => {
+    act(() => (chips()[1] as HTMLButtonElement).click())
+    expect(libraryFilter.value).toBe('recent')
+    expect([...root.querySelectorAll('.mr-row .c-name')].map((n) => n.textContent)).toEqual(['Station h1'])
+    expect(root.querySelector('.c-extra')?.textContent).toBe('5m ago')
+  })
+  it('] and [ step the tabs and reset the cursor; h/l no longer switch', () => {
+    act(() => void dispatchKey(key(']')))
+    expect(libraryFilter.value).toBe('recent')
+    act(() => void dispatchKey(key(']')))
+    expect(libraryFilter.value).toBe('favorites')
+    act(() => void dispatchKey(key('[')))
+    expect(libraryFilter.value).toBe('recent')
+    act(() => void dispatchKey(key('l')))
+    expect(libraryFilter.value).toBe('recent')
+    act(() => void dispatchKey(key('h')))
+    expect(libraryFilter.value).toBe('recent')
+  })
+  it('libraryList follows the filter', () => {
+    expect(libraryList.value.map((s) => s.uuid)).toEqual(['f1', 'f2'])
+    libraryFilter.value = 'recent'
+    expect(libraryList.value.map((s) => s.uuid)).toEqual(['h1'])
+  })
+
+  it('an empty Favorites list says how to add one', () => {
+    favorites.value = []
+    act(() => render(<LibraryView />, root))
+    expect(root.textContent).toContain('No Favorites yet')
+  })
+})

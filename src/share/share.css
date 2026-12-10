@@ -1,0 +1,15 @@
+/* Share sheet. Theme variables only. */
+.mr-share { display: flex; flex-direction: column; gap: 0.9em; }
+.mr-share__name { font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }
+.mr-share__link { display: flex; gap: 1ch; align-items: stretch; min-width: 0; }
+.mr-share__input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); padding: 0.15em 1ch; }
+.mr-share__input:focus { border-color: var(--accent); }
+.mr-share__qr-wrap { display: grid; justify-content: center; overflow: auto; max-height: 52vh; }
+.mr-share__qr {
+  margin: 0; padding: 0.5em 1ch; font-family: var(--font); font-size: var(--fs); line-height: 1;
+  background: var(--fg); color: var(--bg); width: max-content; user-select: all;
+}
+.mr-share__actions { display: flex; flex-wrap: wrap; gap: 1.5ch; align-items: baseline; }
+.mr-share__btn { font: inherit; background: transparent; border: 1px solid var(--border); padding: 0.1em 1.2ch; cursor: pointer; color: var(--accent); }
+html.is-mobile .mr-share__btn { min-height: 44px; padding: 0 14px; }
+html.is-mobile .mr-share__input { min-height: 44px; }

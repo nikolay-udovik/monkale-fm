@@ -1,0 +1,168 @@
+// "I'm feeling lucky" in Discover: pick a random music Station with a map location and a high bitrate, play it, and take the
+// map to it (the same fly-to and selection as Live). The Listener stays on Discover. Entry points: the `[ ⚄ lucky ]` button
+// in the query bar, the `L` key, and `:lucky [query]`.
+import { batch, signal } from '@preact/signals'
+import { playStation, unlockAudio } from '../audio'
+import { flagEmoji } from '../core/flags'
+import { log } from '../core/log'
+import { activeTab, lastQuery, nowPlaying, results, setCursor, setStatus } from '../core/store'
+import type { Station } from '../core/types'
+import { fetchLuckyPool, LUCKY_RECENT, pickLucky } from '../search/lucky'
+import { haversineKm } from '../search/geo'
+import { kbps } from '../ui/format'
+import { mobile } from '../ui/mobile'
+import type { Place } from './geobin'
+import { discoverList, discoverRegion, discoverView, leaveSearching, mapView, mobilePane, moveTo, placeList, selectedUuid, setDiscoverView, setRegion, settledView } from './map/state'
+
+/** Plays tried after the first one fails (an error, or no audio) before the press gives up. */
+export const LUCKY_RETRIES = 3
+/** A play that has neither started nor failed after this long counts as failed (the ladder itself gives up at about 7 s). */
+export const LUCKY_PLAY_TIMEOUT_MS = 10_000
+/** The map zoom a pick flies to (Live uses the same: a region around the Station). */
+export const LUCKY_ZOOM = 6
+/** A populated place this close to the Station names its city. */
+const CITY_KM = 60
+
+export const NO_LUCKY = 'no lucky Station found · try again'
+
+/** Uuids of the last picks, newest last. Kept for the session only. */
+const recent: string[] = []
+export const luckyRecent = (): readonly string[] => recent
+
+export function resetLucky(): void {
+  recent.length = 0
+  seq++
+  luckyBusy.value = false
+}
+
+/** A press is running (fetching or trying to play). */
+export const luckyBusy = signal(false)
+let seq = 0
+
+function remember(uuid: string): void {
+  const i = recent.indexOf(uuid)
+  if (i >= 0) recent.splice(i, 1)
+  recent.push(uuid)
+  while (recent.length > LUCKY_RECENT) recent.shift()
+}
+
+/** The nearest populated place within CITY_KM of the Station, by name. */
+export function nearestCity(places: readonly Place[] | null, at: { lat: number; lon: number }): string {
+  if (!places) return ''
+  let best = ''
+  let bestKm = CITY_KM
+  for (const p of places) {
+    if (Math.abs(p.lat - at.lat) > 1) continue
+    const km = haversineKm(at, p)
+    if (km < bestKm) {
+      bestKm = km
+      best = p.name
+    }
+  }
+  return best
+}
+
+/** `⚄ feeling lucky · 🇩🇪 Name · Berlin · 256k`: the city, else the region or country; each part only when known. */
+export function luckyLine(st: Station, places: readonly Place[] | null = placeList.peek()): string {
+  const flag = flagEmoji(st.countrycode)
+  const where = (st.geo ? nearestCity(places, st.geo) : '') || st.state || st.country || ''
+  return ['⚄ feeling lucky', `${flag ? `${flag} ` : ''}${st.name.trim() || '(unnamed)'}`, where, kbps(st.bitrate)].filter(Boolean).join(' · ')
+}
+
+/**
+ * Bring a pick into sight, like selecting a Station in Live: the filter column closes, the map flies to the Station (and the
+ * phone shows the Map pane), its marker is selected, and its row is selected: at the top of the list when it was not there.
+ */
+export function showLucky(st: Station): boolean {
+  let inserted = false
+  batch(() => {
+    if (discoverView.peek() !== 'search') setDiscoverView('search')
+    leaveSearching()
+    if (discoverRegion.peek() === 'query') setRegion('list')
+    if (mobile.peek()) mobilePane.value = 'map'
+    if (!results.peek().some((s) => s.uuid === st.uuid)) {
+      results.value = [st, ...results.peek()]
+      inserted = true
+    }
+    if (st.geo) {
+      const v = mapView.peek()
+      moveTo({ zoom: Math.max(v.zoom, LUCKY_ZOOM), lat: st.geo.lat, lon: st.geo.lon })
+      // The list follows the map once it settles; settle now so the row is found in the list the map will show.
+      settledView.value = mapView.peek()
+    }
+    selectedUuid.value = st.uuid
+    const i = discoverList.peek().findIndex((s) => s.uuid === st.uuid)
+    if (i >= 0) setCursor('discover', i)
+  })
+  return inserted
+}
+
+/** Play `st` and say whether it started. A newer press, or the Listener choosing another Station, ends this one (`null`). */
+async function tryPlay(st: Station, mine: number): Promise<boolean | null> {
+  const list = results.peek()
+  const index = list.findIndex((s) => s.uuid === st.uuid)
+  const queue = index >= 0 ? { source: 'search' as const, list: list.slice(0, 200), index: Math.min(index, 199) } : { source: 'search' as const, list: [st], index: 0 }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<void>((r) => (timer = setTimeout(r, LUCKY_PLAY_TIMEOUT_MS)))
+  try {
+    await Promise.race([playStation(st, queue), timeout])
+  } catch {
+    /* the engine reports its own errors through nowPlaying */
+  } finally {
+    clearTimeout(timer)
+  }
+  if (mine !== seq) return null
+  const np = nowPlaying.peek()
+  if (np.station?.uuid !== st.uuid) return null
+  return np.state === 'playing' || np.state === 'reconnecting'
+}
+
+/**
+ * One press. `extra` narrows the search on screen (`:lucky jazz`). Returns the Station that plays, or null when none was
+ * found, none played after LUCKY_RETRIES more tries, or a newer press took over.
+ */
+export async function feelLucky(extra = ''): Promise<Station | null> {
+  const mine = ++seq
+  luckyBusy.value = true
+  const query = [lastQuery.peek(), extra].map((s) => s.trim()).filter(Boolean).join(' ')
+  try {
+    activeTab.value = 'discover'
+    unlockAudio() // inside the key press or click: the audio context may start
+    setStatus('⚄ feeling lucky…')
+    const avoid = new Set([...recent, ...(nowPlaying.peek().station ? [nowPlaying.peek().station!.uuid] : [])])
+    let pool: Station[]
+    try {
+      pool = (await fetchLuckyPool(query, avoid)).pool
+    } catch (e) {
+      if (mine !== seq) return null
+      log('search', `request failed: ${e instanceof Error ? e.message : String(e)}`, 'warn')
+      setStatus('lucky: the directory is unreachable · try again', 'error')
+      return null
+    }
+    if (mine !== seq) return null
+    let tried = 0
+    while (tried < 1 + LUCKY_RETRIES) {
+      const st = pickLucky(pool)
+      if (!st) break
+      tried++
+      pool = pool.filter((s) => s !== st)
+      remember(st.uuid)
+      const inserted = showLucky(st)
+      setStatus(luckyLine(st))
+      log('search', `try ${tried}: ${st.name} (${st.bitrate}k ${st.codec})`)
+      const ok = await tryPlay(st, mine)
+      if (ok === null) return null
+      if (ok) {
+        setStatus(luckyLine(st), 'ok')
+        return st
+      }
+      if (inserted) results.value = results.peek().filter((s) => s.uuid !== st.uuid) // it did not play: leave the list as it was
+    }
+    if (mine !== seq) return null
+    if (tried === 0) setStatus(NO_LUCKY, 'warn')
+    else setStatus('lucky: no Station played · try again', 'error')
+    return null
+  } finally {
+    if (mine === seq) luckyBusy.value = false
+  }
+}

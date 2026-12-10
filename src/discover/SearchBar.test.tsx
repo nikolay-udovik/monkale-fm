@@ -1,0 +1,260 @@
+// The query bar: autocomplete, chips, history, saved searches (spec §26).
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'preact'
+import { act } from 'preact/test-utils'
+import { lastQuery, savedSearches, results } from '../core/store'
+
+const runSearch = vi.hoisted(() => vi.fn(async (_q: string) => {}))
+vi.mock('../search', async (orig) => ({ ...(await orig<object>()), runSearch }))
+vi.hoisted(() => {
+  globalThis.fetch = () => Promise.reject(new TypeError('offline'))
+})
+
+import { SearchBar, chipsToShow } from './SearchBar'
+import { queryHistory } from './searches'
+import { leaveSearching, queryFocus, searching, setRegion } from './map/state'
+import { vocab } from '../search/vocab'
+import type { Vocab } from '../search/suggest'
+
+const e = (value: string, count: number, label = value) => ({ value, label, count })
+const V: Vocab = {
+  tags: [e('jazz', 1423), e('jalisco', 74), e('smooth jazz', 245)],
+  countries: [e('DE', 6642, 'Germany'), e('AT', 400, 'Austria')],
+  languages: [e('german', 5000)],
+  codecs: [e('mp3', 20000), e('aac', 8000)],
+}
+
+describe('SearchBar', () => {
+  let root: HTMLElement
+  const input = () => root.querySelector('.dc-query__input') as HTMLInputElement
+  const sugs = () => [...root.querySelectorAll('.dc-sug')].map((b) => b.textContent)
+  const chips = () => [...root.querySelectorAll('.dc-chips__set .dc-fchip')].map((c) => c.textContent)
+  const key = (k: string, extra: KeyboardEventInit = {}) => act(() => void input().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra })))
+  const type = (text: string) =>
+    act(() => {
+      input().value = text
+      input().setSelectionRange(text.length, text.length)
+      input().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const focus = () => act(() => setRegion('query'))
+
+  beforeEach(() => {
+    localStorage.clear()
+    runSearch.mockClear()
+    vocab.value = V
+    lastQuery.value = ''
+    savedSearches.value = []
+    queryHistory.value = []
+    results.value = []
+    leaveSearching()
+    setRegion('list')
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    act(() => render(<SearchBar />, root))
+  })
+  afterEach(() => {
+    act(() => render(null, root))
+    root.remove()
+    setRegion('list')
+    queryFocus.value = false
+  })
+
+  describe('autocomplete', () => {
+    it('#ja lists tags with their counts', () => {
+      focus()
+      type('#ja')
+      expect(sugs()).toEqual(['#jazz1,423', '#jalisco74', '#smooth jazz245'])
+    })
+
+    it('shows nothing while the input is not focused', () => {
+      type('#ja')
+      expect(sugs()).toEqual([])
+    })
+
+    it('↓ highlights, Tab and Enter accept the highlighted one', () => {
+      focus()
+      type('#ja')
+      key('ArrowDown')
+      expect(root.querySelector('.dc-sug.is-sel')?.textContent).toContain('#jazz')
+      key('ArrowDown')
+      key('Tab')
+      expect(input().value).toBe('#jalisco ')
+      expect(runSearch).not.toHaveBeenCalled()
+      type('#jalisco cc:a')
+      expect(sugs()[0]).toContain('Austria')
+      key('ArrowDown')
+      key('Enter')
+      expect(input().value).toBe('#jalisco cc:AT ')
+      expect(runSearch).not.toHaveBeenCalled()
+    })
+
+    it('Tab with nothing highlighted accepts the first suggestion', () => {
+      focus()
+      type('#ja')
+      key('Tab')
+      expect(input().value).toBe('#jazz ')
+    })
+
+    it('plain Enter, with no suggestion highlighted, runs the search', () => {
+      focus()
+      type('#ja')
+      key('Enter')
+      expect(runSearch).toHaveBeenCalledWith('#ja')
+      expect(input().value).toBe('#ja')
+    })
+
+    it('Esc leaves the input at once (the list closes with it)', () => {
+      focus()
+      type('#ja')
+      key('Escape')
+      expect(sugs()).toEqual([])
+      expect(queryFocus.value).toBe(false)
+    })
+
+    it('clicking a suggestion accepts it', () => {
+      focus()
+      type('codec:')
+      act(() => void (root.querySelectorAll('.dc-sug')[1] as HTMLButtonElement).click())
+      expect(input().value).toBe('codec:aac ')
+    })
+
+    it('Tab with no suggestions still moves to the next pane', () => {
+      focus()
+      type('jazz')
+      key('Tab')
+      expect(queryFocus.value).toBe(false)
+    })
+  })
+
+  describe('filter chips', () => {
+    it('show the parsed filters, not the plain words', () => {
+      focus()
+      type('jazz fm #lounge cc:DE ')
+      expect(chips()).toEqual(['#lounge×', '🇩🇪 cc:DE×'])
+    })
+
+    it('the token being typed is not a chip yet', () => {
+      focus()
+      type('#lounge #ja')
+      expect(chips()).toEqual(['#lounge×'])
+    })
+
+    it('× removes the chip from the query and searches again', () => {
+      lastQuery.value = ''
+      focus()
+      type('jazz #lounge cc:DE ')
+      act(() => void (root.querySelectorAll('.dc-fchip__x')[0] as HTMLButtonElement).click())
+      expect(runSearch).toHaveBeenCalledWith('jazz cc:DE')
+      expect(input().value).toBe('jazz cc:DE')
+    })
+
+    it('Backspace on an empty input removes the last chip of the query that is showing', () => {
+      act(() => void (lastQuery.value = '#jazz cc:DE'))
+      focus()
+      type('')
+      expect(chips()).toEqual(['#jazz×', '🇩🇪 cc:DE×'])
+      key('Backspace')
+      expect(runSearch).toHaveBeenLastCalledWith('#jazz')
+      expect(input().value).toBe('#jazz')
+    })
+
+    it('Backspace in a non-empty input is just editing', () => {
+      focus()
+      type('#a')
+      key('Backspace')
+      expect(runSearch).not.toHaveBeenCalled()
+    })
+
+    it('chipsToShow: the draft while there is one, else the query that is showing', () => {
+      expect(chipsToShow('#a', '#b').chips.map((c) => c.raw)).toEqual(['#a'])
+      expect(chipsToShow('', '#b').source).toBe('active')
+      expect(chipsToShow('  ', '#b').chips.map((c) => c.raw)).toEqual(['#b'])
+    })
+  })
+
+  describe('history', () => {
+    it('↑ and ↓ on an empty input walk the last queries', () => {
+      queryHistory.value = ['a', 'b', 'c']
+      focus()
+      type('')
+      key('ArrowUp')
+      expect(input().value).toBe('c')
+      key('ArrowUp')
+      expect(input().value).toBe('b')
+      key('ArrowDown')
+      expect(input().value).toBe('c')
+      key('ArrowDown')
+      expect(input().value).toBe('')
+    })
+
+    it('does nothing on a non-empty input, and ↓ on an empty one that is not walking', () => {
+      queryHistory.value = ['a']
+      focus()
+      type('x')
+      key('ArrowUp')
+      expect(input().value).toBe('x')
+      type('')
+      key('ArrowDown')
+      expect(input().value).toBe('')
+    })
+
+    it('a search is remembered (newest last, no repeats)', () => {
+      focus()
+      type('jazz')
+      key('Enter')
+      focus()
+      type('rock')
+      key('Enter')
+      focus()
+      type('jazz')
+      key('Enter')
+      expect(queryHistory.value).toEqual(['rock', 'jazz'])
+      expect(JSON.parse(localStorage.getItem('mr:v1:qhist') ?? '[]')).toEqual(['rock', 'jazz'])
+    })
+  })
+
+  describe('saved searches', () => {
+    it('show as a saved: row; clicking one runs it', () => {
+      savedSearches.value = [
+        { name: 'german jazz', query: '#jazz cc:DE' },
+        { name: 'hi-fi', query: 'br>=256' },
+      ]
+      act(() => render(<SearchBar />, root))
+      expect(root.querySelector('.dc-chips__saved')?.textContent).toBe('saved:german jazzhi-fi')
+      act(() => void (root.querySelectorAll('.dc-fchip--saved')[0] as HTMLButtonElement).click())
+      expect(runSearch).toHaveBeenCalledWith('#jazz cc:DE')
+      expect(input().value).toBe('#jazz cc:DE')
+    })
+
+    it('no row while there are none', () => {
+      expect(root.querySelector('.dc-chips')).toBeNull()
+    })
+  })
+
+  describe('searching mode (spec §27)', () => {
+    it('focusing or typing enters it; Esc leaves it and keeps the results', () => {
+      expect(searching.value).toBe(false)
+      focus()
+      expect(searching.value).toBe(true)
+      results.value = [{ uuid: 'a', name: 'A', url: 'https://a.example/s', tags: [] }]
+      key('Escape')
+      expect(searching.value).toBe(false)
+      expect(queryFocus.value).toBe(false)
+      expect(results.value.length).toBe(1)
+    })
+
+    it('typing alone enters it', () => {
+      type('jazz')
+      expect(searching.value).toBe(true)
+    })
+
+    it('Enter runs the search and stays in searching mode (the column stays for filtering)', () => {
+      focus()
+      type('jazz')
+      key('Enter')
+      expect(runSearch).toHaveBeenCalledWith('jazz')
+      expect(searching.value).toBe(true)
+      expect(queryFocus.value).toBe(false)
+    })
+  })
+})

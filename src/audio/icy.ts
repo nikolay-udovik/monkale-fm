@@ -1,0 +1,278 @@
+// ICY (Shoutcast/Icecast) in-band titles. Spec §5. The parser is pure and byte-level.
+import type { Station } from '../core/types'
+import { log } from '../core/log'
+import { fetchWithTimeout, parseArtistTitle } from '../core/util'
+
+const MARKER = new TextEncoder().encode("StreamTitle='")
+/** Give up scanning for the first title block after this many bytes. */
+export const SCAN_LIMIT = 256 * 1024
+const MIN_METAINT = 64
+const MAX_METAINT = 1 << 20
+
+function decode(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
+
+/** Pull the StreamTitle value out of one metadata block (NUL padding allowed). */
+export function parseMetadataBlock(block: Uint8Array): string | null {
+  let end = block.length
+  while (end > 0 && block[end - 1] === 0) end--
+  const text = decode(block.subarray(0, end))
+  const start = text.indexOf("StreamTitle='")
+  if (start < 0) return null
+  const rest = text.slice(start + 13)
+  const m = /^([\s\S]*?)';(?=\s*(?:\w+='|$))/.exec(rest)
+  if (m) return m[1]!.trim()
+  return rest.replace(/';?\s*$/, '').trim()
+}
+
+function indexOfMarker(buf: Uint8Array, from: number): number {
+  const first = MARKER[0]!
+  outer: for (let i = Math.max(0, from); i <= buf.length - MARKER.length; i++) {
+    if (buf[i] !== first) continue
+    for (let j = 1; j < MARKER.length; j++) if (buf[i + j] !== MARKER[j]) continue outer
+    return i
+  }
+  return -1
+}
+
+function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
+  if (a.length === 0) return b
+  const out = new Uint8Array(a.length + b.length)
+  out.set(a, 0)
+  out.set(b, a.length)
+  return out
+}
+
+/**
+ * Streaming parser for an ICY response body.
+ * With `metaint` known: skip `metaint` audio bytes, read a length byte (x16), read that many metadata bytes, repeat.
+ * Without it: scan for `StreamTitle='`; the byte before it is the length byte of the first block, and its
+ * offset is the interval. Chunks may split anywhere.
+ */
+export class IcyParser {
+  metaint: number
+  /** True once scanning gave up without finding any title block. */
+  failed = false
+  private audioLeft = 0
+  private metaLeft = -1 // -1: next byte is the length byte
+  private meta: Uint8Array = new Uint8Array(0)
+  private scanBuf: Uint8Array = new Uint8Array(0)
+  private scanFrom = 0
+
+  constructor(metaint = 0) {
+    this.metaint = metaint > 0 ? metaint : 0
+    this.audioLeft = this.metaint
+  }
+
+  /** Feed a chunk; returns the StreamTitle values completed by it (an empty string means "no title"). */
+  push(chunk: Uint8Array): string[] {
+    const out: string[] = []
+    if (this.metaint <= 0) {
+      if (this.failed) return out
+      this.scanBuf = concat(this.scanBuf, chunk)
+      const rest = this.scan(out)
+      if (rest) this.pushStructured(rest, out)
+      return out
+    }
+    this.pushStructured(chunk, out)
+    return out
+  }
+
+  /** Returns leftover bytes (after the first block) once the interval is learned. */
+  private scan(out: string[]): Uint8Array | null {
+    const buf = this.scanBuf
+    let from = this.scanFrom
+    for (;;) {
+      const p = indexOfMarker(buf, from)
+      if (p < 0) {
+        this.scanFrom = Math.max(0, buf.length - MARKER.length)
+        if (buf.length > SCAN_LIMIT) {
+          this.failed = true
+          this.scanBuf = new Uint8Array(0)
+        }
+        return null
+      }
+      const len = p >= 1 ? buf[p - 1]! * 16 : 0
+      const interval = p - 1
+      if (len < MARKER.length || interval < MIN_METAINT || interval > MAX_METAINT) {
+        from = p + 1 // marker inside audio data or a bogus position
+        continue
+      }
+      const blockEnd = p + len
+      if (buf.length < blockEnd) {
+        this.scanFrom = p - 1 // wait for the rest of the block
+        return null
+      }
+      const title = parseMetadataBlock(buf.subarray(p, blockEnd))
+      if (title !== null) out.push(title)
+      this.metaint = interval
+      this.audioLeft = interval
+      this.metaLeft = -1
+      const rest = buf.subarray(blockEnd)
+      this.scanBuf = new Uint8Array(0)
+      return rest
+    }
+  }
+
+  private pushStructured(chunk: Uint8Array, out: string[]): void {
+    let i = 0
+    while (i < chunk.length) {
+      if (this.audioLeft > 0) {
+        const n = Math.min(this.audioLeft, chunk.length - i)
+        this.audioLeft -= n
+        i += n
+      } else if (this.metaLeft < 0) {
+        this.metaLeft = chunk[i++]! * 16
+        this.meta = new Uint8Array(0)
+        if (this.metaLeft === 0) {
+          this.metaLeft = -1
+          this.audioLeft = this.metaint
+        }
+      } else {
+        const n = Math.min(this.metaLeft, chunk.length - i)
+        this.meta = concat(this.meta, chunk.subarray(i, i + n))
+        this.metaLeft -= n
+        i += n
+        if (this.metaLeft === 0) {
+          const title = parseMetadataBlock(this.meta)
+          if (title !== null) out.push(title)
+          this.metaLeft = -1
+          this.audioLeft = this.metaint
+        }
+      }
+    }
+  }
+}
+
+/** nowPlaying fields for a raw title. Unsplittable titles go to `track`. */
+export function titleFields(raw: string): { title?: string; artist?: string; track?: string } {
+  const t = raw.trim()
+  if (!t) return { title: undefined, artist: undefined, track: undefined }
+  const p = parseArtistTitle(t)
+  return p ? { title: t, artist: p.artist, track: p.track } : { title: t, artist: undefined, track: t }
+}
+
+// ---------- fetch loop ----------
+
+const noTitles = new Set<string>()
+
+export function hasNoTitles(uuid: string): boolean {
+  return noTitles.has(uuid)
+}
+
+export interface IcyOptions {
+  station: Pick<Station, 'uuid' | 'name'>
+  url: string
+  onTitle: (title: string) => void
+  /** The Station has no ICY titles for this browser (blocked, no metadata, error): the caller may try another source. */
+  onUnavailable?: () => void
+}
+
+/** After a connection that had delivered a title drops, wait this long before reconnecting. */
+export const ICY_RETRY_MS = 10_000
+/** Reconnects in a row without a new title before the loop gives up (it does not mark the Station `noTitles`). */
+export const ICY_MAX_RETRIES = 3
+
+/**
+ * Opens the second connection with `Icy-MetaData: 1`. Returns a function that aborts it.
+ * A Station that never delivers metadata (HTTP error, no block found) is remembered as `noTitles`. A connection that
+ * delivered titles and then dropped is not: it reconnects a few times, so one network hiccup does not end the titles.
+ */
+export function startIcyTitles(opts: IcyOptions): () => void {
+  const ctl = new AbortController()
+  const { uuid } = opts.station
+  let retry: ReturnType<typeof setTimeout> | undefined
+  const unavailable = (why: string) => {
+    if (ctl.signal.aborted) return
+    noTitles.add(uuid)
+    log('audio', `ICY titles unavailable for ${opts.station.name}: ${why}`, 'info')
+    ctl.abort()
+    opts.onUnavailable?.()
+  }
+  /** `end`: the loop is finished (aborted, or the Station has no titles); otherwise the connection had worked and dropped. */
+  const connect = async (): Promise<{ got: boolean; end: boolean }> => {
+    let got = false
+    try {
+      const res = await fetchWithTimeout(opts.url, {
+        headers: { 'Icy-MetaData': '1' },
+        signal: ctl.signal,
+        timeoutMs: 8000,
+        cache: 'no-store',
+        credentials: 'omit',
+      })
+      if (!res.ok || !res.body) {
+        unavailable(`HTTP ${res.status}`)
+        return { got, end: true }
+      }
+      const metaint = parseInt(res.headers.get('icy-metaint') ?? '', 10)
+      const parser = new IcyParser(Number.isFinite(metaint) ? metaint : 0)
+      log('audio', `ICY: connected, metaint ${parser.metaint || 'unknown (scanning)'}`)
+      const reader = res.body.getReader()
+      // fetchWithTimeout stops relaying the abort once the headers are in: close the body ourselves.
+      const onAbort = () => void reader.cancel().catch(() => {})
+      ctl.signal.addEventListener('abort', onAbort, { once: true })
+      let last: string | null = null
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          for (const t of parser.push(value)) {
+            if (ctl.signal.aborted) return { got, end: true } // stopped (another Station started): nothing more may be reported
+            got = true
+            if (t !== last) {
+              last = t
+              opts.onTitle(t)
+            }
+          }
+          if (parser.failed) {
+            unavailable('no metadata block found')
+            return { got, end: true }
+          }
+        }
+      } finally {
+        ctl.signal.removeEventListener('abort', onAbort)
+      }
+      if (!got) {
+        unavailable('stream ended without metadata')
+        return { got, end: true }
+      }
+      return { got, end: false }
+    } catch (e) {
+      if (ctl.signal.aborted) return { got, end: true }
+      if (!got) {
+        unavailable(e instanceof Error ? e.message : String(e))
+        return { got, end: true }
+      }
+      log('audio', `ICY: connection dropped (${e instanceof Error ? e.message : String(e)})`, 'info')
+      return { got, end: false }
+    }
+  }
+  void (async () => {
+    let failures = 0
+    for (;;) {
+      const r = await connect()
+      if (r.end || ctl.signal.aborted) return
+      failures = r.got ? 1 : failures + 1
+      if (failures > ICY_MAX_RETRIES) {
+        log('audio', `ICY: connection kept dropping for ${opts.station.name}, titles stay as they are`, 'info')
+        return
+      }
+      log('audio', `ICY: connection closed, reconnecting in ${ICY_RETRY_MS / 1000} s`, 'info')
+      await new Promise<void>((resolve) => {
+        retry = setTimeout(resolve, ICY_RETRY_MS)
+        ctl.signal.addEventListener('abort', () => resolve(), { once: true })
+      })
+      clearTimeout(retry)
+      if (ctl.signal.aborted) return
+    }
+  })()
+  return () => {
+    clearTimeout(retry)
+    ctl.abort()
+  }
+}

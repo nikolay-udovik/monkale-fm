@@ -1,0 +1,43 @@
+.eq-view { display: flex; flex-direction: column; gap: 0.6em; min-height: 0; height: 100%; padding: 0 1ch; overflow-y: auto; overflow-x: hidden; }
+.eq-bar { display: flex; flex-wrap: wrap; gap: 0.5em 2ch; align-items: baseline; flex: 0 0 auto; }
+.eq-notice { color: var(--warn); flex: 0 0 auto; }
+.eq-top { flex: 1 1 0; min-height: 14em; display: flex; gap: 2ch; }
+.eq-grid { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; justify-content: space-evenly; gap: 0; user-select: none; overflow: hidden; }
+.eq-col { flex: 1 1 0; max-width: 10ch; min-width: 4ch; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; padding: 0 0.5ch; border: 1px solid transparent; }
+.eq-col.is-pre { margin-left: 1ch; }
+.eq-col:hover { border-color: var(--border); }
+.eq-col.is-sel { border-color: var(--accent); }
+.eq-col pre { margin: 0; font: inherit; line-height: 1.1; color: var(--accent); }
+.eq-col.is-sel pre { color: var(--accent2); }
+.eq-col.is-off pre { color: var(--muted); }
+.eq-db { color: var(--fg); white-space: pre; }
+.eq-hz { color: var(--muted); white-space: pre; }
+.eq-col.is-sel .eq-hz { color: var(--accent); }
+.eq-presets { flex: 0 0 28ch; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.eq-presets h4 { margin: 0 0 0.3em; font: inherit; font-weight: normal; color: var(--accent); text-transform: uppercase; }
+.eq-preset { font: inherit; text-align: left; background: transparent; border: 0; padding: 0 1ch; color: var(--muted); cursor: pointer; display: flex; gap: 1ch; }
+.eq-preset.is-current, .eq-preset.is-custom { background: var(--fg); color: var(--bg); }
+.eq-preset.is-custom { cursor: default; margin-top: 0.3em; }
+.eq-curve { flex: 0 0 9em; min-height: 0; position: relative; border: 1px solid var(--border); }
+.eq-curve__cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.eq-spec { flex: 0 0 6em; min-height: 0; display: flex; border: 1px solid var(--border); }
+.eq-presets h4 + .eq-preset, .eq-presets .eq-none { margin-top: 0; }
+.eq-presets h4:not(:first-child) { margin-top: 0.8em; }
+.eq-prow { display: flex; align-items: center; gap: 0.3ch; flex: none; }
+.eq-prow .eq-preset { flex: 1 1 auto; min-width: 0; }
+.eq-pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-star { padding: 0 1ch; color: var(--accent); }
+.eq-mini { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
+.eq-mini:hover, .eq-mini:focus-visible { color: var(--accent); }
+.eq-none { color: var(--muted); padding: 0 1ch; }
+.eq-saverow { display: flex; align-items: baseline; gap: 1ch; margin-top: 0.6em; flex: none; }
+.eq-save__in, .eq-rename { font: inherit; color: var(--fg); background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0; min-width: 0; outline: none; caret-color: var(--accent); }
+.eq-save__in { flex: 1 1 auto; width: 8ch; }
+.eq-rename { flex: 1 1 auto; border-bottom-color: var(--accent); }
+.eq-save__in:focus { border-bottom-color: var(--accent); }
+.eq-save__in::placeholder { color: var(--muted); }
+.eq-link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; flex: none; }
+.eq-link:hover { color: var(--fg); }
+.eq-link:disabled { color: var(--muted); cursor: default; }
+.eq-export { margin-top: 0.4em; }
+.eq-status { flex: 0 0 auto; color: var(--muted); }

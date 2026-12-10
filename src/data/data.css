@@ -1,0 +1,35 @@
+/* Data modals: export receipt, import preview, QR, drop overlay. Theme variables only. */
+.mr-data { display: flex; flex-direction: column; gap: 0.8em; }
+.mr-data__row { display: flex; align-items: baseline; gap: 1ch; white-space: nowrap; }
+.mr-data__row > .lead { flex: 1; border-bottom: 1px dotted var(--border); transform: translateY(-0.3em); min-width: 2ch; }
+.mr-data__row > .k { color: var(--muted); }
+.mr-data__receipt { border: 1px dashed var(--border); padding: 0.6em 1.5ch; background: var(--bg); }
+.mr-data__receipt hr { border: 0; border-top: 1px dashed var(--border); margin: 0.5em 0; }
+.mr-data__bar { color: var(--accent2); }
+.mr-data__actions { display: flex; flex-wrap: wrap; gap: 1.5ch; }
+.mr-data__check { display: flex; gap: 1ch; align-items: baseline; cursor: pointer; }
+.mr-data__check input { accent-color: var(--accent); }
+.mr-data__warn { color: var(--error); }
+.mr-data__note { color: var(--muted); }
+.mr-data__list { margin: 0; padding: 0; list-style: none; }
+.mr-data__list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-data__list li::before { content: '▸ '; color: var(--accent); }
+.mr-data__file { display: flex; gap: 1.5ch; align-items: baseline; flex-wrap: wrap; }
+.mr-data__file input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.mr-data__qr-wrap { overflow: auto; max-height: 62vh; display: grid; justify-content: center; }
+.mr-data__qr {
+  margin: 0; padding: 0.5em 1ch; font-family: var(--font); font-size: var(--fs); line-height: 1;
+  background: var(--fg); color: var(--bg); width: max-content; user-select: all;
+}
+.mr-data__drop {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none;
+  background: rgba(0, 0, 0, 0.72);
+}
+.mr-data__drop > div {
+  position: absolute; inset: 1.5rem; border: 1px dashed var(--accent);
+  display: grid; place-items: center; color: var(--accent); font-size: var(--fs-big); text-transform: uppercase;
+}
+.mr-data__drop small { display: block; font-size: var(--fs); color: var(--muted); text-align: center; margin-top: 1em; }
+
+
+.mr-data__persona { display: flex; gap: 1.5ch; align-items: center; border: 1px solid var(--border); padding: 0.4em 1ch; }

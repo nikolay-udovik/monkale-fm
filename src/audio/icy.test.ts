@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest'
+import { IcyParser, parseMetadataBlock, startIcyTitles, titleFields } from './icy'
+
+const enc = (s: string) => new TextEncoder().encode(s)
+
+function block(text: string): Uint8Array {
+  const body = enc(text)
+  const len = Math.ceil(body.length / 16)
+  const out = new Uint8Array(1 + len * 16)
+  out[0] = len
+  out.set(body, 1)
+  return out
+}
+
+function stream(metaint: number, titles: Array<string | null>): Uint8Array {
+  const parts: Uint8Array[] = []
+  for (const t of titles) {
+    parts.push(new Uint8Array(metaint).fill(0x55))
+    parts.push(t === null ? new Uint8Array([0]) : block(`StreamTitle='${t}';`))
+  }
+  parts.push(new Uint8Array(metaint).fill(0x55))
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
+}
+
+function feed(p: IcyParser, data: Uint8Array, size: number): string[] {
+  const out: string[] = []
+  for (let i = 0; i < data.length; i += size) out.push(...p.push(data.subarray(i, i + size)))
+  return out
+}
+
+describe('parseMetadataBlock', () => {
+  it('reads the title and ignores padding and extra fields', () => {
+    expect(parseMetadataBlock(enc("StreamTitle='A - B';StreamUrl='http://x';\0\0\0"))).toBe('A - B')
+  })
+  it('keeps apostrophes inside titles', () => {
+    expect(parseMetadataBlock(enc("StreamTitle='Don't Stop - Me';\0\0"))).toBe("Don't Stop - Me")
+  })
+  it('returns empty string for an empty title and null without the key', () => {
+    expect(parseMetadataBlock(enc("StreamTitle='';"))).toBe('')
+    expect(parseMetadataBlock(enc("StreamUrl='x';"))).toBeNull()
+  })
+  it('falls back to latin1', () => {
+    expect(parseMetadataBlock(new Uint8Array([...enc("StreamTitle='Caf"), 0xe9, ...enc("';")]))).toBe('Café')
+  })
+})
+
+describe('IcyParser with metaint', () => {
+  const data = stream(100, ['Artist One - Song A', null, 'Second - Song B'])
+  it('parses whole', () => {
+    const p = new IcyParser(100)
+    expect(p.push(data)).toEqual(['Artist One - Song A', 'Second - Song B'])
+  })
+  it.each([1, 2, 7, 16, 99, 100, 101, 117])('parses chunks of %i bytes', (size) => {
+    expect(feed(new IcyParser(100), data, size)).toEqual(['Artist One - Song A', 'Second - Song B'])
+  })
+  it('handles a title longer than one length unit', () => {
+    const long = 'X'.repeat(300)
+    expect(feed(new IcyParser(64), stream(64, [long]), 13)).toEqual([long])
+  })
+})
+
+describe('IcyParser scanning without metaint', () => {
+  const data = stream(8192, ['Band - Track', 'Band - Next'])
+  it('learns the interval from the first block', () => {
+    const p = new IcyParser()
+    expect(p.push(data)).toEqual(['Band - Track', 'Band - Next'])
+    expect(p.metaint).toBe(8192)
+  })
+  it.each([1, 333, 4096, 8192, 8193, 9000])('works with chunks of %i bytes', (size) => {
+    const p = new IcyParser()
+    expect(feed(p, data, size)).toEqual(['Band - Track', 'Band - Next'])
+    expect(p.metaint).toBe(8192)
+  })
+  it('gives up on a stream without titles', () => {
+    const p = new IcyParser()
+    p.push(new Uint8Array(300 * 1024).fill(0x11))
+    expect(p.failed).toBe(true)
+  })
+})
+
+describe('titleFields', () => {
+  it('splits artist and track', () => {
+    expect(titleFields('A - B')).toEqual({ title: 'A - B', artist: 'A', track: 'B' })
+  })
+  it('keeps unsplittable titles as the track', () => {
+    expect(titleFields('Morning Show')).toEqual({ title: 'Morning Show', artist: undefined, track: 'Morning Show' })
+  })
+  it('clears on empty', () => {
+    expect(titleFields('  ')).toEqual({ title: undefined, artist: undefined, track: undefined })
+  })
+})
+
+describe('startIcyTitles: a stopped fetch reports nothing', () => {
+  it('drops a title that arrives after stop() (another Station started)', async () => {
+    const meta = new TextEncoder().encode("StreamTitle='Old - Song';")
+    const block = new Uint8Array(1 + 32)
+    block[0] = 2
+    block.set(meta, 1)
+    const chunk = new Uint8Array(64 + block.length)
+    chunk.set(block, 64)
+    let push!: (c: Uint8Array) => void
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (push = (x) => c.enqueue(x)) })
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(body, { headers: { 'icy-metaint': '64' } })) as typeof fetch
+    try {
+      const titles: string[] = []
+      const stop = startIcyTitles({ station: { uuid: 'u', name: 'U' }, url: 'https://x.example/s', onTitle: (t) => titles.push(t) })
+      await new Promise((r) => setTimeout(r, 20))
+      stop()
+      try {
+        push(chunk) // the body is cancelled by stop(): a real server's late bytes go nowhere
+      } catch {
+        /* controller already closed */
+      }
+      await new Promise((r) => setTimeout(r, 20))
+      expect(titles).toEqual([])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})

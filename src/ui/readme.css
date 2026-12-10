@@ -1,0 +1,14 @@
+/* The Social mode readme (SocialReadme.tsx) and the welcome page's Social line. Flat, one font, Theme tokens only. */
+.mr-readme p { margin: 0 0 0.6em; }
+.mr-readme__list { margin: 0 0 0.8em; padding-left: 3ch; }
+.mr-readme__list li { margin-bottom: 0.2em; }
+.mr-fold { display: block; margin-top: 0.3em; }
+.mr-fold__sum { display: inline; list-style: none; cursor: pointer; color: var(--accent); font: inherit; background: transparent; border: 0; padding: 0; }
+.mr-fold__sum::-webkit-details-marker { display: none; }
+.mr-fold__sum::marker { content: ''; }
+.mr-fold__sum:hover, .mr-fold__sum:focus-visible { background: var(--accent); color: var(--bg); outline: 0; }
+.mr-fold__body { margin-top: 0.5em; padding-left: 2ch; border-left: 1px solid var(--border); }
+.mr-set__body { padding: 0.4em 0 0.8em 2ch; }
+.mr-readme__link { font: inherit; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; }
+.mr-readme__link:hover, .mr-readme__link:focus-visible { background: var(--accent); color: var(--bg); outline: 0; }
+.mr-about kbd { font: inherit; color: var(--accent2); }

@@ -1,0 +1,635 @@
+# monkale-fm release loop. Run `task` to list the tasks.
+# Override on the command line or in the environment, for example:
+#   task ipfs:up ENGINE=docker
+#   task ipfs:pin FAST=1          (build with `build:fast` instead of the full `build`)
+#   task ipfs:pin SKIP_BUILD=1    (pin whatever is in dist/ right now)
+#   task ens:contenthash ENS_NAME=monkale.eth
+version: '3'
+
+# Local secrets (git-ignored), e.g. PINATA_JWT for `task ipfs:remote-pin`.
+dotenv: ['.env']
+
+env:
+  # Local release state (the last Release CID and its history). Outside the repo folder, so nothing to ignore or delete.
+  RELEASE_DIR:
+    sh: echo "${RELEASE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/monkale-fm}"
+
+vars:
+  LAB_SH: |
+    ROOT="$PWD"
+    LAB="$ROOT/.lab"
+    DEV_PORT=5199
+    mkdir -p "$LAB"
+
+    pidfile() { echo "$LAB/$1.pid"; }
+    alive() { local f; f="$(pidfile "$1")"; [ -s "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null; }
+    # Detached start: `setsid -f` gives the child its own session. The inner bash writes its own pid, then execs the command
+    # (same pid), so the pid file holds the real process.
+    spawn() { # name logfile cmd...
+      local name="$1" log="$2"; shift 2
+      rm -f "$(pidfile "$name")"
+      setsid -f bash -c 'cd "$1"; shift; echo $$ >"$0"; exec "$@"' "$(pidfile "$name")" "$ROOT" "$@" >"$log" 2>&1 </dev/null
+      local i=0
+      while [ ! -s "$(pidfile "$name")" ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 0.1; done
+    }
+    wait_for() { # seconds cmd...
+      local n="$1"; shift
+      local i=0
+      until "$@" >/dev/null 2>&1; do i=$((i+1)); [ "$i" -ge "$n" ] && return 1; sleep 1; done
+    }
+    start_relay() {
+      if alive relay; then echo "relay already running (pid $(cat "$(pidfile relay)"))"; return 0; fi
+      if ss -ltn | grep -q ':7777 '; then echo "port 7777 busy and not ours" >&2; return 1; fi
+      spawn relay "$LAB/relay.out" bun scripts/lab-relay.ts
+      wait_for 15 curl -sf http://127.0.0.1:7777/ || { echo "relay did not start; see .lab/relay.out" >&2; return 1; }
+      echo "relay up (pid $(cat "$(pidfile relay)"), ws://127.0.0.1:7777, log: .lab/relay.log)"
+    }
+
+    start_dev() {
+      if alive dev; then echo "dev server already running (pid $(cat "$(pidfile dev)"))"; return 0; fi
+      if ss -ltn | grep -q ":$DEV_PORT "; then echo "port $DEV_PORT busy and not ours" >&2; return 1; fi
+      spawn dev "$LAB/dev.log" "$ROOT/node_modules/.bin/vite" --host 127.0.0.1 --port "$DEV_PORT" --strictPort
+      wait_for 60 curl -sf "http://127.0.0.1:$DEV_PORT/" || { echo "dev server did not start; see .lab/dev.log" >&2; return 1; }
+      echo "dev server up (pid $(cat "$(pidfile dev)"))"
+    }
+
+    stop_one() {
+      local f; f="$(pidfile "$1")"
+      [ -s "$f" ] || { rm -f "$f"; return 0; }
+      local pid; pid="$(cat "$f")"
+      if kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null
+        local i=0
+        while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 0.25; done
+        kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
+        echo "stopped $1 (pid $pid)"
+      fi
+      rm -f "$f"
+    }
+
+    status() {
+      local rc=0
+      for n in relay dev; do
+        if alive "$n"; then echo "$n: up (pid $(cat "$(pidfile "$n")"))"; else echo "$n: down"; rc=1; fi
+      done
+      curl -sf http://127.0.0.1:7777/ >/dev/null && echo "relay 7777: ok" || echo "relay 7777: no answer"
+      curl -sf "http://localhost:$DEV_PORT/" >/dev/null && echo "dev $DEV_PORT: ok" || echo "dev $DEV_PORT: no answer"
+      echo "open: http://localhost:$DEV_PORT/?lab   http://127.0.0.1:$DEV_PORT/?lab"
+      return $rc
+    }
+  ENGINE:
+    sh: echo "${ENGINE:-podman}"
+  KUBO_IMAGE:
+    sh: echo "${KUBO_IMAGE:-docker.io/ipfs/kubo:v0.43.2}"
+  CONTAINER:
+    sh: echo "${KUBO_CONTAINER:-monkale-kubo}"
+  IPFS_REPO:
+    sh: echo "${IPFS_REPO:-$HOME/.ipfs}"
+  GATEWAY_PORT:
+    sh: echo "${GATEWAY_PORT:-8082}"
+  WAIT_SECONDS:
+    sh: echo "${WAIT_SECONDS:-90}"
+  ENS_NAME:
+    sh: echo "${ENS_NAME:-}"
+  FAST:
+    sh: echo "${FAST:-0}"
+  SKIP_BUILD:
+    sh: echo "${SKIP_BUILD:-0}"
+  # `ipfs` inside the running container.
+  IPFS: '{{.ENGINE}} exec {{.CONTAINER}} ipfs'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  deps:
+    desc: Install dependencies (bun install)
+    cmds:
+      - bun install
+
+  dev:
+    desc: Vite dev server
+    cmds:
+      - bun run dev
+
+  test:
+    desc: Unit tests (vitest run)
+    cmds:
+      - bun run test
+
+  typecheck:
+    desc: Type check (tsc --noEmit)
+    cmds:
+      - bun run typecheck
+
+  icons:
+    desc: Re-render public/icons/*.png from public/icon.svg
+    cmds:
+      - bun scripts/gen-icons.ts
+
+  build:
+    desc: Typecheck, test, then vite build into dist/
+    cmds:
+      - task: typecheck
+      - task: test
+      - task: build:fast
+
+  build:fast:
+    desc: vite build only (no typecheck, no tests); for use while code is in flux
+    cmds:
+      - bun run build
+
+  test:roundtrip:
+    desc: Export/import round-trip tests only (backup, EQ profile and M3U files)
+    cmds:
+      - npx vitest run src/data/backup.roundtrip.test.ts
+
+  build:check:
+    desc: vite build into a throwaway temp dir (never dist/, which holds the pinned Release)
+    cmds:
+      - |
+        set -e
+        out="$(mktemp -d)"
+        trap 'rm -rf "$out"' EXIT
+        npx vite build --outDir "$out"
+
+  ci:
+    desc: What CI runs, no secrets and no release steps - frozen install, typecheck, tests, build into a temp dir
+    cmds:
+      - bun install --frozen-lockfile
+      - task: typecheck
+      - task: test
+      - task: build:check
+
+  build:select:
+    desc: Internal. Full build, or build:fast when FAST=1, or nothing when SKIP_BUILD=1
+    internal: true
+    cmds:
+      - task: build
+        if: '{{and (ne .SKIP_BUILD "1") (ne .FAST "1")}}'
+      - task: build:fast
+        if: '{{and (ne .SKIP_BUILD "1") (eq .FAST "1")}}'
+
+  ipfs:up:
+    silent: true
+    desc: Start the Kubo container (idempotent) on the existing ~/.ipfs repo and wait for the API
+    cmds:
+      - |
+        set -e
+        ENGINE='{{.ENGINE}}'; NAME='{{.CONTAINER}}'; IMAGE='{{.KUBO_IMAGE}}'
+        mkdir -p '{{.ROOT_DIR}}/dist'
+        if [ ! -f '{{.IPFS_REPO}}/config' ]; then
+          echo "no Kubo repo at {{.IPFS_REPO}} (refusing to create one; set IPFS_REPO or run 'ipfs init' yourself)" >&2
+          exit 1
+        fi
+        if [ -n "$($ENGINE ps -q --filter "name=^$NAME\$")" ]; then
+          echo "$NAME already running"
+        elif [ -n "$($ENGINE ps -aq --filter "name=^$NAME\$")" ]; then
+          echo "starting stopped container $NAME"
+          $ENGINE start "$NAME" >/dev/null
+        else
+          # Pull on first use. Rootless podman falls back to ~/.docker/config.json, and a stale
+          # token there makes the pull fail with "unauthorized"; retry anonymously (the image is public).
+          if ! $ENGINE image inspect "$IMAGE" >/dev/null 2>&1; then
+            if ! $ENGINE pull "$IMAGE"; then
+              [ "$ENGINE" = podman ] || exit 1
+              echo "pull failed, retrying anonymously"
+              auth="$(mktemp)"; echo '{}' > "$auth"
+              rc=0; $ENGINE pull --authfile "$auth" "$IMAGE" || rc=$?
+              rm -f "$auth"; [ "$rc" = 0 ] || exit "$rc"
+            fi
+          fi
+          # --network host: the repo's config binds the API and gateway to 127.0.0.1 and the image
+          # never rewrites an existing config. podman: keep-id keeps ~/.ipfs owned by you, :Z relabels for SELinux.
+          if [ "$ENGINE" = podman ]; then
+            userns="--userns=keep-id"; zrw=":Z"; zro=",Z"
+          else
+            userns=""; zrw=""; zro=""
+          fi
+          echo "creating container $NAME from $IMAGE"
+          $ENGINE run -d --name "$NAME" --restart unless-stopped --network host $userns \
+            -v "{{.IPFS_REPO}}:/data/ipfs$zrw" \
+            -v "{{.ROOT_DIR}}/dist:/export:ro$zro" \
+            "$IMAGE" >/dev/null
+        fi
+        echo "waiting for the Kubo API (up to {{.WAIT_SECONDS}}s)"
+        i=0
+        # `swarm peers` only works against a running daemon; plain `id` would also succeed offline.
+        until $ENGINE exec "$NAME" ipfs swarm peers >/dev/null 2>&1 && $ENGINE exec "$NAME" ipfs id >/dev/null 2>&1; do
+          i=$((i+1))
+          if [ "$i" -ge '{{.WAIT_SECONDS}}' ]; then
+            echo "timeout: Kubo API not ready. See: task ipfs:logs" >&2
+            exit 1
+          fi
+          sleep 1
+        done
+        echo "Kubo is up. Gateway: http://127.0.0.1:{{.GATEWAY_PORT}}  API: http://127.0.0.1:5001"
+    status:
+      - test -n "$({{.ENGINE}} ps -q --filter "name=^{{.CONTAINER}}\$")" && {{.IPFS}} swarm peers >/dev/null 2>&1
+
+  ipfs:down:
+    desc: Stop the Kubo container (the repo in ~/.ipfs is untouched)
+    cmds:
+      - '{{.ENGINE}} stop {{.CONTAINER}}'
+
+  ipfs:rm:
+    desc: Remove the (stopped) Kubo container; ~/.ipfs is never touched
+    cmds:
+      - '{{.ENGINE}} rm -f {{.CONTAINER}}'
+
+  ipfs:status:
+    silent: true
+    desc: Show ipfs id and the swarm peer count
+    cmds:
+      - '{{.IPFS}} id'
+      - |
+        n=$({{.IPFS}} swarm peers | wc -l)
+        echo "swarm peers: $n"
+
+  ipfs:logs:
+    desc: Follow the Kubo container logs
+    cmds:
+      - '{{.ENGINE}} logs -f --tail 100 {{.CONTAINER}}'
+
+  ipfs:pin:
+    silent: true
+    desc: Build, add dist/ to Kubo as a CIDv1 directory, pin it, record the release cid and history.log
+    deps:
+      - build:select
+      - task: ipfs:up
+    cmds:
+      - |
+        set -e
+        test -f '{{.ROOT_DIR}}/dist/index.html' || { echo "dist/index.html missing: build first" >&2; exit 1; }
+        # A bind mount goes stale if dist/ itself was deleted and recreated.
+        if ! {{.ENGINE}} exec {{.CONTAINER}} test -f /export/index.html; then
+          echo "container does not see dist/ (it was recreated?). Run: task ipfs:rm ipfs:up" >&2
+          exit 1
+        fi
+        cid=$({{.IPFS}} add -r --cid-version=1 --raw-leaves -Q /export)
+        {{.IPFS}} pin add "$cid" >/dev/null
+        mkdir -p "$RELEASE_DIR"
+        printf '%s\n' "$cid" > "$RELEASE_DIR/cid"
+        sha=$(git -C '{{.ROOT_DIR}}' rev-parse --short HEAD 2>/dev/null || echo nogit)
+        printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$cid" "$sha" >> "$RELEASE_DIR/history.log"
+        echo "pinned $cid"
+        echo "  subdomain gateway: http://$cid.ipfs.localhost:{{.GATEWAY_PORT}}/"
+        echo "  path gateway:      http://127.0.0.1:{{.GATEWAY_PORT}}/ipfs/$cid/"
+
+  ipfs:open:
+    desc: Open the pinned Release on the subdomain gateway (own origin, like eth.limo)
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - xdg-open "http://$(cat $RELEASE_DIR/cid).ipfs.localhost:{{.GATEWAY_PORT}}/"
+
+  ipfs:open:path:
+    desc: Open the pinned Release on the path gateway (tests the relative-path build)
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - xdg-open "http://127.0.0.1:{{.GATEWAY_PORT}}/ipfs/$(cat $RELEASE_DIR/cid)/"
+
+  ens:contenthash:
+    silent: true
+    desc: Print ipfs://<cid> for the ENS contenthash record (set ENS_NAME for the manager URL)
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        cid=$(cat $RELEASE_DIR/cid)
+        echo "contenthash: ipfs://$cid"
+        echo
+        echo "Set it in the ENS manager with the wallet that owns the name (signing stays manual):"
+        echo "  Records tab -> Edit Records -> Other -> Content Hash -> paste ipfs://$cid -> Save"
+        if [ -n '{{.ENS_NAME}}' ]; then
+          echo
+          echo "  https://app.ens.domains/{{.ENS_NAME}}?tab=records"
+          echo "  then: https://{{.ENS_NAME}}.limo/  (eth.limo updates within about 5 minutes)"
+        else
+          echo
+          echo "ENS_NAME is not set. Re-run with: task ens:contenthash ENS_NAME=yourname.eth"
+        fi
+
+  ipfs:remote-pin:
+    silent: true
+    desc: Optional. Pin the release cid to Pinata (PINATA_JWT) or Filebase (FILEBASE_TOKEN)
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        set -e
+        cid=$(cat $RELEASE_DIR/cid)
+        name="monkale-$(date -u +%Y%m%d-%H%M%S)"
+        # Both services speak the standard IPFS Pinning Service API.
+        remote_pin() {
+          curl -sS -X POST "$1/pins" \
+            -H "Authorization: Bearer $2" -H 'Content-Type: application/json' \
+            -d "{\"cid\":\"$cid\",\"name\":\"$name\"}"
+          echo
+        }
+        did=0
+        if [ -n "${PINATA_JWT:-}" ]; then
+          task pinata:upload; did=1
+        fi
+        if [ -n "${FILEBASE_TOKEN:-}" ]; then
+          echo "pinning $cid to Filebase"; remote_pin https://api.filebase.io/v1/ipfs "$FILEBASE_TOKEN"; did=1
+        fi
+        if [ "$did" = 0 ]; then
+          echo "No remote pinning service configured. Optional, but it keeps the Release"
+          echo "reachable by eth.limo when this machine is off. Set one of:"
+          echo "  export PINATA_JWT=...        (Pinata Free: 1 GB)"
+          echo "  export FILEBASE_TOKEN=...    (Filebase Free: 5 GB, IPFS pinning token)"
+          echo "then run: task ipfs:remote-pin"
+          echo "The service must be able to fetch the CID from this node, so keep Kubo up"
+          echo "and port 4001 (TCP and UDP) reachable until the pin shows as pinned."
+        fi
+
+  pinata:upload:
+    silent: true
+    desc: Upload dist/ to Pinata (v3 Files API) and check the CID matches the release cid. Does not wait for the IPNI announcement (see ipfs:announced)
+    cmds:
+      - |
+        # Upload dist/ to Pinata (v3 Files API, public network) and check that Pinata's CID equals the
+        # Release CID in the release cid. Pinata's free plan has no pin-by-CID, but a folder upload with the
+        # same UnixFS layout (CIDv1, raw leaves) reproduces the exact CID. Needs PINATA_JWT (see .env).
+        set -euo pipefail
+        : "${PINATA_JWT:?PINATA_JWT is not set (put it in .env)}"
+        cid=$(cat $RELEASE_DIR/cid)
+        local_cid=$(podman exec monkale-kubo ipfs add -r --cid-version=1 --raw-leaves -Q -n /export 2>/dev/null || true)
+        if [ -n "$local_cid" ] && [ "$local_cid" != "$cid" ]; then
+          echo "dist/ ($local_cid) no longer matches the release cid ($cid): run task ipfs:pin first" >&2
+          exit 1
+        fi
+        args=()
+        while IFS= read -r f; do args+=(-F "file=@dist/$f;filename=monkale-fm/$f"); done < <(cd dist && find . -type f | sed 's#^\./##' | sort)
+        echo "uploading dist/ to Pinata as public ($cid)"
+        resp=$(curl -sS -m 300 -X POST https://uploads.pinata.cloud/v3/files \
+          -H "Authorization: Bearer $PINATA_JWT" -F network=public --form-string "name=monkale-fm $cid" "${args[@]}")
+        got=$(printf '%s' "$resp" | python3 -c 'import sys,json
+        try: print(json.load(sys.stdin).get("data",{}).get("cid",""))
+        except Exception: print("")')
+        if [ "$got" = "$cid" ]; then
+          echo "pinned on Pinata: $got"
+          # Public gateways find the Release only after Pinata's provider records reach IPNI (cid.contact), usually in
+          # about 20 min. Asking a gateway earlier makes it cache a "home node only" answer (502 for ~15-20 min, seen
+          # 2026-12-09), so do not open public links before `task ipfs:announced` says yes. Not waited for here.
+          echo "uploaded. Public links work once Pinata is announced (about 20 min): check with  task ipfs:announced"
+        else
+          echo "Pinata upload failed or CID mismatch (got '${got:-none}'):" >&2
+          printf '%s\n' "$resp" | head -c 400 >&2; echo >&2
+          exit 1
+        fi
+
+  ipfs:announced:
+    desc: One instant check - has Pinata announced the release cid on IPNI (cid.contact), so public gateways can find it? Exit 0 yes, 1 not yet.
+    silent: true
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        cid=$(cat $RELEASE_DIR/cid)
+        if curl -s -m 15 -H 'Accept: application/json' "https://cid.contact/cid/$cid" | grep -q 'pinata'; then
+          echo "announced: public gateways can find it  (task ipfs:open:public)"
+        else
+          echo "not announced yet (usually about 20 min after the upload). Check again later: task ipfs:announced" >&2
+          exit 1
+        fi
+
+  ipfs:wait:
+    desc: Optional - wait (up to 30 min, printing progress) until the release cid is announced, then open it on the public gateways
+    silent: true
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        cid=$(cat $RELEASE_DIR/cid)
+        for i in $(seq 1 60); do
+          if curl -s -m 15 -H 'Accept: application/json' "https://cid.contact/cid/$cid" | grep -q 'pinata'; then
+            echo; echo "announced after ~$((i * 30 - 30))s"; task ipfs:open:public; exit 0
+          fi
+          printf '\rwaiting for the IPNI announcement ... %dm%02ds (Ctrl-C to stop; check later with: task ipfs:announced)' $((i * 30 / 60)) $((i * 30 % 60))
+          sleep 30
+        done
+        echo; echo "not announced after 30 min; do not open public gateways yet" >&2; exit 1
+
+  ipfs:open:public:
+    desc: Open the Release on the public gateways, only if it is already announced (so no cached 502s). Never blocks.
+    silent: true
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        cid=$(cat $RELEASE_DIR/cid)
+        echo "https://$cid.ipfs.inbrowser.link/"
+        echo "https://$cid.ipfs.dweb.link/"
+        if curl -s -m 15 -H 'Accept: application/json' "https://cid.contact/cid/$cid" | grep -q 'pinata'; then
+          xdg-open "https://$cid.ipfs.inbrowser.link/" >/dev/null 2>&1 || true
+        else
+          echo "(not announced yet, so not opened: wait about 20 min, then run: task ipfs:open:public)"
+        fi
+
+  ipfs:purge-old:
+    silent: true
+    desc: Delete older Releases from Pinata and unpin them locally, keeping only the release cid (irreversible on Pinata)
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid'
+    cmds:
+      - |
+        # Remove every older monkale-fm Release, keeping only the CID in the release cid:
+        #  - Pinata: delete public files named "monkale-fm …" whose CID differs (needs PINATA_JWT)
+        #  - local Kubo: unpin older Release CIDs listed in the release history log, then garbage-collect
+        # Irreversible for Pinata. The history log is kept.
+        set -euo pipefail
+        keep=$(cat $RELEASE_DIR/cid)
+        echo "keeping $keep"
+        if [ -n "${PINATA_JWT:-}" ]; then
+          ids=$(curl -sS -m 60 "https://api.pinata.cloud/v3/files/public?limit=1000" -H "Authorization: Bearer $PINATA_JWT" \
+            | python3 -c 'import sys,json
+        keep=sys.argv[1]
+        for f in (json.load(sys.stdin).get("data") or {}).get("files") or []:
+            if (f.get("name") or "").startswith(("monkale-fm", "monkale-radio")) and f.get("cid") != keep:
+                print(f["id"], f.get("cid"))' "$keep")
+          n=0
+          while read -r id cid; do
+            [ -z "$id" ] && continue
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -X DELETE "https://api.pinata.cloud/v3/files/public/$id" -H "Authorization: Bearer $PINATA_JWT")
+            echo "pinata delete $cid -> $code"; n=$((n + 1))
+          done <<< "$ids"
+          echo "pinata: removed $n older uploads"
+        else
+          echo "PINATA_JWT not set: skipping Pinata"
+        fi
+        if podman exec monkale-kubo ipfs id >/dev/null 2>&1; then
+          for cid in $(awk '{print $2}' $RELEASE_DIR/history.log | sort -u); do
+            [ "$cid" = "$keep" ] && continue
+            podman exec monkale-kubo ipfs pin rm "$cid" >/dev/null 2>&1 && echo "local unpin $cid" || true
+          done
+          podman exec monkale-kubo ipfs repo gc >/dev/null 2>&1 && echo "local repo gc done"
+        fi
+
+  release:
+    desc: Build, pin locally, upload to Pinata (does not wait), open public links if already announced, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it
+    interactive: true
+    cmds:
+      - task: ipfs:pin
+      - task: ipfs:remote-pin
+      - task: ipfs:open:public
+      - task: ens:contenthash
+      # Only when you run it yourself in a terminal: a background or scripted run never sends a transaction.
+      - '[ -t 0 ] && [ -n "${ENS_OWNER_WALLET_KEY:-}" ] && task ens:set || echo "ens: to point ${ENS_NAME:-your ENS name} at this Release, run: task ens:set"'
+
+  ens:set:
+    silent: true
+    desc: 'Point ENS_NAME at the release cid: shows the change and the cost, asks, then sends one Ethereum tx from ENS_OWNER_WALLET_KEY (.env). Run it yourself.'
+    interactive: true
+    preconditions:
+      - sh: test -s $RELEASE_DIR/cid
+        msg: 'no release cid: run `task ipfs:pin` first'
+    cmds:
+      - |
+        # Point ENS_NAME's contenthash (EIP-1577) at the Release in the release cid. Works with ENSv2 (a per-account Permissioned
+        # Resolver, written with the DNS-encoded name) and falls back to the classic v1 resolver (written with the namehash).
+        # It sends an Ethereum transaction paid from ENS_OWNER_WALLET_KEY (in the git-ignored .env), so it is meant to be run by you,
+        # in a terminal: it shows what will change and the cost, and asks before sending. Without a terminal it never sends.
+        # Never prints the key. Needs Foundry's `cast` and the Kubo container (to encode the CID).
+        set -euo pipefail
+
+        : "${ENS_NAME:?set ENS_NAME in .env, e.g. fm.yourname.eth}"
+        : "${ENS_OWNER_WALLET_KEY:?set ENS_OWNER_WALLET_KEY in .env (a wallet that the resolver allows to set the contenthash)}"
+        command -v cast >/dev/null || { echo "ens: Foundry's cast is not installed" >&2; exit 1; }
+        RPC=${ETH_RPC_URL:-https://ethereum-rpc.publicnode.com}
+        UR=${ENS_UNIVERSAL_RESOLVER:-0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe} # ENS Universal Resolver (a proxy), Ethereum mainnet
+        ZERO=0x0000000000000000000000000000000000000000
+
+        cid=$(cat $RELEASE_DIR/cid)
+        hex=$(podman exec monkale-kubo ipfs cid format -b base16 "$cid")
+        hex=${hex#f}                     # base16 multibase prefix
+        new=0xe301$hex                   # 0xe301 = ipfs-ns, then the CID bytes
+        name=${ENS_NAME,,}
+        node=$(cast namehash "$name")
+        dns=""                           # DNS wire format of the name: <len><label>...<0>
+        IFS=. read -ra labels <<< "$name"
+        for l in "${labels[@]}"; do dns+=$(printf '%02x' "${#l}")$(cast from-utf8 "$l" | cut -c3-); done
+        dns=0x${dns}00
+        resolver=$(cast call --rpc-url "$RPC" "$UR" 'findResolver(bytes)(address,bytes32,uint256)' "$dns" | head -1)
+        [ "$resolver" != "$ZERO" ] || { echo "ens: $ENS_NAME has no resolver: set one in the ENS app first" >&2; exit 1; }
+        # The value the name resolves to now, read the way every client reads it: through the Universal Resolver.
+        read_current() {
+          local raw
+          raw=$(cast call --rpc-url "$RPC" "$UR" 'resolve(bytes,bytes)(bytes,address)' "$dns" "$(cast calldata 'contenthash(bytes32)' "$node")" 2>/dev/null | head -1) || true
+          [ -n "$raw" ] && cast abi-decode 'f()(bytes)' "$raw" 2>/dev/null || echo 0x
+        }
+        current=$(read_current)
+        from=$(cast wallet address --private-key "$ENS_OWNER_WALLET_KEY")
+
+        echo "name      $ENS_NAME"
+        echo "resolver  $resolver"
+        echo "from      $from"
+        echo "current   ${current:-0x}"
+        echo "new       $new"
+        echo "          ipfs://$cid"
+        if [ "${current,,}" = "${new,,}" ]; then
+          echo "ens: already points at this Release"
+          exit 0
+        fi
+
+        # ENSv2 resolvers take the DNS-encoded name; a classic v1 resolver takes the namehash. Use whichever the wallet is allowed to call.
+        if gas=$(cast estimate --rpc-url "$RPC" --from "$from" "$resolver" 'setContenthash(bytes,bytes)' "$dns" "$new" 2>/dev/null); then
+          sig='setContenthash(bytes,bytes)'; arg=$dns
+        elif gas=$(cast estimate --rpc-url "$RPC" --from "$from" "$resolver" 'setContenthash(bytes32,bytes)' "$node" "$new" 2>/dev/null); then
+          sig='setContenthash(bytes32,bytes)'; arg=$node
+        else
+          echo "ens: the resolver refuses $from for $ENS_NAME (no permission to set the contenthash). Nothing sent." >&2
+          exit 1
+        fi
+        price=$(cast gas-price --rpc-url "$RPC")
+        balance=$(cast balance --rpc-url "$RPC" --ether "$from")
+        echo "call      $sig"
+        echo "cost      ≈ $(cast from-wei $((gas * price))) ETH (gas $gas) · balance $balance ETH"
+
+        if [ ! -t 0 ]; then
+          echo "ens: not a terminal, so nothing sent. Run it yourself: task ens:set"
+          exit 0
+        fi
+        read -r -p "Send this transaction? [y/N] " ok
+        case "$ok" in y | Y | yes) ;; *) echo "ens: not sent"; exit 0 ;; esac
+
+        cast send --rpc-url "$RPC" --private-key "$ENS_OWNER_WALLET_KEY" "$resolver" "$sig" "$arg" "$new" >/dev/null
+        after=$(read_current)
+        if [ "${after,,}" = "${new,,}" ]; then
+          echo "ens: ✓ $ENS_NAME → ipfs://$cid"
+          echo "     https://$ENS_NAME.limo/"
+        else
+          echo "ens: sent, but the name now resolves to ${after:-nothing} (it can take a moment to show; check: task ens:set)" >&2
+          exit 1
+        fi
+
+  # ---------- local QA lab (docs/lab.md) ----------
+  # Process control: pid files and logs in .lab/; never pkill, only pids from pid files. Shared helpers: LAB_SH (vars).
+  # Local Nostr relay + dev server on :5199. State and logs live in .lab/. Nothing touches public relays.
+
+  lab:relay:
+    silent: true
+    desc: 'Lab: start the local Nostr relay on ws://127.0.0.1:7777, in the background'
+    cmds:
+      - |
+        {{.LAB_SH}}
+        start_relay
+
+  lab:dev:
+    silent: true
+    desc: 'Lab: start the Vite dev server on :5199, in the background'
+    cmds:
+      - |
+        {{.LAB_SH}}
+        start_dev
+
+  lab:up:
+    silent: true
+    desc: 'Lab: start the relay and the dev server (both background) and print the URLs'
+    cmds:
+      - task: lab:relay
+      - task: lab:dev
+      - task: lab:urls
+
+  lab:urls:
+    silent: true
+    desc: 'Lab: print the lab URLs (two origins = two separate Listeners with separate storage)'
+    cmds:
+      - |
+        echo "Lab URLs:"
+        echo "  http://localhost:5199/?lab"
+        echo "  http://127.0.0.1:5199/?lab"
+
+  lab:down:
+    silent: true
+    desc: 'Lab: stop dev server and relay by pid file (never pkill)'
+    cmds:
+      - |
+        {{.LAB_SH}}
+        for n in dev relay; do stop_one "$n"; done
+
+  lab:status:
+    silent: true
+    desc: 'Lab: show what is running'
+    cmds:
+      - |
+        {{.LAB_SH}}
+        status
+
+  lab:check:
+    desc: 'Lab: verify a relay round trip (store, replace, ephemeral, bad signature, NIP-11)'
+    cmds:
+      - bun scripts/lab-check.ts

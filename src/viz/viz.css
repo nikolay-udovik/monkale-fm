@@ -1,0 +1,56 @@
+/* Visualizer canvases and the full-screen Visualizer. Colours come from the Theme CSS variables. */
+.viz-wrap { position: relative; display: block; flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; height: 100%; overflow: hidden; }
+.viz-canvas { display: block; width: 100%; height: 100%; font: inherit; }
+.viz-fps { position: absolute; top: 0; right: 0; padding: 0 1ch; background: var(--bg); color: var(--muted); pointer-events: none; }
+.viz-vu { display: block; width: 100%; height: calc(var(--fs) * var(--lh) * 2); }
+
+/* ---------- full-screen Visualizer ---------- */
+.viz-fs { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; gap: 1.5ch; padding: 1.2em 1.5ch 0.8em; }
+.viz-fs__main { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; }
+.viz-fs__main > .mr-box { flex: 1; }
+.viz-fs__side { flex: 0 0 46ch; width: 46ch; max-width: 40%; padding-top: 0.9em; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.2em; overflow-y: auto; overflow-x: hidden; }
+.viz-fs__side > .mr-box { flex: none; }
+/* The room takes the spare height but never less than 29em: its log scrolls inside, the column scrolls on a short window. */
+.viz-fs__side > .viz-roombox { flex: 1 0 29em; min-height: 29em; }
+.viz-roombox .mr-box__body { gap: 0.6em; }
+.viz-roombox .mr-soc__here { max-height: 9em; overflow-y: auto; }
+.viz-roombox .mr-soc__room { min-height: 15em; }
+.viz-roombox .mr-soc__room .mr-soc__log { min-height: 6em; }
+.viz-fs.is-solo .viz-fs__main { flex: 1 1 100%; }
+.viz-fs__close { background: none; border: 0; padding: 0; cursor: pointer; color: var(--accent); text-transform: none; }
+@media (max-width: 760px) {
+  .viz-fs { flex-direction: column; overflow-y: auto; }
+  .viz-fs__main { flex: 1 0 16em; }
+  .viz-fs__side { flex: 0 0 auto; width: auto; max-width: none; overflow: visible; }
+}
+
+.viz-fs .mr-box__right { text-transform: none; }
+.viz-np { display: flex; flex-direction: column; gap: 0.35em; min-width: 0; align-items: stretch; }
+.viz-np__cover { display: flex; justify-content: center; padding: 0.2em 0 0.4em; }
+.viz-np__cover:empty { display: none; }
+.viz-np__cover .mr-cover__frame { max-width: min(100%, 28vh); }
+.viz-np__name { color: var(--fg); font-weight: bold; line-height: 1.25; overflow-wrap: anywhere; }
+.viz-np__flag { margin-right: 0.8ch; font-weight: 400; }
+.viz-np__title { color: var(--accent2); overflow-wrap: anywhere; }
+.viz-np__meta { color: var(--muted); overflow-wrap: anywhere; }
+.viz-np__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1ch; color: var(--muted); flex-wrap: wrap; }
+.viz-np__acts { display: flex; flex-wrap: wrap; gap: 0.4em 1ch; padding-top: 0.5em; border-top: 1px solid var(--border); margin-top: 0.3em; }
+.viz-np__act { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); padding: 0.2em 1.2ch; cursor: pointer; }
+.viz-np__act:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+.viz-np__act:disabled { color: var(--muted); cursor: default; }
+.viz-np__act.is-on { border-color: var(--accent); color: var(--accent); }
+.viz-np__act.is-on.tone-error { border-color: var(--error); color: var(--error); }
+.viz-np__time { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+.viz-modes { display: flex; flex-direction: column; }
+.viz-mode { font: inherit; text-align: left; background: transparent; border: 0; padding: 0 1ch; color: var(--muted); cursor: pointer; display: flex; gap: 1ch; }
+.viz-mode.is-current { background: var(--fg); color: var(--bg); }
+.viz-modes__foot { margin-top: 0.4em; color: var(--muted); display: flex; justify-content: space-between; gap: 1ch; }
+
+/* ---------- Visualizer panel (Station page, full screen) ---------- */
+.viz-panel { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; height: 100%; }
+.viz-nosig { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); max-width: min(46ch, 88%); text-align: center; background: var(--bg); border: 1px solid var(--border); padding: 0.8em 1.6ch; display: flex; flex-direction: column; gap: 0.5em; }
+.viz-nosig p { margin: 0; }
+.viz-nosig__title { color: var(--warn); text-transform: uppercase; }
+.viz-nosig--idle { background: none; border: 0; padding: 0; }
+.viz-nosig--idle .viz-nosig__title { color: var(--muted); }

@@ -1,0 +1,15 @@
+/* Library page. Theme variables only. Same frame as Discover: the sub-tab bar, then one titled list box. */
+.lib { display: flex; flex-direction: column; gap: 0.5em; height: 100%; min-height: 0; padding-top: 0.3em; }
+.lib__box { flex: 1; min-height: 0; margin-top: 0.7em; }
+.lib__box .mr-box__right { text-transform: none; }
+.lib__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lib__body > * { min-height: 0; }
+/* Phone: no frame, like Discover's list (the sub-tab bar already says which list it is). */
+html.is-touch .lib__box { border: 0; margin-top: 0; }
+html.is-touch .lib__box > .mr-box__head { display: none; }
+/* The backup reminder: one flat line, like a shell notice. */
+.lib__backup { padding: 0 1ch; line-height: 1.6; }
+.lib__backup-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.lib__backup-btn:hover, .lib__backup-btn:focus-visible { background: var(--fg); color: var(--bg); text-decoration: none; }
+html.is-touch .lib__backup { padding: 6px 14px; }
+html.is-touch .lib__backup-btn { min-height: 44px; padding: 0 1ch; }

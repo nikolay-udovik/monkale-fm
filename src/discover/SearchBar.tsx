@@ -1,0 +1,332 @@
+// The Discover query bar: the input with terminal-style autocomplete under it, filter chips, the `saved:` row, and the
+// history on ↑/↓. The query language is unchanged (spec §4); this only helps typing it. Typing in the input, or focusing it,
+// is searching mode (the filter column opens); Esc leaves it. Spec §26, §27.
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { lastQuery, results, savedSearches, search } from '../core/store'
+import { parseQuery, type GeoQuery } from '../search'
+import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type TokenRange } from '../search/suggest'
+import { ensureVocab, vocab } from '../search/vocab'
+import { WinKey } from '../ui/kit'
+import { touch } from '../ui/mobile'
+import { focusQuery } from '../ui/state'
+import { nextRegion } from './logic'
+import { leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { feelLucky, luckyBusy } from './lucky'
+import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
+
+/** Keep a button from taking DOM focus, so the keyboard stays with the input. */
+const noFocus = (e: MouseEvent) => e.preventDefault()
+
+/** The chips under the input: the filters of what is typed; with an empty input, the filters of the query that is showing. */
+export function chipsToShow(draft: string, active: string, editing?: TokenRange | null): { chips: Chip[]; source: 'draft' | 'active' } {
+  if (!draft.trim()) return { chips: chipsOf(active), source: 'active' }
+  // The token being typed is not a chip yet: `#ja` becomes one when it is finished.
+  const chips = chipsOf(draft).filter((c) => !editing || c.start !== editing.start)
+  return { chips, source: 'draft' }
+}
+
+export function SearchBar() {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const seen = useRef(focusQuery.value)
+  const walk = useRef<{ pos: number; text: string } | null>(null)
+  const region = queryFocus.value ? 'query' : 'other'
+  const s = search.value
+  const n = results.value.length
+  const [text, setText] = useState(lastQuery.value)
+  const [caret, setCaret] = useState(lastQuery.value.length)
+  const [sel, setSel] = useState(-1)
+  const [closed, setClosed] = useState(false)
+
+  const el = () => inputRef.current
+  /** Set the input's text (and our copy of it), caret at the end. */
+  const put = (v: string, at = v.length) => {
+    const i = el()
+    if (i) {
+      i.value = v
+      i.setSelectionRange?.(at, at)
+    }
+    setText(v)
+    setCaret(at)
+    setSel(-1)
+    setClosed(false)
+  }
+
+  // Prefill from lastQuery, and follow it when something else ran a search (a Facet click, `:search`, `near:`).
+  useEffect(() => {
+    const i = el()
+    if (i && document.activeElement !== i) {
+      i.value = lastQuery.value
+      setText(lastQuery.value)
+    }
+  }, [lastQuery.value])
+
+  // `/` bumps focusQuery.
+  useEffect(() => {
+    if (focusQuery.value !== seen.current) {
+      seen.current = focusQuery.value
+      setRegion('query')
+    }
+  }, [focusQuery.value])
+
+  // The page's focus region decides where the DOM focus is.
+  useEffect(() => {
+    const i = el()
+    if (!i) return
+    if (queryFocus.value) {
+      if (document.activeElement !== i) {
+        i.focus()
+        i.select()
+      }
+    } else if (document.activeElement === i) i.blur()
+  }, [queryFocus.value])
+
+  const pq: GeoQuery = parseQuery(s.query)
+  const near = pq.near ? (pq.near.kind === 'place' ? pq.near.name : `${pq.near.lat}, ${pq.near.lon}`) : null
+
+  const phone = touch.value
+  const run = (q = el()?.value ?? text, stay = false) => {
+    walk.current = null
+    void runUserSearch(q)
+    setClosed(true)
+    if (stay) return
+    setRegion('list')
+    if (phone) el()?.blur() // closes the on-screen keyboard
+  }
+
+  // ----- autocomplete -----
+  const open = region === 'query' && !closed
+  const sug = open ? suggest(text, caret, vocab.value) : { token: { start: 0, end: 0, raw: '' }, items: [] }
+  const items = sug.items
+  const listOpen = items.length > 0
+  const accept = (i: number) => {
+    const it = items[i]
+    if (!it) return
+    const r = applySuggestion(text, sug.token, it)
+    put(r.text, r.caret)
+    el()?.focus()
+  }
+
+  // ----- chips -----
+  const editing = region === 'query' && caret === tokenAt(text, caret).end && !/\s$/.test(text.slice(0, caret)) ? tokenAt(text, caret) : null
+  const { chips, source } = chipsToShow(text, lastQuery.value, editing)
+  const dropChip = (c: Chip) => {
+    // Removing a filter runs the search again at once.
+    const base = source === 'draft' ? text : lastQuery.value
+    const next = removeToken(base, c)
+    put(next)
+    run(next, true)
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    e.stopPropagation()
+    const input = e.currentTarget as HTMLInputElement
+    switch (e.key) {
+      case 'Enter':
+        e.preventDefault()
+        if (listOpen && sel >= 0) accept(sel)
+        else run(input.value)
+        return
+      case 'Escape':
+        // Esc leaves searching: the input blurs, the filter column closes, the map returns. The results stay.
+        e.preventDefault()
+        setClosed(true)
+        leaveSearching()
+        setRegion('list')
+        return
+      case 'Tab':
+        e.preventDefault()
+        if (listOpen) accept(sel >= 0 ? sel : 0)
+        else setRegion(nextRegion('query', e.shiftKey, false, searching.value))
+        return
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        const dir = e.key === 'ArrowDown' ? 1 : -1
+        if (listOpen) {
+          e.preventDefault()
+          setSel(sel < 0 ? (dir === 1 ? 0 : items.length - 1) : (sel + dir + items.length) % items.length)
+          return
+        }
+        // History: on an empty input, or while walking it.
+        const w = walk.current
+        if (input.value === '' || (w && input.value === w.text)) {
+          const list = queryHistory.value
+          if (dir === 1 && !w) return
+          e.preventDefault()
+          const r = stepHistory(list, w ? w.pos : list.length, dir)
+          walk.current = { pos: r.pos, text: r.text }
+          put(r.text)
+          setClosed(true)
+        }
+        return
+      }
+      case 'Backspace':
+        if (input.value === '') {
+          const next = removeLastChip(lastQuery.value)
+          if (next !== lastQuery.value) {
+            e.preventDefault()
+            put(next)
+            run(next, true)
+          }
+        }
+        return
+    }
+  }
+
+  const syncCaret = () => setCaret(el()?.selectionStart ?? 0)
+  const saved = savedSearches.value
+
+  return (
+    <div class="dc-search">
+      <div class={`dc-query${region === 'query' ? ' is-focused' : ''}`}>
+        {phone ? <span class="tone-accent dc-query__glyph">/</span> : <WinKey k="/" />}
+        <input
+          ref={inputRef}
+          class="dc-query__input"
+          type="search"
+          enterkeyhint="search"
+          spellcheck={false}
+          autocomplete="off"
+          autocapitalize="off"
+          aria-autocomplete="list"
+          placeholder={phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
+          defaultValue={lastQuery.value}
+          onFocus={() => {
+            queryFocus.value = true
+            setSearching(true)
+            void ensureVocab()
+          }}
+          onBlur={() => {
+            if (queryFocus.value) queryFocus.value = false
+            setSel(-1)
+          }}
+          onInput={(e) => {
+            const i = e.currentTarget
+            setSearching(true)
+            walk.current = null
+            setText(i.value)
+            setCaret(i.selectionStart ?? i.value.length)
+            setSel(-1)
+            setClosed(false)
+          }}
+          onKeyUp={syncCaret}
+          onClick={syncCaret}
+          onKeyDown={onKeyDown}
+        />
+        {(text.trim() !== '' || lastQuery.value.trim() !== '') && (
+          <button
+            type="button"
+            class="dc-query__clear"
+            title="clear the search (Esc Esc)"
+            aria-label="clear the search"
+            onClick={() => {
+              const i = el()
+              if (i) i.value = ''
+              setText('')
+              setCaret(0)
+              setClosed(true)
+              if (!clearSearch()) i?.focus()
+            }}
+          >
+            [ × ]
+          </button>
+        )}
+        <button
+          type="button"
+          class="dc-query__lucky"
+          data-key="L"
+          title="I'm feeling lucky: play a random music Station with a map location (L)"
+          aria-label="I'm feeling lucky"
+          disabled={luckyBusy.value}
+          onClick={() => void feelLucky()}
+        >
+          [ ⚄ lucky ]
+        </button>
+        {phone && (
+          <button class="dc-query__go" onClick={() => run()}>
+            Search
+          </button>
+        )}
+        <span class="dc-query__echo">
+          {near && (
+            <span class="tone-accent2">
+              near {near} · {pq.radiusKm ?? 100} km{' '}
+            </span>
+          )}
+          {s.status === 'loading' ? (
+            <span class="tone-warn">searching…</span>
+          ) : s.status === 'error' ? (
+            <span class="tone-error">{s.error ?? 'search failed'}</span>
+          ) : (
+            <span class="tone-muted">
+              {s.fuzzy && <span class="tone-warn">no exact match · </span>}
+              {n}
+              {s.total != null && s.total > n ? ` of ${s.total}` : ''} {s.fuzzy ? (n === 1 ? 'close match' : 'close matches') : 'Stations'}{s.tookMs != null ? ` · ${Math.round(s.tookMs)} ms` : ''}
+            </span>
+          )}
+          {pq.unknown.length > 0 && <span class="tone-warn"> · ignored: {pq.unknown.join(' ')}</span>}
+        </span>
+      </div>
+
+      {listOpen && (
+        <div class="dc-suggest" role="listbox" aria-label="Suggestions">
+          {items.map((it, i) => (
+            <button
+              key={it.insert}
+              role="option"
+              aria-selected={i === sel}
+              class={`dc-sug${i === sel ? ' is-sel' : ''}`}
+              tabIndex={-1}
+              onMouseDown={noFocus}
+              onClick={() => accept(i)}
+            >
+              <span class="dc-sug__label">
+                {it.flag ? <span class="c-flag" aria-hidden="true">{it.flag} </span> : null}
+                {it.label}
+              </span>
+              {it.detail && <span class="dc-sug__detail">{it.detail}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {(chips.length > 0 || saved.length > 0) && (
+        <div class="dc-chips">
+          {chips.length > 0 && (
+            <span class={`dc-chips__set${source === 'active' ? ' is-active' : ''}`} aria-label="Filters">
+              {chips.map((c) => (
+                <span key={`${c.start}:${c.raw}`} class={`dc-fchip dc-fchip--${c.kind}`} title={c.kind === 'bad' ? 'Not understood: ignored' : `${c.raw}: click × to remove`}>
+                  {c.flag && <span class="c-flag" aria-hidden="true">{c.flag} </span>}
+                  {c.label}
+                  <button class="dc-fchip__x" tabIndex={-1} aria-label={`Remove ${c.raw}`} onMouseDown={noFocus} onClick={() => dropChip(c)}>
+                    ×
+                  </button>
+                </span>
+              ))}
+            </span>
+          )}
+          {saved.length > 0 && (
+            <span class="dc-chips__saved">
+              <span class="tone-muted">saved:</span>
+              {saved.map((x) => (
+                <button
+                  key={x.name}
+                  class="dc-fchip dc-fchip--saved"
+                  tabIndex={-1}
+                 
+                  title={`${x.query}: run`}
+                  onMouseDown={noFocus}
+                  onClick={() => {
+                    put(x.query)
+                    void runSavedSearch(x.name)
+                  }}
+                >
+                  {x.name}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

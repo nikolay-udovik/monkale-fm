@@ -1,0 +1,57 @@
+// TEMPLATE. Copy to src/viz/modes/<id>.viz.ts (drop the .txt), edit, then run `bun run test`.
+// The file name must be exactly `<id>.viz.ts`. Nothing else to register: the registry finds the file.
+// Rules: spec §18 (flat, cell-quantised, Theme colours only, no glow/shadow/blur) and §6 (CPU budget, no per-frame allocation).
+import { BANDS, resample } from '../analysis'
+import { defineViz } from './types'
+
+/** Per-canvas state: every buffer your mode keeps. Two canvases can show the same mode at once, so nothing lives in module variables. */
+interface State {
+  levels: Float32Array
+  gen: number
+}
+
+export default defineViz<State>({
+  // Lowercase letters, digits and "-". Same as the file name. `:viz <id>` takes this.
+  id: 'my-mode',
+  // One or two lowercase words for pickers.
+  label: 'my mode',
+  // One sentence: what the Visualizer shows.
+  description: 'Bars that follow the spectrum, as a starting point.',
+  // 'mono': bands, peaks, waveform, beat. 'stereo': also frame.left / frame.right. 'none': ignores the audio.
+  needs: 'mono',
+  // Position in pickers and `v`/`V` cycling. Lower first. Leave out to sort last.
+  // order: 160,
+
+  // Called when the mode becomes active on a canvas. Allocate here, return the state.
+  init: () => ({ levels: new Float32Array(0), gen: -1 }),
+
+  // Called every frame on a cleared canvas. Allocate nothing here.
+  render(frame, ctx) {
+    const { g, grid, gap, state } = ctx
+    const { cols, rows, cw, ch, ox, oy } = grid // whole text cells, device px
+
+    // Rebuild size- and colour-dependent caches when the canvas, the cell grid or the Theme changed.
+    if (state.gen !== ctx.gen || state.levels.length !== cols) {
+      state.gen = ctx.gen
+      state.levels = new Float32Array(cols)
+    }
+    resample(frame.bands, BANDS, state.levels, cols) // 96 log-spaced bands onto one value per column
+
+    g.fillStyle = frame.pal.accent // colours come from frame.pal, never hard-coded
+    g.beginPath()
+    for (let c = 0; c < cols; c++) {
+      const h = Math.round(state.levels[c] * rows) * ch // whole cells
+      if (h > 0) g.rect(ox + c * cw, oy + rows * ch - h, Math.max(1, cw - gap), h)
+    }
+    g.fill()
+
+    // On a beat, flip a colour for a moment: flat on or off, never a fade or glow.
+    if (frame.pulse > 0.3) {
+      g.fillStyle = frame.pal.fg
+      g.fillRect(ox, oy, cw, ch)
+    }
+  },
+
+  // Optional: release anything init created outside `state`.
+  // dispose(ctx) {},
+})

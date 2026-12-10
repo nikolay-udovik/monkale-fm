@@ -1,0 +1,136 @@
+/* Discover page. Reads the Theme variables set by the shell. */
+.dc { display: flex; flex-direction: column; gap: 0.5em; height: 100%; min-height: 0; padding-top: 0.3em; }
+.dc-search { position: relative; display: flex; flex-direction: column; gap: 0.25em; min-width: 0; }
+.dc-query { display: flex; align-items: center; gap: 1ch; border: 1px solid var(--border); background: var(--bg); padding: 0.15em 1ch; min-width: 0; }
+.dc-query.is-focused { border-color: var(--accent); }
+.dc-query__glyph { font-weight: 700; }
+.dc-query__input { flex: 1 1 20ch; min-width: 12ch; background: transparent; border: 0; outline: 0; color: var(--fg); font: inherit; caret-color: var(--accent); caret-shape: block; padding: 0; }
+.dc-query__input::placeholder { color: var(--muted); opacity: 0.7; }
+.dc-query__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* [ × ] clears the search and brings the top-voted list back (same as Esc Esc). */
+.dc-query__clear { background: transparent; border: 0; padding: 0 0.5ch; font: inherit; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.dc-query__clear:hover, .dc-query__clear:focus-visible { color: var(--accent); outline: none; }
+.dc-query__lucky { background: transparent; border: 0; padding: 0 0.5ch; font: inherit; color: var(--accent2, var(--accent)); cursor: pointer; white-space: nowrap; }
+.dc-query__lucky:hover:not(:disabled), .dc-query__lucky:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
+.dc-query__lucky:disabled { color: var(--muted); cursor: default; }
+.dc-query__echo { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+
+/* Autocomplete under the query, like a shell completion list: one row per candidate, reverse video for the highlighted one. */
+.dc-suggest { position: absolute; z-index: 20; left: 0; top: 100%; margin-top: -1px; width: min(64ch, 100%); background: var(--bg); border: 1px solid var(--accent); display: flex; flex-direction: column; }
+.dc-sug { display: flex; justify-content: space-between; gap: 2ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.dc-sug__label { overflow: hidden; text-overflow: ellipsis; }
+.dc-sug__detail { color: var(--muted); flex: none; }
+.dc-sug.is-sel, .dc-sug.is-sel:hover, .dc-sug:hover { background: var(--fg); color: var(--bg); }
+.dc-sug.is-sel .dc-sug__detail, .dc-sug:hover .dc-sug__detail { color: inherit; }
+
+/* Filter chips (what the query parsed to, each removable) and the saved searches. */
+.dc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15em 2ch; padding: 0 1ch; min-width: 0; }
+.dc-chips__set, .dc-chips__saved { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.15em 0.8ch; min-width: 0; }
+.dc-chips__saved { margin-left: auto; }
+.dc-chips__set.is-active { opacity: 0.8; }
+.dc-fchip { display: inline-flex; align-items: center; gap: 0.6ch; font: inherit; line-height: 1.35; color: var(--accent); background: transparent; border: 1px solid var(--border); padding: 0 0.7ch; white-space: nowrap; }
+.dc-fchip--bad { color: var(--warn); border-color: var(--warn); }
+.dc-fchip--saved { cursor: pointer; color: var(--fg); }
+.dc-fchip--saved:hover { background: var(--fg); color: var(--bg); }
+.dc-fchip__x { font: inherit; background: transparent; border: 0; padding: 0 0.3ch; color: var(--muted); cursor: pointer; }
+.dc-fchip__x:hover { background: var(--fg); color: var(--bg); }
+
+/* The filter column (searching): Sort, Country, Tags, Codec, Language, Bitrate as vertical lists with counts. Reverse video for the selected row. */
+.dc-filterbox .mr-box__right { text-transform: none; }
+.dc-fcol { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.dc-fcol__sec { padding-bottom: 0.6em; }
+.dc-fcol__h { color: var(--muted); padding: 0 1ch; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.dc-fcol__note { padding: 0 1ch 0.5em; }
+.dc-frow { display: flex; align-items: baseline; gap: 1ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.dc-frow__mark { flex: 0 0 1ch; }
+.dc-frow__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dc-frow__n { flex: none; color: var(--muted); }
+.dc-frow.is-on { color: var(--accent); }
+.dc-frow:hover, .dc-frow.is-sel, .dc-frow.is-sel:hover { background: var(--fg); color: var(--bg); }
+.dc-frow:hover .dc-frow__n, .dc-frow.is-sel .dc-frow__n { color: inherit; }
+
+.dc-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(30ch, 2fr) minmax(0, 3fr); gap: 1.4ch; padding-top: 0.7em; }
+.dc-main > .mr-box { min-width: 0; min-height: 0; }
+/* The map canvas is a later sibling of the box title: lift the title chips above it so they stay clickable. */
+.dc-main .mr-box__head { z-index: 2; }
+.dc-list .mr-box__right { text-transform: none; }
+.dc-list__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dc-mapbox .mr-box__body { padding: 0; }
+.dc-maptitle { font: inherit; color: inherit; text-transform: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+/* Live: the right column is two windows, a small map (about 40 %) over the chat of the selected Station. Spec §29. */
+.dc-side { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 1.4em; }
+.dc-side > .mr-box { min-width: 0; min-height: 0; }
+.dc-mapbox--small .dc-map__tl { max-width: calc(100% - 2ch); }
+.dc-chatbox .mr-box__body { overflow: hidden; }
+@media (max-width: 900px) { .dc-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.dc-map { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.dc-map__canvas { position: absolute; inset: 0; display: block; cursor: crosshair; touch-action: none; }
+.dc-map__tl, .dc-map__tr, .dc-map__bl, .dc-map__br, .dc-map__bar { position: absolute; pointer-events: none; white-space: nowrap; background: var(--bg); padding: 0 0.8ch; }
+.dc-map__tl { top: 0.4em; left: 0.6ch; max-width: calc(100% - 38ch); overflow: hidden; text-overflow: ellipsis; }
+.dc-map__tr { top: 0.4em; right: 0.6ch; }
+.dc-map__bar { bottom: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; background: var(--bg); padding: 0.2em 0.6ch 0.3em; } /* one solid strip: legend left, key buttons right, no map text showing through the gap */
+.dc-map__bl, .dc-map__br { position: static; color: var(--muted); background: var(--bg); padding: 0 0.8ch; }
+.dc-map__br--ctl { pointer-events: auto; display: flex; gap: 1.5ch; }
+.dc-map__b { font: inherit; background: transparent; border: 0; padding: 0; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.dc-key { font-weight: 700; }
+.dc-key.k-results { color: var(--accent); } .dc-key.k-fav { color: var(--accent); } .dc-key.k-play { background: var(--accent2); color: var(--bg); padding: 0 0.5ch; }
+.dc-key.k-you { background: var(--accent); color: var(--bg); padding: 0 0.5ch; }
+.dc-key.k-social { color: var(--warn); } .dc-key.k-near { color: var(--accent); }
+
+/* Live: the chat of the selected Station. */
+.dc-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.8em; }
+
+/* Live list */
+.dc-livelist { overflow-y: auto; flex: 1; min-height: 0; }
+.dc-live { display: flex; flex-direction: column; gap: 0.1em; padding: 0.2em 1ch 0.3em; cursor: default; }
+.dc-live:hover { background: var(--surface); }
+.dc-live.is-sel, .dc-live.is-sel:hover { background: var(--fg); color: var(--bg); }
+.dc-live.is-sel .c-name, .dc-live.is-sel .c-play, .dc-live.is-sel .tone-muted, .dc-live.is-sel .tone-warn, .dc-live.is-sel .tone-accent, .dc-live.is-sel .tone-accent2, .dc-live.is-sel .mr-ptag { color: inherit; }
+.dc-live__head { display: flex; align-items: center; gap: 1.5ch; min-width: 0; }
+.dc-live__head .c-play { width: 2ch; flex: none; }
+.dc-live__head .c-namecell { flex: 1; min-width: 0; }
+.dc-live.is-playing .c-name { color: var(--accent2); font-weight: 700; }
+.dc-live.is-sel.is-playing .c-name { color: inherit; }
+.dc-live__meta, .dc-live__count { white-space: nowrap; }
+.dc-live__who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 2ch; padding-left: 3.5ch; min-width: 0; }
+.dc-live__p { display: inline-flex; align-items: center; white-space: nowrap; }
+.dc-live__p .mr-flag { margin-left: 0.4ch; }
+
+.dc-off { padding: 1em 1ch; max-width: 78ch; display: flex; flex-direction: column; gap: 0.8em; }
+.dc-off p { margin: 0; color: var(--fg); }
+.dc-off__btn { align-self: flex-start; }
+
+html.is-touch .dc-suggest { width: 100%; }
+html.is-touch .dc-sug { min-height: 40px; }
+html.is-mobile .dc-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 8px; gap: 8px; }
+html.is-mobile .dc-chips__saved { margin-left: 0; flex: none; }
+html.is-touch .dc-fchip { min-height: 32px; }
+/* Phone: the filter sheet over the page. */
+.dc-sheet { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; top: 18%; display: flex; flex-direction: column; background: var(--bg); border-top: 1px solid var(--accent); }
+.dc-sheet__head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; min-height: 44px; border-bottom: 1px solid var(--border); }
+.dc-sheet__x { min-width: 44px; min-height: 44px; color: var(--fg); }
+.dc-sheet .dc-fcol { padding-top: 0.5em; }
+html.is-touch .dc-frow { min-height: 40px; align-items: center; }
+.dc-filtertoggle { color: var(--accent); white-space: nowrap; margin-left: auto; min-height: 32px; }
+html.is-touch .dc-live { padding: 8px 8px 10px; border-bottom: 1px solid var(--border); }
+html.is-touch .dc-live__head { flex-wrap: wrap; row-gap: 4px; gap: 4px 1.5ch; }
+html.is-touch .dc-live__head .c-namecell { flex: 1 1 calc(100% - 4ch); }
+html.is-touch .dc-live__head .mr-act { flex: none; margin-left: auto; }
+html.is-touch .dc-live__who { padding-left: 0; }
+html.is-touch .dc-off { padding: 16px 12px; }
+.dc-seg__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dc-seg .dc-seg__ctl { flex: 1 1 auto; }
+.dc-seg__row { flex: 1 1 auto; justify-content: space-between; }
+.dc-seg__row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Live: our own group, the header with the refresh control, the notes. */
+.dc-live__you { font-weight: 700; }
+.dc-live__now { white-space: nowrap; }
+.dc-live__alone { padding-left: 3.5ch; }
+.dc-live__alone .mr-act { font: inherit; }
+.dc-live__note { padding: 0.2em 1ch; }
+.dc-livestat { display: inline-flex; gap: 2ch; align-items: baseline; white-space: nowrap; }
+.dc-livestat__b { font: inherit; background: transparent; border: 0; padding: 0; color: var(--fg); cursor: pointer; }
+html.is-touch .dc-livestat { padding: 2px 0; }
+.dc-live.is-sel .dc-live__alone .mr-act { color: inherit; text-decoration: underline; }

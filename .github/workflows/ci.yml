@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # vite.config.ts names the build by its git commit
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+
+      - run: bun install --frozen-lockfile
+
+      # Its own step, ahead of the full run, so a lost or mangled setting is named in the CI summary.
+      - name: Backup export/import round trip
+        run: npx vitest run src/data/backup.roundtrip.test.ts
+
+      - name: task ci
+        run: task ci

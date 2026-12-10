@@ -1,0 +1,91 @@
+/* Terminal design system (spec §18). One monospace grid, flat colour, 1 px borders, reverse video for hover, focus and selection.
+   No glow, shadow, blur, radius, gradient or transition. Theme tokens are set on :root by ui/themes.ts. */
+:root {
+  --bg: #0d0208; --surface: #16020a; --fg: #d5d3d3; --muted: #979797;
+  --accent: #e6007a; --accent2: #19ff85; --warn: #ffb000; --error: #ff3b3b;
+  --border: #622b49; --glow: #e6007a; /* --glow is unused: kept for the Palette shape */
+  --font: "JetBrains Mono", "IBM Plex Mono", "Fira Code", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fs: 14px; --lh: 1.35; --fs-big: 1.5em; /* the one larger size: wordmark, Station name, big glyphs */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: var(--fs)/var(--lh) var(--font); }
+::selection { background: var(--accent); color: var(--bg); }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+/* Reverse video: the one hover, focus and selection look. */
+button:not(:disabled):hover, button:not(:disabled):focus-visible, .rv:hover { background: var(--fg); color: var(--bg); outline: 0; }
+button:not(:disabled):hover *, button:not(:disabled):focus-visible * { color: inherit; }
+button, input, select, textarea { font: inherit; border-radius: 0; }
+input, textarea { caret-color: var(--accent); caret-shape: block; } /* block cursor, like a terminal */
+img, canvas, svg { border-radius: 0; }
+
+.tone-muted { color: var(--muted); } .tone-accent { color: var(--accent); } .tone-accent2 { color: var(--accent2); }
+.tone-warn { color: var(--warn); } .tone-error { color: var(--error); } .tone-ok { color: var(--accent2); }
+
+.mr-box { position: relative; border: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.mr-box.is-focused { border-color: var(--accent); }
+.mr-box__head { position: absolute; top: -0.7em; left: 1ch; right: 1ch; display: flex; justify-content: space-between; pointer-events: none; line-height: 1.2; }
+.mr-box__title, .mr-box__right { background: var(--bg); padding: 0 1ch; pointer-events: auto; text-transform: uppercase; }
+.mr-box__title { color: var(--accent); }
+.mr-box__right { color: var(--muted); }
+.mr-box__body { padding: 0.6em 1ch 0.4em; overflow: hidden; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.mr-badge { white-space: nowrap; }
+/* Key labels (spec §28, §29, revised twice).
+   - A window's focus key is part of its title, always visible on desktop: `<WinKey>` (`[s] STATIONS`): muted brackets, the key
+     letter in the accent colour, no box, no reverse video. `/` and `w` use it too.
+   - Every other control declares `data-key`; its label appears only while `?` is on (`keys-on`), as a small badge: accent letter
+     in a thin border, in the Theme's colours.
+   - `.mr-kbd` is that same badge as an element (Help reference, status line). Phones never show labels. */
+.mr-kbd, .keys-on [data-key]::before { font: inherit; font-weight: 700; color: var(--accent); background: transparent; border: 1px solid var(--border); padding: 0 0.5ch; white-space: nowrap; text-transform: none; text-decoration: none; line-height: 1.15; }
+.mr-wk { white-space: nowrap; text-transform: none; font-weight: 400; }
+.mr-wk__b { color: var(--muted); }
+.mr-wk__k { color: var(--accent); font-weight: 700; }
+html.is-touch .mr-wk { display: none; }
+[data-key]::before { content: none; }
+.keys-on [data-key]::before { content: attr(data-key); display: inline-block; margin-right: 1ch; vertical-align: baseline; align-self: flex-start; }
+[data-key]:empty { display: none; } .keys-on [data-key]:empty { display: inline; } /* a lone label, e.g. the volume `-` and `+` */
+/* On a selected control the badge border follows the accent. */
+.keys-on [data-key]:hover::before, .keys-on [data-key]:focus-visible::before, .keys-on .is-sel[data-key]::before, .keys-on .is-sel [data-key]::before { border-color: var(--accent); }
+html.is-touch [data-key]::before { content: none; } html.is-touch [data-key]:empty { display: none; }
+/* The ★ of `set as default` has no key on touch: it is a glyph in front of the label. */
+html.is-touch .viz-default-btn::before { content: '★ '; }
+.mr-meter { letter-spacing: -0.1em; } /* block glyphs must touch: the one letter-spacing left */ .mr-meter__rest { color: var(--border); }
+.mr-btn { font: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.mr-btn:disabled { color: var(--muted); cursor: default; }
+.mr-empty { color: var(--muted); padding: 1em 0; }
+
+.mr-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: grid; place-items: center; z-index: 50; }
+.mr-modal__box { width: min(72ch, 94vw); max-height: 86vh; background: var(--surface); }
+.mr-modal__box.is-wide { width: min(130ch, 96vw); }
+.mr-modal__box .mr-box__title, .mr-modal__box .mr-box__right { background: var(--surface); }
+.mr-modal__box .mr-box__body { overflow: auto; padding: 1em 2ch; }
+
+/* Sub-tabs: the same bar on every page (Discover, Station, Library). Flat; reverse video for the active one. */
+.mr-subtabs { flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 0 1ch; padding: 0 1ch; min-width: 0; white-space: nowrap; line-height: 1.5; }
+.mr-subtab { font: inherit; background: transparent; border: 0; padding: 0 0.5ch; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.mr-subtab:hover { text-decoration: underline; }
+.mr-subtab.is-on, .mr-subtab.is-on:hover { background: var(--fg); color: var(--bg); text-decoration: none; }
+.mr-subtabs__edge { font: inherit; background: transparent; border: 0; padding: 0 0.5ch; color: var(--muted); cursor: pointer; display: inline-flex; gap: 0.5ch; align-items: center; }
+.mr-subtabs__edge:hover { background: var(--fg); color: var(--bg); }
+html.is-touch .mr-subtabs { gap: 6px; padding: 0 8px; }
+html.is-touch .mr-subtab { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); }
+html.is-mobile .mr-subtab { flex: 1; padding: 0 6px; }
+html.is-touch .mr-subtab.is-on { border-color: var(--fg); }
+html.is-touch .mr-subtabs__edge { display: none; }
+
+/* Scrollbars (spec §18): a thin bar about 1ch wide, square, no arrows. The track is the page colour with a 1 px border on its
+   inner edge; the thumb is a solid block, muted, accent on hover or drag. Phones keep their native overlay bars.
+   WebKit/Blink get the pseudo-elements. Firefox, which has no pseudo-elements, gets the standard properties (set only
+   there: in Chrome they would switch the pseudo-element styling off). The wallpaper Themes use their translucent panel colour. */
+html.has-wallpaper { --sb-track: var(--panel); }
+html:not(.is-touch) ::-webkit-scrollbar { width: 9px; height: 9px; }
+html:not(.is-touch) ::-webkit-scrollbar-track { background: var(--sb-track, var(--bg)); border-left: 1px solid var(--border); border-radius: 0; }
+html:not(.is-touch) ::-webkit-scrollbar-track:horizontal { border-left: 0; border-top: 1px solid var(--border); }
+html:not(.is-touch) ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 0; border: 0; box-shadow: none; }
+html:not(.is-touch) ::-webkit-scrollbar-thumb:hover, html:not(.is-touch) ::-webkit-scrollbar-thumb:active { background: var(--accent); }
+html:not(.is-touch) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+html:not(.is-touch) ::-webkit-scrollbar-corner { background: var(--bg); }
+@supports not selector(::-webkit-scrollbar) {
+  html:not(.is-touch) * { scrollbar-width: thin; scrollbar-color: var(--muted) var(--bg); }
+}

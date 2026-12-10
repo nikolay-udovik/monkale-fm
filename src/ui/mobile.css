@@ -1,0 +1,374 @@
+/*
+ * Touch layouts (spec §18.11: the same terminal rules as the desktop). Additive; ui/mobile.ts picks the layout from size and pointer and sets, on <html>:
+ *   is-mobile  phone: touch screens < 600 px wide, landscape phones (<= 480 px tall), narrow desktop windows. Single column, bottom nav.
+ *   is-tablet  wide touch screens (an unfolded Fold, a tablet), 600 to 1279 px: the desktop two-pane structure with 44 px targets.
+ *   is-touch   both: finger-sized targets, no hover-only affordances, no key labels.
+ * The desktop console is untouched.
+ */
+
+/* ---------- touch basics, any width ---------- */
+@media (pointer: coarse) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  * { -webkit-tap-highlight-color: transparent; }
+  button, a, [role='tab'], [role='switch'], .mr-row, .mr-set, .mr-soc__row { touch-action: manipulation; }
+}
+/* The phone shows toggles as text, [x] on / [ ] off (the .mr-switch element stays in the DOM, hidden). */
+.mr-switch { display: none !important; }
+
+/* ---------- shell ---------- */
+html.is-touch { --nav-h: 48px; --mini-h: 104px; --tap: 44px; --safe-b: env(safe-area-inset-bottom, 0px); }
+html.is-mobile { --fs: 16px; /* 16 px keeps iOS from zooming into inputs */ }
+html.is-tablet { --fs: 15px; }
+html.is-touch, html.is-touch body { overflow: hidden; overscroll-behavior: none; }
+html.is-touch .mr-app {
+  position: fixed; left: 0; right: 0; top: var(--app-top, 0px); height: var(--app-h, 100dvh); min-height: 0;
+  display: flex; flex-direction: column; gap: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+/* A tablet keeps a little margin round the panes, and clears the system bars and the Fold's cut-outs. */
+html.is-tablet .mr-app { padding: env(safe-area-inset-top, 0px) calc(env(safe-area-inset-right, 0px) + 8px) calc(env(safe-area-inset-bottom, 0px) + 6px) calc(env(safe-area-inset-left, 0px) + 8px); }
+html.is-mobile .mr-header { flex: none; border-width: 0 0 1px; padding: 6px 12px; gap: 10px; justify-content: space-between; min-height: 44px; }
+html.is-mobile .mr-wordmark { display: inline; }
+html.is-mobile .mr-header__right { gap: 12px; min-width: 0; }
+html.is-mobile .mr-account { min-height: 36px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-mobile .mr-gh { min-height: 36px; padding: 0 2px; }
+html.is-mobile .mr-gh--install { border: 1px solid var(--accent); padding: 0 10px; }
+html.is-touch .mr-body { flex: 1; display: block; min-height: 0; padding: 0; }
+html.is-touch .mr-main { height: 100%; border: 0; background: transparent; }
+html.is-touch .mr-main > .mr-box__head { display: none; }
+html.is-touch .mr-main > .mr-box__body { padding: 6px 0 0; }
+html.is-touch .mr-status { display: none; }
+html.is-touch .mr-pbar { position: static; } /* app.css makes it sticky below 900 px: here the shell is already fixed */
+html.is-touch.kb-open .mr-bnav, html.is-touch.kb-open .mr-pbar { display: none; }
+html.is-touch .mr-cmd { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b)); z-index: 30; border-width: 1px 0; }
+
+/* ---------- buttons, chips, switches ---------- */
+html.is-touch .mr-btn { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); }
+.mr-pbtn { width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center; padding: 0; background: none; border: 0; color: var(--fg); cursor: pointer; }
+.mr-pbtn:active { background: var(--fg); color: var(--bg); }
+/* The one solid accent primary on the full-screen Visualizer: square. */
+.mr-pbtn--big { width: 68px; height: 68px; background: var(--accent); color: var(--on-accent, var(--bg)); }
+.mr-pbtn--big:active { background: var(--fg); color: var(--bg); }
+.mr-chipbtn { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; white-space: nowrap; }
+.mr-chipbtn.is-on { border-color: var(--accent); color: var(--accent); }
+.mr-chipbtn:active { background: var(--fg); color: var(--bg); }
+.mr-chipbtn.is-rec { border-color: var(--error); color: var(--error); }
+html.is-touch .mr-set__txt { display: inline; }
+
+/* ---------- bottom navigation: text labels separated by │, reverse video for the current page ---------- */
+.mr-bnav { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: var(--safe-b, 0px); }
+.mr-bnav__btn { min-height: var(--nav-h, 48px); display: flex; align-items: center; justify-content: center; padding: 0 2px; background: none; border: 0; color: var(--muted); font: inherit; line-height: 1.1; position: relative; cursor: pointer; white-space: nowrap; }
+.mr-bnav__btn + .mr-bnav__btn::before { content: '│'; position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); color: var(--border); }
+.mr-bnav__btn.is-active { background: var(--fg); color: var(--bg); font-weight: 700; }
+.mr-bnav__btn.is-active::before, .mr-bnav__btn.is-active + .mr-bnav__btn::before { visibility: hidden; }
+
+/* ---------- player bar (phone) ---------- */
+html.is-mobile .mr-pbar {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'main main ctl' 'vol vol acts' 'live live badge'; /* the badge sits by the live strip: the volume meter needs the width */
+  align-items: center; gap: 0 6px; padding: 2px 4px 2px 8px; margin: 0; border-width: 1px 0 0; border-top-color: var(--accent);
+}
+html.is-mobile .mr-pbar__main { grid-area: main; height: 54px; gap: 10px; }
+html.is-mobile .mr-pbar__ctl { grid-area: ctl; gap: 0; }
+html.is-mobile .mr-pbar__vol { grid-area: vol; min-width: 0; height: 44px; overflow: hidden; }
+html.is-mobile .mr-pbar__badge { grid-area: badge; display: inline; padding-left: 1ch; justify-self: end; }
+html.is-mobile .mr-pbar__acts { grid-area: acts; gap: 0; }
+/* Live strip: its own row under the controls, 12 cells of bars (1 row tall) and the elapsed time. */
+html.is-mobile .mr-pbar__live { grid-area: live; justify-self: start; min-height: 1.6em; }
+html.is-mobile .mr-pbar__bars { height: 1.3em; }
+html.is-touch .mr-pb { min-width: 44px; height: 44px; padding: 0; }
+html.is-touch .mr-pb--vol { min-width: 5ch; }
+html.is-touch .mr-pbar .mr-thumb { width: 46px; height: 46px; }
+html.is-touch .mr-volmeter { padding: 14px 0; }
+.mr-thumb { flex: none; width: 46px; height: 46px; display: grid; place-items: center; overflow: hidden; background: var(--bg); border: 1px solid var(--border); color: var(--muted); font-size: var(--fs-big); }
+.mr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+
+.mr-range { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); background: transparent; }
+
+/* ---------- toast and install hint: square, 1 px border, title on the border, no animation ---------- */
+.mr-toast, .mr-hint { position: fixed; left: 10px; right: 10px; z-index: 60; }
+/* Status messages sit at the top, so they never cover the bars or the on-screen keyboard. They appear and vanish in place. */
+.mr-toast { top: calc(env(safe-area-inset-top, 0px) + var(--app-top, 0px) + 50px); }
+.mr-hint { bottom: calc(var(--nav-h) + var(--safe-b, 0px) + 10px); }
+.has-bar .mr-hint { bottom: calc(var(--nav-h) + var(--mini-h) + var(--safe-b, 0px) + 10px); }
+.mr-toast { padding: 10px 14px; background: var(--surface); border: 1px solid var(--accent); overflow-wrap: anywhere; }
+.mr-toast::before, .mr-hint::before { content: attr(data-title); position: absolute; top: -0.75em; left: 1ch; padding: 0 1ch; background: var(--surface); color: var(--accent); text-transform: uppercase; line-height: 1.3; }
+.mr-toast--warn { border-color: var(--warn); color: var(--warn); }
+.mr-toast--warn::before { color: var(--warn); }
+.mr-toast--error { border-color: var(--error); color: var(--error); }
+.mr-toast--error::before { color: var(--error); }
+.mr-toast--ok { border-color: var(--accent2); }
+.mr-toast--ok::before { color: var(--accent2); }
+.mr-hint { z-index: 30; padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--accent); display: flex; flex-direction: column; gap: 10px; }
+.mr-hint em, .mr-notice em { color: var(--accent2); font-style: normal; }
+.mr-hint__act { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---------- Station rows ---------- */
+html.is-touch .mr-list { container-type: normal; }
+html.is-touch .mr-vl__row { border-bottom: 1px solid var(--border); }
+html.is-touch .mr-row.mr-row--touch { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; column-gap: 2px; height: 100%; line-height: 1.3; padding: 0; cursor: pointer; }
+.mr-row__play, .mr-row__fav { width: 44px; height: 100%; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.mr-row__fav.is-on { color: var(--warn); }
+.mr-row.is-playing .mr-row__play { color: var(--accent2); }
+.mr-row__text { display: flex; flex-direction: column; min-width: 0; }
+.mr-row__text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-row__meta { color: var(--muted); }
+/* Selected = reverse video (app.css); playing = accent2 name and ▶. */
+html.is-touch .mr-row.is-sel .mr-row__play, html.is-mobile .mr-row.is-sel .mr-row__fav, html.is-mobile .mr-row.is-sel .mr-row__meta, html.is-mobile .mr-row.is-sel .c-name { color: inherit; }
+html.is-touch .mr-row.is-sel button:hover { background: none; color: inherit; }
+
+html.is-touch .mr-row__detail { height: calc(100% - 54px); padding: 0 8px; gap: 4px; justify-content: flex-start; } /* 54 = TOUCH_ROW_H */
+html.is-touch .mr-detail__facts { height: 36px; line-height: 1.3; flex-wrap: wrap; align-content: center; white-space: normal; overflow: hidden; gap: 0 12px; }
+html.is-touch .mr-detail__acts { height: 44px; gap: 6px; }
+html.is-touch .mr-act { min-height: 44px; flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+
+/* ---------- Discover ---------- */
+html.is-mobile .dc { gap: 6px; padding-top: 0; }
+html.is-mobile .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; border-width: 1px 0; }
+html.is-touch .dc-query__input { flex: 1 1 0; min-width: 0; min-height: 40px; -webkit-appearance: none; appearance: none; }
+html.is-touch .dc-query__input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.dc-query__go { min-height: 40px; padding: 0 14px; background: transparent; color: var(--accent); border: 1px solid var(--accent); font: inherit; cursor: pointer; }
+html.is-touch .dc-query__lucky { min-height: 40px; min-width: 44px; padding: 0 1ch; }
+html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
+.dc-seg { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.dc-seg__ctl { flex: 1; display: flex; border: 1px solid var(--border); background: var(--surface); }
+.dc-seg__ctl button { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; min-height: 44px; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.dc-seg__ctl button.is-on { background: var(--fg); color: var(--bg); font-weight: 700; }
+.dc-seg__ctl button.is-on .tone-muted { color: inherit; }
+html.is-mobile .dc-srcs { gap: 4px; }
+html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); }
+.dc-mpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dc-mpane > .dc-chat { padding: 8px; overflow: hidden; }
+.dc-mapwrap { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--border); }
+.dc-mapwrap > .dc-map { flex: 1; }
+html.is-touch .dc-map__canvas { cursor: default; }
+html.is-touch .dc-map__tl { max-width: calc(100% - 64px); white-space: normal; }
+html.is-mobile .dc-map__tr, html.is-mobile .dc-map__br { display: none; }
+html.is-touch .dc-map__bl { white-space: normal; }
+.dc-map__zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+.dc-map__zoom button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: var(--surface); border: 1px solid var(--border); color: var(--fg); cursor: pointer; }
+.dc-map__zoom button:active { background: var(--fg); color: var(--bg); }
+.dc-chip-play { position: absolute; left: 8px; right: 8px; bottom: 36px; display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 12px; background: var(--surface); border: 1px solid var(--accent); }
+.dc-chip-play__text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.dc-chip-play__name { font-weight: 700; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-chip-play__meta { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-chip-play__fav { width: 44px; height: 44px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.dc-chip-play__fav.is-on { color: var(--warn); }
+.dc-chip-play__go { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--on-accent, var(--bg)); border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.dc-chip-play__go:disabled { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+/* ---------- Social ---------- */
+html.is-touch .mr-soc { gap: 6px; }
+html.is-touch .mr-soc__bar { padding: 0 10px; gap: 2px 12px; flex-wrap: wrap; white-space: normal; }
+html.is-touch .mr-soc__bar .dim { display: none; }
+.mr-soc__pane { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
+.mr-soc__room-title { color: var(--accent); padding: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.is-touch .mr-soc__row { grid-template-columns: 2ch minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; min-height: 48px; padding: 0 4px; }
+.mr-soc__btn { min-height: 36px; padding: 0 12px; background: none; border: 1px solid var(--accent); color: var(--accent); font: inherit; cursor: pointer; }
+.mr-soc__btn--wide { min-height: 48px; padding: 0 20px; margin-bottom: 8px; }
+html.is-touch .mr-soc__row.is-sel { background: var(--fg); color: var(--bg); }
+html.is-touch .mr-soc__msg { padding: 6px 4px; }
+html.is-touch .mr-soc__input { gap: 8px; align-items: center; padding: 6px 0 8px; }
+html.is-touch .mr-soc__input input { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface); }
+html.is-touch .mr-soc__input .prompt { display: none; }
+
+/* ---------- Settings accordion ---------- */
+.mr-acc { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; -webkit-overflow-scrolling: touch; }
+.mr-acc__item { border-bottom: 1px solid var(--border); }
+.mr-acc__head { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; background: none; border: 0; color: var(--fg); font: inherit; text-transform: uppercase; text-align: left; cursor: pointer; }
+.mr-acc__item.is-open > .mr-acc__head { color: var(--accent); }
+.mr-acc__body { padding: 0 0 12px; }
+.mr-acc__body .mr-log { height: 55dvh; }
+html.is-mobile .mr-settings__rows { padding-bottom: 4px; }
+html.is-mobile .mr-set { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; padding: 8px 14px; row-gap: 2px; align-content: center; border-left: 0; }
+html.is-mobile .mr-set.is-sel, html.is-mobile .mr-set.is-sel:hover { background: none; color: inherit; }
+html.is-mobile .mr-set__label { white-space: normal; }
+html.is-mobile .mr-set__value { white-space: normal; text-align: right; justify-content: flex-end; max-width: 56vw; overflow-wrap: anywhere; }
+html.is-mobile .mr-set__hint { display: block; grid-column: 1 / -1; white-space: normal; }
+html.is-mobile .mr-set__x { min-width: 44px; min-height: 44px; }
+html.is-mobile .mr-set.k-text { grid-template-columns: minmax(0, 1fr); }
+html.is-mobile .mr-set.k-text .mr-set__value { display: block; text-align: left; }
+html.is-mobile .mr-set.k-text .mr-set-input { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface); }
+html.is-mobile .mr-set.k-info { cursor: default; }
+html.is-mobile .mr-set.k-info .mr-set__value { text-align: left; grid-column: 1 / -1; }
+html.is-mobile .mr-set.k-info { grid-template-columns: minmax(0, 1fr); }
+html.is-mobile .mr-logrow { grid-template-columns: 8ch minmax(0, 1fr); height: 100%; line-height: 1.3; white-space: normal; padding: 2px 10px; align-items: start; }
+html.is-mobile .mr-logrow > span:nth-child(2), html.is-mobile .mr-logrow > span:nth-child(3), html.is-mobile .mr-logrow__ms { display: none; }
+html.is-mobile .mr-logrow__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; text-overflow: clip; }
+html.is-mobile .mr-log__counters { flex-wrap: wrap; gap: 2px 14px; white-space: normal; padding: 0 10px 6px; }
+
+/* ---------- Equalizer ---------- */
+/* Sliders drag with a finger on any touch layout (the tablet keeps the desktop EQ layout). */
+html.is-touch .eq-grid, html.is-touch .eq-col, html.is-touch .eq-col pre { touch-action: none; }
+html.is-mobile .eq-view { height: auto; overflow: visible; padding: 0 8px; }
+html.is-mobile .eq-top { flex: none; flex-direction: column; min-height: 0; gap: 10px; }
+html.is-mobile .eq-grid { flex: none; height: 17em; justify-content: space-between; touch-action: none; }
+html.is-mobile .eq-col { min-width: 0; max-width: none; padding: 0; touch-action: none; }
+html.is-mobile .eq-col.is-pre { margin-left: 6px; }
+html.is-mobile .eq-col pre { touch-action: none; }
+html.is-mobile .eq-presets { display: flex; flex-direction: row; flex-wrap: wrap; flex: none; gap: 6px; overflow: visible; }
+html.is-mobile .eq-presets h4 { flex-basis: 100%; margin: 0; }
+html.is-mobile .eq-presets h4:not(:first-child) { margin-top: 8px; }
+html.is-mobile .eq-prow { flex: 1 1 100%; gap: 6px; align-items: center; }
+html.is-mobile .eq-prow .eq-preset { flex: 1 1 auto; }
+html.is-mobile .eq-mini, html.is-mobile .eq-link { min-height: 40px; padding: 0 8px; }
+html.is-mobile .eq-saverow, html.is-mobile .eq-export, html.is-mobile .eq-none { flex: 1 1 100%; }
+html.is-mobile .eq-save__in, html.is-mobile .eq-rename { min-height: 40px; }
+html.is-mobile .eq-preset { min-height: 40px; padding: 0 12px; align-items: center; border: 1px solid var(--border); }
+html.is-mobile .eq-curve { flex: 0 0 130px; }
+html.is-mobile .eq-spec { flex: 0 0 80px; }
+html.is-mobile .eq-bar { gap: 8px; }
+
+/* ---------- full-screen Visualizer ---------- */
+.viz-fs--m { display: block; padding: 0; overflow: hidden; }
+.viz-fs__surface { position: absolute; inset: 0; touch-action: none; display: flex; }
+.viz-fs__ctl { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.viz-fs__ctl.is-hidden { visibility: hidden; }
+.viz-fs__top, .viz-fs__bottom { pointer-events: auto; }
+.viz-fs__ctl.is-hidden .viz-fs__top, .viz-fs__ctl.is-hidden .viz-fs__bottom { pointer-events: none; }
+.viz-fs__top { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.viz-fs__mode { flex: 1; color: var(--accent); text-transform: uppercase; text-align: center; }
+.viz-fs__bottom { display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--bg); border-top: 1px solid var(--border); }
+.viz-fs__np { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.viz-fs__np .mr-cover { flex: none; }
+.viz-fs__np .mr-cover__frame { width: 64px !important; }
+.viz-fs__np .mr-cover__via { display: none; }
+.viz-fs__np-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.viz-fs__np-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viz-fs__modes { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.viz-fs__modes::-webkit-scrollbar { display: none; }
+.viz-fs__modes .mr-chipbtn { flex: none; min-height: 40px; }
+.viz-fs__transport { display: flex; justify-content: center; align-items: center; gap: 22px; }
+
+/* ---------- modals ---------- */
+html.is-mobile .mr-modal { padding: 14px 8px 8px; align-items: center; }
+html.is-mobile .mr-modal__box, html.is-mobile .mr-modal__box.is-wide { width: 100%; max-height: calc(var(--app-h, 100dvh) - 24px); }
+html.is-mobile .mr-modal__box .mr-box__body { padding: 16px 14px 12px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.is-mobile .mr-notice li { margin: 0.7em 0; }
+html.is-mobile .mr-notice__act { position: sticky; bottom: -12px; padding: 10px 0 4px; background: var(--surface); }
+html.is-mobile .mr-notice__act .mr-btn { width: 100%; background: var(--accent); color: var(--on-accent, var(--bg)); border-color: var(--accent); font-weight: 700; justify-content: center; }
+html.is-mobile .mr-notice__act .mr-btn:hover, html.is-mobile .mr-notice__act .mr-btn:focus-visible { background: var(--fg); color: var(--bg); }
+html.is-mobile .mr-data__actions { gap: 8px; }
+html.is-mobile .mr-data__row { white-space: normal; }
+html.is-touch .mr-soc__actions { gap: 8px; }
+
+/* ---------- landscape phones: spend the height on content ---------- */
+@media (max-height: 480px) {
+  html.is-mobile { --nav-h: 44px; --mini-h: 56px; }
+  html.is-mobile .mr-pbar__vol, html.is-mobile .mr-pbar__badge, html.is-mobile .mr-pbar__live { display: none; }
+  html.is-mobile .mr-pbar { grid-template-areas: 'main ctl acts'; grid-template-columns: minmax(0, 1fr) auto auto; }
+  html.is-mobile .mr-header, html.is-mobile .dc-query__echo { display: none; }
+  html.is-mobile .dc-seg__ctl button, html.is-mobile .dc-src { min-height: 38px; }
+  .mr-toast { top: 8px; }
+}
+
+/* The typed boot lines would run off a phone screen: show them whole, wrapped. */
+html.is-mobile .mr-boot { min-height: 0; flex: none; }
+html.is-mobile .mr-notice { flex: none; }
+html.is-mobile .mr-boot__line { width: auto; white-space: normal; animation: none; overflow: visible; }
+html.is-mobile .mr-boot__cursor { display: none; }
+
+/* Room for the Install button in the compact header. */
+html.is-mobile .mr-header__right:has(.mr-gh--install) { gap: 8px; }
+html.is-mobile .mr-header__right:has(.mr-gh--install) .mr-account { max-width: 9ch; }
+html.is-mobile .mr-gh--install { white-space: nowrap; }
+html.is-mobile .mr-account .mr-ptag { display: none; }
+html.is-mobile .mr-account .mr-who { min-width: 0; }
+
+/* Discover → Live chat on a phone: keep who's here compact, so the messages and the input get the room. */
+html.is-touch .dc-chat .mr-soc__who { max-height: 4.6em; gap: 2px 12px; }
+html.is-touch .dc-chat .mr-soc__mute { min-height: 26px; padding: 0 6px; }
+
+/* ======================================================================================================================
+ * Tablet (a wide touch screen: an unfolded Fold, a tablet). The desktop's two-pane structure, kept, with finger-sized
+ * targets, header tabs (the bottom nav would cost height on a near-square screen), a two-row player bar with the live strip
+ * and no hover-only affordances. Same terminal rules: flat Theme colours, square, 1 px borders, no shadow or blur.
+ * ====================================================================================================================== */
+html.is-tablet { --nav-h: 0px; --mini-h: 112px; }
+
+/* Header: wordmark, tabs, Account. The key numbers and the clock mean nothing on touch. */
+html.is-tablet .mr-header { flex: none; min-height: 48px; padding: 0 8px; gap: 12px; margin-bottom: 6px; justify-content: space-between; }
+html.is-tablet .mr-wordmark { display: inline; }
+html.is-tablet .mr-tabs { gap: 2px; }
+html.is-tablet .mr-tab { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; }
+html.is-tablet .mr-tab__n, html.is-tablet .mr-clock { display: none; }
+html.is-tablet .mr-header__right { gap: 10px; min-width: 0; }
+html.is-tablet .mr-gh, html.is-tablet .mr-account { min-height: 44px; padding: 0 4px; }
+html.is-tablet .mr-account { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-tablet .mr-account .mr-ptag { display: none; }
+@media (max-width: 899px) { html.is-tablet .mr-gh:not(.mr-gh--install) { display: none; } }
+html.is-tablet .mr-tabs { flex: none; overflow: visible; }
+html.is-tablet .mr-account .mr-who { min-width: 0; }
+
+/* Player bar: two rows below 1100 px (controls, Station, actions / volume, live strip, access), one row above. */
+html.is-tablet .mr-pbar {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'main ctl acts' 'vol live badge';
+  align-items: center; gap: 0 12px; padding: 2px 6px; margin-top: 6px;
+}
+html.is-tablet .mr-pbar__ctl { grid-area: ctl; gap: 0; }
+html.is-tablet .mr-pbar__main { grid-area: main; height: 54px; gap: 10px; }
+html.is-tablet .mr-pbar__acts { grid-area: acts; gap: 0; }
+html.is-tablet .mr-pbar__vol { grid-area: vol; height: 44px; min-width: 0; }
+html.is-tablet .mr-pbar__live { grid-area: live; justify-self: start; min-height: 1.6em; }
+html.is-tablet .mr-pbar__bars { height: 1.3em; }
+html.is-tablet .mr-pbar__badge { grid-area: badge; display: inline; justify-self: end; }
+@media (min-width: 1100px) {
+  html.is-tablet .mr-pbar { display: flex; gap: 12px; }
+  html.is-tablet .mr-pbar__vol, html.is-tablet .mr-pbar__live { order: 1; }
+  html.is-tablet .mr-pbar__badge { order: 2; }
+  html.is-tablet .mr-pbar__acts { order: 3; }
+}
+html.is-tablet .mr-pbar__idle { white-space: nowrap; }
+
+/* Messages: a status toast at the top right and the install hint as a centred card; neither spans the whole screen. */
+html.is-tablet .mr-toast { left: auto; right: 12px; max-width: min(64ch, calc(100% - 24px)); top: calc(env(safe-area-inset-top, 0px) + var(--app-top, 0px) + 56px); }
+html.is-tablet .mr-hint { left: 50%; right: auto; width: min(64ch, calc(100% - 24px)); transform: translateX(-50%); bottom: calc(var(--safe-b, 0px) + 12px); }
+html.is-tablet.has-bar .mr-hint, html.is-tablet .has-bar .mr-hint { bottom: calc(var(--mini-h) + var(--safe-b, 0px) + 20px); }
+
+/* Discover: Stations left, map (or filters, or Live chat) right, even when the screen is near-square. */
+html.is-tablet .dc { gap: 6px; padding-top: 0; }
+html.is-tablet .dc-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; padding-top: 10px; }
+@media (min-width: 1000px) { html.is-tablet .dc-main { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+html.is-tablet .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; }
+html.is-tablet .dc-query__input { flex: 1 1 18ch; min-width: 0; min-height: 40px; -webkit-appearance: none; appearance: none; }
+html.is-tablet .dc-query__echo { flex: 0 1 auto; max-width: 100%; }
+html.is-tablet .dc-query__clear { min-height: 40px; min-width: 44px; }
+html.is-tablet .dc-chips { padding: 4px 8px; gap: 6px 10px; }
+/* Box titles on the Discover panes become a header row inside the box (wrapping, 44 px buttons), so a long status never runs over its neighbour. */
+html.is-tablet .dc-main .mr-box > .mr-box__head { position: static; padding: 2px 8px; flex-wrap: wrap; align-items: center; gap: 0 12px; border-bottom: 1px solid var(--border); pointer-events: auto; }
+html.is-tablet .dc-main .mr-box__title, html.is-tablet .dc-main .mr-box__right { background: transparent; padding: 0; }
+html.is-tablet .dc-main .mr-box__right { text-transform: none; }
+html.is-tablet .dc-main .mr-box__right .mr-btn, html.is-tablet .dc-main .dc-livestat__b { min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; }
+html.is-tablet .dc-main .dc-maptitle { pointer-events: none; }
+html.is-tablet .dc-map__bar { flex-wrap: nowrap; }
+html.is-tablet .dc-map__bl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.is-tablet .dc-mapbox--small .dc-chip-play { display: none; }
+html.is-tablet .dc-map__tr { display: none; } /* the zoom buttons sit in that corner */
+html.is-tablet .dc-side { gap: 14px; }
+
+/* Boxes with controls in their title (the Station Visualizer): the head becomes a wrapping header row with 44 px buttons. */
+html.is-touch .st-viz > .mr-box__head { position: static; padding: 0 8px; flex-wrap: wrap; align-items: center; gap: 0 12px; border-bottom: 1px solid var(--border); pointer-events: auto; }
+html.is-touch .st-viz .mr-box__title, html.is-touch .st-viz .mr-box__right { background: transparent; padding: 0; }
+html.is-touch .st-viz .st-link, html.is-touch .st-viz .viz-default { min-height: 44px; display: inline-flex; align-items: center; }
+html.is-touch .st-viz .viz-step { min-width: 44px; justify-content: center; }
+html.is-touch .st-link { min-height: 44px; }
+html.is-touch .mr-box__title, html.is-touch .mr-box__right { min-width: 0; }
+
+/* Station page. */
+html.is-tablet .st { gap: 14px; padding: 10px 4px 8px; }
+html.is-tablet .st-act { min-height: 44px; }
+html.is-tablet .st-eq__head { min-height: 48px; }
+html.is-tablet .st-bigplay { min-height: 48px; }
+
+/* Settings: nav and panel as on the desktop, rows 44 px tall. */
+html.is-tablet .mr-settings { padding: 4px 4px 0; }
+html.is-tablet .mr-snav { height: auto; min-height: 44px; display: inline-flex; align-items: center; }
+html.is-tablet .mr-set { min-height: 44px; padding: 4px 8px; }
+html.is-tablet .mr-set.is-sel, html.is-tablet .mr-set.is-sel:hover { background: none; color: inherit; }
+html.is-tablet .mr-set__x { min-width: 44px; min-height: 44px; }
+html.is-tablet .mr-set-input { min-height: 40px; }
+html.is-tablet .eq-preset, html.is-tablet .eq-mini, html.is-tablet .eq-link { min-height: 40px; align-items: center; }
+html.is-tablet .mr-settings__body { padding-bottom: 8px; }
+
+/* Library, modals. */
+html.is-tablet .lib { padding-top: 0; }
+html.is-tablet .mr-modal { padding: 12px; }
+html.is-tablet .mr-modal__box { max-height: calc(var(--app-h, 100dvh) - 24px); }

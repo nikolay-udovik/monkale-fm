@@ -1,0 +1,86 @@
+// The console shell.
+import { activeTab, getCursor, nowPlaying } from '../core/store'
+import { DataModals } from '../data'
+import { SocialModals } from '../social'
+import { ShareSheet } from '../share'
+import { Box } from './kit'
+import { Header } from './Header'
+import { GatewayBanner } from './GatewayBanner'
+import { PlayerBar } from './PlayerBar'
+import { CommandLine, StatusLine } from './StatusLine'
+import { Help } from './Help'
+import { VizFullscreen } from '../viz'
+import { Disclaimer } from './Disclaimer'
+import { BottomNav, InstallHint, Toast } from './MobileShell'
+import { mobile, tablet, touch } from './mobile'
+import { TABS, TABS_BY_ID } from './tabs'
+import { TAB_META, keysShown, splashOpen } from './state'
+import { isListTab, tabList } from './actions'
+import './app.css'
+import './mobile.css'
+
+function PaneCount() {
+  const tab = activeTab.value
+  if (!isListTab(tab)) return null
+  const n = tabList(tab).length
+  return <span>{n ? `${Math.min(getCursor(tab), n - 1) + 1}/${n}` : '0'}</span>
+}
+
+function Main() {
+  const id = activeTab.value
+  const tab = TABS_BY_ID[id]
+  const i = TABS.indexOf(tab)
+  const meta = TAB_META.find((m) => m.id === id)
+  return (
+    <Box class="mr-main" title={`${i + 1} ${meta?.name ?? tab.label}`} right={<PaneCount />}>
+      <tab.View key={tab.id} />
+    </Box>
+  )
+}
+
+function Splash() {
+  if (!splashOpen.value) return null
+  return (
+    <div class="mr-splash" onClick={() => (splashOpen.value = false)}>
+      <div class="mr-splash__mark">▓ monkale-fm</div>
+      <div class="tone-muted">idle · playback stopped</div>
+      <div class="tone-accent">
+        press any key<span class="mr-cursor"> █</span>
+      </div>
+    </div>
+  )
+}
+
+export function App() {
+  const phone = mobile.value
+  const touchUi = touch.value
+  // The key labels (`data-key` badges) show only on desktop, while `?` has them on.
+  const keys = !touchUi && keysShown.value
+  return (
+    <div class={`mr-app${phone ? ' is-mobile' : ''}${tablet.value ? ' is-tablet' : ''}${touchUi ? ' is-touch' : ''}${touchUi && nowPlaying.value.station ? ' has-bar' : ''}${keys ? ' keys-on' : ''}`}>
+      <div class="mr-top">
+        <GatewayBanner />
+        <Header />
+      </div>
+      <div class="mr-body">
+        <Main />
+      </div>
+      <PlayerBar />
+      {phone ? <BottomNav /> : touchUi ? null : <StatusLine />}
+      <CommandLine />
+      <Help />
+      <Disclaimer />
+      <DataModals />
+      <ShareSheet />
+      <SocialModals />
+      <VizFullscreen />
+      {touchUi && (
+        <>
+          <InstallHint />
+          <Toast />
+        </>
+      )}
+      <Splash />
+    </div>
+  )
+}

@@ -1,0 +1,15 @@
+/* Background picture (spec §22): the one translucency exception to §18. Panels get the Theme's surface at --panel-alpha over the picture.
+   No blur, no shadow, no radius. Text, borders and the selection stay fully opaque. */
+.mr-wall { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--bg); pointer-events: none; }
+.mr-wall > canvas, .mr-wall > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.mr-wall > canvas { image-rendering: pixelated; }
+.mr-wall__dim { position: absolute; inset: 0; background: #000; opacity: var(--wall-dim, 0.35); }
+
+html.has-wallpaper { --panel: color-mix(in srgb, var(--surface) calc(var(--panel-alpha, 0.85) * 100%), transparent); }
+html.has-wallpaper body, html.has-wallpaper .mr-app { background: transparent; }
+/* Docked panels are translucent. Anything that floats over other text (toast, install hint, command line on a phone, modals) stays solid, or the text behind would show through. */
+html.has-wallpaper .mr-box, html.has-wallpaper .mr-header, html.has-wallpaper .mr-status, html.has-wallpaper .mr-pbar,
+html.has-wallpaper .mr-bnav, html.has-wallpaper.is-touch .mr-main { background: var(--panel); }
+/* A title chip sits on the box line and must hide it, so it is solid. */
+html.has-wallpaper .mr-box__title, html.has-wallpaper .mr-box__right { background: var(--surface); }
+html.has-wallpaper .mr-box.mr-modal__box, html.has-wallpaper .mr-modal__box .mr-box { background: var(--surface); }
