@@ -153,6 +153,43 @@ export function rankEntries(entries: readonly VocabEntry[], q: string, fields: (
   return scored.slice(0, limit).map((s) => s.e)
 }
 
+/** A filter found by name in the whole directory's vocabulary: a country (by name or code), a genre tag or a language. */
+export interface FoundFilter {
+  kind: 'countries' | 'tags' | 'languages'
+  /** The country code, the tag or the language. */
+  value: string
+  label: string
+  /** Stations in the directory with it. */
+  count: number
+}
+
+/**
+ * Countries, genres and languages whose name matches `q`, best first (exact, starts with, a word starts with, then contains when
+ * `loose`), countries first on a tie. What the filter column's find box lists, and what a plain word in the search box suggests:
+ * `ukr` finds Ukraine (cc:UA), the ukrainian language and genre tags.
+ */
+export function findFilters(q: string, vocab: Vocab, limit = MAX_SUGGESTIONS, loose = true): FoundFilter[] {
+  const needle = q.trim().toLowerCase()
+  if (needle.length < 2) return []
+  const maxRank = loose ? 3 : 2
+  const out: { f: FoundFilter; rank: number; order: number }[] = []
+  const add = (kind: FoundFilter['kind'], order: number, entries: readonly VocabEntry[], fields: (e: VocabEntry) => string[], label: (e: VocabEntry) => string) => {
+    for (const e of entries) {
+      let best: number | null = null
+      for (const f of fields(e)) {
+        const r = matchRank(f, needle)
+        if (r != null && r <= maxRank && (best == null || r < best)) best = r
+      }
+      if (best != null) out.push({ f: { kind, value: e.value, label: label(e), count: e.count }, rank: best, order })
+    }
+  }
+  add('countries', 0, vocab.countries, (e) => (needle.length <= 2 ? [e.value, e.label] : [e.label]), (e) => e.label)
+  add('languages', 1, vocab.languages, (e) => [e.value], (e) => e.value)
+  add('tags', 2, vocab.tags, (e) => [e.value], (e) => e.value)
+  out.sort((a, b) => a.rank - b.rank || a.order - b.order || b.f.count - a.f.count)
+  return out.slice(0, limit).map((x) => x.f)
+}
+
 const quoteIfSpaced = (s: string): string => (/[\s,"]/.test(s) ? `"${s.replace(/"/g, '')}"` : s)
 
 /** Keywords offered while a token is being started. `done: false` ones take a value next. */
@@ -280,6 +317,15 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
 
   // A token being started: offer keyword names (not for plain words that merely share a letter with one).
   const items = KEYWORDS.filter((k) => k.word.startsWith(low) && k.word !== low).map<Suggestion>((k) => ({ kind: 'keyword', label: k.word, detail: k.detail, insert: k.word, done: k.done }))
+  // A plain word of 3+ letters may be a country, a language or a genre: `ukr` offers Ukraine (cc:UA). The word itself, run as is,
+  // still searches Station names.
+  if (/^[\p{L}][\p{L}\s-]{2,}$/u.test(typed)) {
+    for (const f of findFilters(typed, vocab, limit, false)) {
+      if (f.kind === 'countries') items.push({ kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: `country · ${fmtCount(f.count)}`, insert: `cc:${f.value}`, done: true })
+      else if (f.kind === 'languages') items.push({ kind: 'lang', label: f.value, detail: `language · ${fmtCount(f.count)}`, insert: `lang:${quoteIfSpaced(f.value)}`, done: true })
+      else items.push({ kind: 'tag', label: `#${f.value}`, detail: `genre · ${fmtCount(f.count)}`, insert: `#${quoteIfSpaced(f.value)}`, done: true })
+    }
+  }
   return { token, items: items.slice(0, limit) }
 }
 

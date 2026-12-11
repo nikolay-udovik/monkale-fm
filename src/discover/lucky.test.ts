@@ -9,7 +9,7 @@ vi.mock('../audio', async (orig) => ({ ...(await orig<object>()), playStation: p
 
 import { resetApiState } from '../api/client'
 import { LUCKY_RECENT } from '../search/lucky'
-import { LUCKY_PLAY_TIMEOUT_MS, LUCKY_RETRIES, LUCKY_ZOOM, NO_LUCKY, feelLucky, luckyBusy, luckyLine, luckyRecent, nearestCity, resetLucky } from './lucky'
+import { LUCKY_MAX_TRIES, LUCKY_PLAY_TIMEOUT_MS, LUCKY_ROUNDS, LUCKY_ZOOM, NO_LUCKY, feelLucky, luckyBusy, luckyLine, luckyRecent, nearestCity, resetLucky } from './lucky'
 import { WORLD_VIEW, discoverList, discoverRegion, discoverView, leaveSearching, mapView, nearStations, placeList, resetView, searching, selectedUuid, setMapSize, setRegion, settledView } from './map/state'
 import { viewport } from '../ui/mobile'
 
@@ -41,6 +41,8 @@ function serve(...b: unknown[][]): void {
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('/json/servers')) return new Response('[]')
+      // The autocomplete vocabulary (country list for the country draw): empty here, so presses stay global.
+      if (/\/json\/(tags|countries|languages|codecs)\b/.test(url)) return new Response('[]')
       urls.push(url)
       return new Response(JSON.stringify(batches[Math.min(urls.length - 1, batches.length - 1)]))
     }),
@@ -80,6 +82,15 @@ afterEach(() => {
 })
 
 describe('feelLucky: a pick', () => {
+  it('from the Station page (stay) it plays the pick without leaving the page', async () => {
+    serve([raw('a')])
+    activeTab.value = 'station'
+    const st = await feelLucky('', { stay: true })
+    expect(st?.uuid).toBe('a')
+    expect(played).toHaveBeenCalledTimes(1)
+    expect(activeTab.value).toBe('station')
+  })
+
   it('plays it and stays on Discover', async () => {
     serve([raw('a')])
     const st = await feelLucky()
@@ -231,14 +242,15 @@ describe('feelLucky: a play that fails', () => {
     expect(selectedUuid.value).toBe(second)
   })
 
-  it(`gives up after ${LUCKY_RETRIES} more tries and says so`, async () => {
+  it(`retries with fresh batches, gives up after ${LUCKY_MAX_TRIES} Stations in all, and says so`, async () => {
     played.mockReset()
     played.mockImplementation(plays(false))
-    serve(Array.from({ length: 8 }, (_, i) => raw(`s${i}`)))
+    serve(Array.from({ length: 12 }, (_, i) => raw(`s${i}`)))
     const st = await feelLucky()
     expect(st).toBeNull()
-    expect(played).toHaveBeenCalledTimes(1 + LUCKY_RETRIES)
-    expect(new Set(played.mock.calls.map((c) => c[0].uuid)).size).toBe(1 + LUCKY_RETRIES)
+    expect(played).toHaveBeenCalledTimes(LUCKY_MAX_TRIES)
+    expect(new Set(played.mock.calls.map((c) => c[0].uuid)).size).toBe(LUCKY_MAX_TRIES) // never the same Station twice
+    expect(urls.length).toBeGreaterThan(1) // more than one batch was asked for
     expect(status.value?.level).toBe('error')
     expect(status.value?.text).toContain('no Station played')
     expect(results.value).toEqual([])
@@ -277,12 +289,27 @@ describe('feelLucky: nothing found', () => {
     serve([raw('low', { bitrate: 96 })], [raw('low', { bitrate: 96 })])
     const st = await feelLucky()
     expect(st).toBeNull()
-    expect(urls).toHaveLength(2)
+    expect(urls).toHaveLength(2 * LUCKY_ROUNDS) // each batch asks at 192, then at 128
     expect([nth(0).searchParams.get('bitrateMin'), nth(1).searchParams.get('bitrateMin')]).toEqual(['192', '128'])
     expect(played).not.toHaveBeenCalled()
     expect(status.value?.text).toBe(NO_LUCKY)
     expect(NO_LUCKY).toBe('no lucky Station found · try again')
     expect(status.value?.level).toBe('warn')
+  })
+
+  it('a batch that fails to load is asked for again; it plays from the next one', async () => {
+    let n = 0
+    urls.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/json/servers') || /\/json\/(tags|countries|languages|codecs)\b/.test(url)) return new Response('[]')
+        urls.push(url)
+        return n++ < 2 ? new Response('', { status: 503 }) : new Response(JSON.stringify([raw('ok')]))
+      }),
+    )
+    const st = await feelLucky()
+    expect(st?.uuid).toBe('ok')
   })
 
   it('plays a 128 kbps Station found on the retry', async () => {

@@ -133,14 +133,20 @@ type G = CanvasRenderingContext2D
 type RenderFrame = VizFrame
 type PalT = VizFrame['pal']
 
-function caption(g: G, pal: PalT, ox: number, cw: number, y: number, ch: number, x1: number, left: string, right: string): void {
+/**
+ * The accent title on the left and the muted units on the right. On a narrow panel the units fall back to `short`, or go, so they
+ * never run into the title (one cell is one character: counted, not measured, so nothing is allocated per frame).
+ */
+function caption(g: G, pal: PalT, ox: number, cw: number, y: number, ch: number, x1: number, left: string, right: string, short = ''): void {
   g.fillStyle = pal.accent
   g.textAlign = 'left'
   g.fillText(left, ox + cw, y + ch / 2)
-  if (right) {
+  const room = Math.floor((x1 - ox) / cw) - 1 - left.length - 2
+  const units = right.length <= room ? right : short.length <= room ? short : ''
+  if (units) {
     g.fillStyle = pal.muted
     g.textAlign = 'right'
-    g.fillText(right, x1, y + ch / 2)
+    g.fillText(units, x1, y + ch / 2)
   }
   g.textAlign = 'start'
 }
@@ -148,7 +154,7 @@ function caption(g: G, pal: PalT, ox: number, cw: number, y: number, ch: number,
 function drawSpectrum(s: State, f: RenderFrame, g: G, x0: number, x1: number, y0: number, y1: number, pw: number, cw: number, ch: number, px: number, lw: number, pal: PalT, ox: number, top: number, full: boolean): void {
   const ph = y1 - y0
   if (ph < ch) return
-  if (full) caption(g, pal, ox, cw, top, ch, x1, 'SPECTRUM', 'Hz · dBFS')
+  if (full) caption(g, pal, ox, cw, top, ch, x1, 'SPECTRUM', 'Hz · dBFS', 'dBFS')
   const bands = f.a.flatBands
   const peaks = f.a.flatPeaks
 
@@ -263,7 +269,7 @@ function drawWave(s: State, f: RenderFrame, g: G, x0: number, x1: number, top: n
 }
 
 function drawLevel(s: State, f: RenderFrame, g: G, x0: number, x1: number, top: number, cw: number, ch: number, px: number, lw: number, pal: PalT, ox: number): void {
-  caption(g, pal, ox, cw, top, ch, x1, 'LEVEL', 'L / R · RMS and peak, dBFS')
+  caption(g, pal, ox, cw, top, ch, x1, 'LEVEL', 'L / R · RMS and peak, dBFS', 'L / R · dBFS')
   const vx1 = x1 - 4 * cw // room on the right for the dB readout
   const pw = vx1 - x0
   if (pw < cw * 8) return

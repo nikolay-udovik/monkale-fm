@@ -13,8 +13,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 ::selection { background: var(--accent); color: var(--bg); }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 /* Reverse video: the one hover, focus and selection look. */
-button:not(:disabled):hover, button:not(:disabled):focus-visible, .rv:hover { background: var(--fg); color: var(--bg); outline: 0; }
-button:not(:disabled):hover *, button:not(:disabled):focus-visible * { color: inherit; }
+button:not(:disabled):focus-visible { background: var(--fg); color: var(--bg); outline: 0; }
+button:not(:disabled):focus-visible * { color: inherit; }
+/* Hover only where there is a real pointer: a phone keeps :hover on whatever was tapped last, which left it reverse video. */
+@media (hover: hover) {
+  button:not(:disabled):hover, .rv:hover { background: var(--fg); color: var(--bg); outline: 0; }
+  button:not(:disabled):hover * { color: inherit; }
+}
 button, input, select, textarea { font: inherit; border-radius: 0; }
 input, textarea { caret-color: var(--accent); caret-shape: block; } /* block cursor, like a terminal */
 img, canvas, svg { border-radius: 0; }

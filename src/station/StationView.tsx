@@ -1,19 +1,23 @@
 // The Station page: the room for what's playing. Visualizer panel, cover and track, action buttons, EQ drawer and the
 // Station Room. Spec §17.
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
-import { activeTab, eq, favorites, isFavorite, nowPlaying, setStatus } from '../core/store'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { activeTab, eq, favoriteUuids, favorites, isFavorite, nowPlaying, setStatus, settings, socialState } from '../core/store'
 import type { KeyInput, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
 import { vote } from '../api'
-import { EqView, eqLabel, eqOnKey, playStation } from '../audio'
+import { EqView, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, togglePause, toggleRecording } from '../audio'
 import { CoverArt, CoverView } from '../extras'
 import { openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
 import { AccessBadge, Badge, Box, WinKey } from '../ui/kit'
 import { mobile } from '../ui/mobile'
-import { VisualizerPanel, VizControls, cycleViz } from '../viz'
-import { eqDrawerOpen, previewSignal, stationFacts, toggleEqDrawer, trackLine } from './state'
+import { toggleFavorite } from '../ui/actions'
+import { feelLucky, luckyBusy } from '../discover'
+import { LiveStrip } from '../ui/PbarLive'
+import { VolumeBar } from '../ui/VolumeControl'
+import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
+import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, stationFacts, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -301,7 +305,7 @@ function DetailsBox(props: { station: Station }) {
   const where = [st.state, st.country].filter((x) => x && x.trim()).join(', ')
   const home = homepageOf(st)
   const audio = [st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.hls ? 'HLS' : '', st.https ? 'https' : 'http'].filter(Boolean).join(' · ')
-  const pop = [st.votes != null ? `♥ ${num(st.votes)} votes` : '', st.clickcount != null ? `${num(st.clickcount)} plays a day` : '', st.clicktrend ? `trend ${st.clicktrend > 0 ? '+' : ''}${st.clicktrend}` : ''].filter(Boolean).join(' · ')
+  const pop = [st.votes != null ? `▲ ${num(st.votes)} votes` : '', st.clickcount != null ? `${num(st.clickcount)} plays a day` : '', st.clicktrend ? `trend ${st.clicktrend > 0 ? '+' : ''}${st.clicktrend}` : ''].filter(Boolean).join(' · ')
   const rb = st.uuid && !st.uuid.startsWith('url:') ? `https://www.radio-browser.info/history/${encodeURIComponent(st.uuid)}` : null
   return (
     <Box class="st-details" title="Station">
@@ -359,7 +363,12 @@ function EmptyState() {
         ♪
       </div>
       <div class="st-empty__title">Nothing playing</div>
-      <p class="tone-muted">Pick a Station on Discover, or play one from your Library.</p>
+      <p class="tone-muted">Pick a Station on Discover, play one from your Library, or let chance pick one.</p>
+      <p>
+        <button class="st-bigplay st-lucky" disabled={luckyBusy.value} onClick={() => void feelLucky('', { stay: true })}>
+          <span aria-hidden="true">⚄</span> {luckyBusy.value ? 'finding a Station…' : 'feeling lucky'}
+        </button>
+      </p>
       <p>
         <button class="st-act" data-key="1" onClick={() => (activeTab.value = 'discover')}>
           <span class="st-act__l">Discover</span>
@@ -372,15 +381,195 @@ function EmptyState() {
   )
 }
 
+/**
+ * The phone opens the Visualizer page on spectrum (once a session, never saved), unless the Listener saved a default with the
+ * player's ☆ default, panel included.
+ */
+let phoneVizSet = false
+function phoneVizDefault(): void {
+  if (phoneVizSet) return
+  phoneVizSet = true
+  const s = settings.peek()
+  if (!phoneVizChosen() && s.vizDefault === 'panel' && s.vizMode === 'panel') settings.value = { ...s, vizMode: 'spectrum' }
+}
+
+const STAGE_LABEL: Record<StageView, string> = { cover: 'Cover', viz: 'Visualizer', chat: 'Station Room', info: 'Station details' }
+
+/**
+ * The phone's Station page is the player, one screen with no page scroll. Pages you swipe with a finger (native scroll
+ * snapping): the cover with ♡ share and record; the Visualizer, edge to edge, a tap switches it; the Station Room's chat over the
+ * whole page (only while Social mode shows chat); the Station's details. Under them, on every page: the page dots (with a
+ * "swipe" hint until the first swipe), the name and track, ⏮ ▶ ⏭, and the volume across the whole width with the small live
+ * bars beside it (a tap opens the EQ). The small player bar is hidden on this tab.
+ */
+function PhonePlayer(props: { station: Station; preview: boolean }) {
+  const st = props.station
+  const np = nowPlaying.value
+  const pager = useRef<HTMLDivElement>(null)
+  const [moving, setMoving] = useState(false)
+  const chat = chatPanelsOn.value
+  const STAGES = stagesFor(chat)
+  const at = props.preview ? 0 : Math.max(0, STAGES.indexOf(stageView.value))
+  useEffect(phoneVizDefault, [])
+  const line = props.preview ? '' : trackLine(np)
+  const flag = flagEmoji(st.countrycode)
+  const fav = favoriteUuids.value.has(st.uuid)
+  const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
+  const rec = !!np.recording
+  const canRec = np.access === 'cors'
+  const live = !props.preview && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting')
+
+  // Open on the remembered page, without a visible scroll.
+  useLayoutEffect(() => {
+    const el = pager.current
+    if (el && el.clientWidth) el.scrollLeft = at * el.clientWidth
+  }, [])
+  const go = (i: number) => {
+    const el = pager.current
+    if (el) el.scrollTo({ left: i * el.clientWidth })
+  }
+  const onScroll = () => {
+    const el = pager.current
+    if (!el || !el.clientWidth) return
+    const i = Math.round(el.scrollLeft / el.clientWidth)
+    const settled = Math.abs(el.scrollLeft - i * el.clientWidth) < 2
+    setMoving(!settled)
+    if (settled && STAGES[i] && STAGES[i] !== stageView.peek()) {
+      setStageView(STAGES[i]!)
+      swipeHintDone()
+    }
+  }
+  const play = props.preview ? playPreview : togglePause
+
+  return (
+    <div class="st-page">
+      <div class={`pp${STAGES[at] === 'chat' ? ' pp--chat' : ''}`}>
+        <div class="pp-pager" ref={pager} onScroll={onScroll} aria-label="Player pages">
+          <section class="pp-page pp-page--cover" aria-label="Cover">
+            <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
+            {!props.preview && (
+              <div class="pp-acts">
+                <button class={`pp-act${fav ? ' is-on' : ''}`} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
+                  <span aria-hidden="true">{fav ? '♥' : '♡'}</span> {fav ? 'saved' : 'save'}
+                </button>
+                <button class="pp-act" onClick={() => openShare(st)}>
+                  <span aria-hidden="true">⤴</span> share
+                </button>
+                <button class={`pp-act${rec ? ' is-rec' : ''}`} aria-pressed={rec} disabled={!rec && !canRec} title={canRec ? 'record what you hear' : "this Station's stream does not allow recording"} onClick={toggleRecording}>
+                  <span aria-hidden="true">●</span> {rec ? 'stop' : 'rec'}
+                </button>
+              </div>
+            )}
+          </section>
+          <section class="pp-page pp-page--viz" aria-label="Visualizer">
+            {/* A console box with a small title, the picture on the page's own background; a tap inside shows the next one.
+                Drawn only while it is the page in view, or while a swipe passes over it. */}
+            <Box
+              class="pp-vizbox"
+              title={`Visualizer · ${settings.value.vizMode}`}
+              right={
+                props.preview ? undefined : settings.value.vizMode === settings.value.vizDefault ? (
+                  <span class="tone-muted">★ default</span>
+                ) : (
+                  <button
+                    class="pp-star"
+                    aria-label={`Make ${settings.value.vizMode} the default Visualizer`}
+                    onClick={() => {
+                      setVizDefault()
+                      markPhoneVizChosen()
+                    }}
+                  >
+                    ☆ default
+                  </button>
+                )
+              }
+            >
+              <button class="pp-viz" aria-label={`Visualizer: ${settings.value.vizMode}. Tap for the next one`} onClick={() => cycleViz(1)}>
+                {!props.preview && (STAGES[at] === 'viz' || moving) ? <VisualizerPanel /> : null}
+              </button>
+            </Box>
+          </section>
+          {chat && (
+            <section class="pp-page pp-page--chat" aria-label="Station Room">
+              {/* The Room as the page: who is here in one row, the messages filling the box, the input across the width. */}
+              <Box
+                class="pp-chat"
+                title="Chat"
+                right={<span class={socialState.value.conn === 'online' ? 'tone-accent2' : socialState.value.conn === 'error' ? 'tone-error' : 'tone-warn'}>● {socialState.value.conn}</span>}
+              >
+                <WhoIsHerePanel station={{ uuid: st.uuid, name: st.name }} />
+                <StationRoomPanel />
+              </Box>
+            </section>
+          )}
+          <section class="pp-page pp-page--info" aria-label="Station">
+            <div class="pp-info">
+              <DetailsBox station={st} />
+              <Actions station={st} preview={props.preview} />
+            </div>
+          </section>
+        </div>
+        {!props.preview && (
+          <div class="pp-dots">
+            {STAGES.map((s, i) => (
+              <button key={s} class={i === at ? 'is-on' : ''} aria-label={STAGE_LABEL[s]} aria-current={i === at} onClick={() => go(i)}>
+                {i === at ? '●' : '○'}
+              </button>
+            ))}
+            {swipeHint.value && <span class="pp-hint tone-muted">‹ swipe ›</span>}
+          </div>
+        )}
+        <div class="pp-title">
+          <div class="st-name" title={st.name.trim()}>
+            {flag && <span class="st-flag">{flag}</span>}
+            {st.name.trim()}
+          </div>
+          {props.preview ? (
+            <div class="tone-muted">Shared with you. Press play to listen.</div>
+          ) : np.state === 'error' ? (
+            <div class="tone-error">{np.error ?? 'stream error'}</div>
+          ) : np.state === 'loading' || np.state === 'reconnecting' ? (
+            <div class="tone-warn">{np.state === 'loading' ? 'tuning…' : 'reconnecting…'}</div>
+          ) : (
+            <div class={line ? 'st-track' : 'tone-muted'} title={line}>
+              {line || 'no title'}
+            </div>
+          )}
+        </div>
+        <div class="pp-ctl">
+          <button class="pp-btn" aria-label="Previous Station" disabled={props.preview} onClick={prev}>
+            ⏮
+          </button>
+          <button class="pp-btn pp-btn--play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => void play()}>
+            {playing ? '❚❚' : '▶'}
+          </button>
+          <button class="pp-btn" aria-label="Next Station" disabled={props.preview} onClick={next}>
+            ⏭
+          </button>
+        </div>
+        <div class="pp-vol">
+          {live && (
+            <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
+              <LiveStrip np={np} phone />
+            </button>
+          )}
+          <VolumeBar />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function StationView() {
   const { station, preview } = shownStation()
   const m = mobile.value
+  if (station && m) return <PhonePlayer station={station} preview={preview} />
   const eqOpen = eqDrawerOpen.value
   const chat = chatPanelsOn.value
   if (!station) return <EmptyState />
   return (
     <div class="st-page">
-      <div class={`st${m ? ' st--m' : ''}${eqOpen ? ' st--eq' : ''}${chat ? '' : ' st--nochat'}`}>
+      <div class={`st${eqOpen ? ' st--eq' : ''}${chat ? '' : ' st--nochat'}`}>
         <div class="st__col st__col--left">
           {eqOpen ? (
             <div class="st__viz is-eq">

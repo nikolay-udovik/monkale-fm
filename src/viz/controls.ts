@@ -36,7 +36,8 @@ function startTimer(): void {
 export function cycleViz(dir: 1 | -1): void {
   const next = stepMode(settings.peek().vizMode, dir)
   setMode(next)
-  setStatus(`visualizer: ${next}`)
+  // Status line only: the mode is on screen already, so a phone shows no toast over it.
+  setStatus(`visualizer: ${next}`, 'info', { quiet: true })
   log('viz', `mode ${next}`, 'debug')
   startTimer()
 }

@@ -48,7 +48,7 @@ function Row(props: { st: Station; sel: boolean; playing: boolean; state: PlaySt
       <span class="c-cc">{st.countrycode ?? ''}</span>
       <span class="c-br">{kbps(st.bitrate)}</span>
       <span class="c-codec">{st.codec ? st.codec.toUpperCase() : ''}</span>
-      <span class="c-votes">{st.votes ? `♥${compact(st.votes)}` : ''}</span>
+      <span class="c-votes" title={st.votes ? `${st.votes} votes` : undefined}>{st.votes ? `▲${compact(st.votes)}` : ''}</span>
       <span class="c-tags">{st.tags.slice(0, 4).map((t) => `[${t}]`).join(' ')}</span>
       <FailMark st={st} />
       {props.extra != null && <span class="c-extra">{props.extra}</span>}
@@ -123,16 +123,18 @@ export interface Fact {
   text: string
 }
 
-/** What the expanded row says about a Station: country (with flag), language, bitrate and codec, votes. Tags are shown apart. */
+/**
+ * What the expanded row says about a Station: place, language, bitrate and codec, votes. Tags are shown apart.
+ * No flag (the row above already has it) and votes as ▲, so nothing here reads like a second Station row or a second Favorite.
+ */
 export function stationFacts(st: Station): Fact[] {
   const out: Fact[] = []
-  const flag = flagEmoji(st.countrycode)
   const place = [st.state, st.country || st.countrycode].filter(Boolean).join(', ')
-  if (place) out.push({ key: 'country', text: `${flag ? `${flag} ` : ''}${place}` })
+  if (place) out.push({ key: 'country', text: place })
   if (st.language) out.push({ key: 'language', text: st.language })
   const q = [kbps(st.bitrate), st.codec?.toUpperCase()].filter(Boolean).join(' ')
   out.push({ key: 'quality', text: q || 'no stream info' })
-  if (st.votes) out.push({ key: 'votes', text: `♥ ${compact(st.votes)}` })
+  if (st.votes) out.push({ key: 'votes', text: `▲ ${compact(st.votes)} ${st.votes === 1 ? 'vote' : 'votes'}` })
   return out
 }
 
@@ -150,6 +152,9 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
   return (
     <div class="mr-row__detail" role="group" aria-label={`${st.name.trim()} details`}>
       <div class="mr-detail__facts">
+        <span class="mr-detail__tree" aria-hidden="true">
+          └
+        </span>
         {stationFacts(st).map((f) => (
           <span key={f.key} class={`mr-fact mr-fact--${f.key}`}>
             {f.text}
@@ -162,7 +167,7 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
           {props.live ? '❚❚ pause' : '▶ play'}
         </button>
         <button
-          class={`mr-act${props.fav ? ' is-on' : ''}`}
+          class={`mr-act mr-act--icon${props.fav ? ' is-on' : ''}`}
           tabIndex={-1}
           onMouseDown={noFocus}
           aria-pressed={props.fav}
@@ -173,19 +178,20 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
         >
           {props.fav ? '♥' : '♡'}
         </button>
-        <button class="mr-act" tabIndex={-1} onMouseDown={noFocus} data-key="y" title="share this Station" onClick={stop(() => openShare(st))}>
-          ⤴ share
+        <button class="mr-act mr-act--icon" tabIndex={-1} onMouseDown={noFocus} data-key="y" title="share this Station" aria-label="Share" onClick={stop(() => openShare(st))}>
+          ⤴<span class="mr-act__l"> share</span>
         </button>
         <button
-          class="mr-act"
+          class="mr-act mr-act--icon"
           tabIndex={-1}
           onMouseDown={noFocus}
+          aria-label="Homepage"
           disabled={!hp}
           data-key={hp ? 'o' : undefined}
           title={hp ? 'open the Station homepage' : 'no homepage listed'}
           onClick={stop(() => openHomepageOf(st))}
         >
-          ⌂ homepage
+          ⌂<span class="mr-act__l"> homepage</span>
         </button>
       </div>
     </div>
@@ -208,6 +214,8 @@ export function StationList(props: {
   empty?: ComponentChildren
   /** Trailing column, e.g. relative time in Recent. */
   extra?: (i: number) => string
+  /** The list nears its end: Discover fetches the next page of the search. */
+  onNearEnd?: () => void
 }) {
   const { tab, stations } = props
   const n = stations.length
@@ -229,6 +237,7 @@ export function StationList(props: {
         reveal={cur}
         gap={gap}
         onRows={(r) => (viewRows.value = r)}
+        onNearEnd={props.onNearEnd}
         onRowClick={(i) => {
           // Selecting a row expands it, with a play button. On touch a second tap on the selected row plays it too.
           if (touch && i === cur && stations[i]?.uuid !== playingId) return playOrToggle(tab, stations, i)

@@ -303,6 +303,8 @@ export interface StatusMessage {
   text: string
   level: StatusLevel
   at: number
+  /** Status line only: the phone toast skips it, because the screen already shows the same thing (a search count). */
+  quiet?: boolean
 }
 
 // ---------- Log ----------

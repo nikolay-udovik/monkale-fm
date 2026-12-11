@@ -41,7 +41,14 @@ export function SubTabs(props: { items: readonly SubTabItem[]; active: string; o
             onClick={() => props.onChange(it.id)}
             title={it.title}
           >
-            [ {subTabText(it)} ]
+            {/* Touch layouts draw each tab as a bordered cell, so they hide the brackets (spans keep the text the same). */}
+            <span class="mr-subtab__br" aria-hidden="true">
+              [{' '}
+            </span>
+            {subTabText(it)}
+            <span class="mr-subtab__br" aria-hidden="true">
+              {' '}]
+            </span>
           </button>
         )
       })}

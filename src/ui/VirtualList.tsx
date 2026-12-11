@@ -1,9 +1,11 @@
 // Windowed list: renders only the visible rows plus overscan. Fixed row height (see --row-h in app.css).
 import type { ComponentChildren } from 'preact'
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { type Gap, isAtBottom, maxScrollTop, rowHeightAt, rowTop, rowsPerPage, scrollToRevealGap, indexAt, windowRangeGap } from './virtual'
 
 export const ROW_H = 20
+/** Rows from the end at which onNearEnd fires. */
+export const NEAR_END = 40
 
 export interface VirtualHandle {
   scrollByRows(n: number): void
@@ -25,6 +27,8 @@ export function VirtualList(props: {
   onRowClick?: (i: number, e: MouseEvent) => void
   onRowDblClick?: (i: number, e: MouseEvent) => void
   onRows?: (visible: number) => void
+  /** Called when the rendered window reaches the last NEAR_END rows (scrolling or the cursor got there): a list can load more. */
+  onNearEnd?: () => void
   apiRef?: { current: VirtualHandle | null }
   class?: string
 }) {
@@ -56,6 +60,11 @@ export function VirtualList(props: {
     const st = scrollToRevealGap(node.scrollTop, node.clientHeight, rowH, props.reveal, gap)
     if (st !== node.scrollTop) node.scrollTop = st
   }, [props.reveal, rowH, vh, gap?.index, gap?.extra])
+
+  // Only for a list longer than the margin: a short list (local filters kept few rows) does not chain page after page on mount.
+  useEffect(() => {
+    if (props.count >= NEAR_END && w.end >= props.count - NEAR_END) props.onNearEnd?.()
+  }, [w.end, props.count])
 
   useLayoutEffect(() => {
     const node = el.current

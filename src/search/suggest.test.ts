@@ -103,9 +103,14 @@ describe('suggest', () => {
     expect(suggest('sort:-v', 7, vocab).items.map((i) => i.insert)).toEqual(['sort:-votes'])
     expect(suggest('sort:votes,c', 12, vocab).items.map((i) => i.insert)).toEqual(['sort:votes,clicks', 'sort:votes,country', 'sort:votes,codec'])
   })
-  it('a token being started offers keyword names; a plain word offers nothing', () => {
+  it('a token being started offers keyword names; a plain word offers the countries, languages and genres it names', () => {
     expect(suggest('c', 1, vocab).items.map((i) => i.label)).toEqual(['cc:', 'country:', 'codec:', 'clicks>='])
-    expect(suggest('jazz', 4, vocab).items).toEqual([])
+    expect(suggest('jazz', 4, vocab).items.map((i) => i.insert)).toEqual(['#jazz', '#jazz fusion'.replace(/^#(.*)$/, '#"$1"'), '#"smooth jazz"'])
+    const germ = suggest('germ', 4, vocab).items
+    expect(germ.map((i) => i.insert)).toEqual(['cc:DE', 'lang:german'])
+    expect(germ[0]).toMatchObject({ label: 'Germany', flag: '🇩🇪', detail: 'country · 6,642' })
+    expect(suggest('xyz', 3, vocab).items).toEqual([])
+    expect(suggest('ja', 2, vocab).items).toEqual([]) // two letters: too short to guess
     expect(suggest('', 0, vocab).items).toEqual([])
     expect(suggest('"jazz', 5, vocab).items).toEqual([])
   })

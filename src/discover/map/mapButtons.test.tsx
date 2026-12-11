@@ -95,8 +95,11 @@ describe('map buttons and legend', () => {
   it('the keys are window-style brackets, not `?` badges (no data-key), and none on a phone', () => {
     expect(root.querySelectorAll('.dc-map__b[data-key]').length).toBe(0)
     act(() => void (viewport.value = { w: 390, h: 800, coarse: true }))
-    expect(root.querySelectorAll('.dc-map__b').length).toBe(0) // the touch map has its own icon buttons
-    expect(root.querySelector('.dc-map__zoom')).not.toBeNull()
+    expect(root.querySelectorAll('.dc-map__b').length).toBe(0) // the touch map has no key hints
+    expect(root.querySelector('.dc-map__zoom')).toBeNull() // and on a phone no zoom buttons: pinch and double tap zoom
+    act(() => void (viewport.value = { w: 760, h: 840, coarse: true }))
+    expect(root.querySelector('.dc-map__zoom')).not.toBeNull() // a tablet keeps them
+    act(() => void (viewport.value = { w: 390, h: 800, coarse: true }))
     expect(clean(root.querySelector('.dc-map__bl')!.textContent)).toContain('◆ Listeners')
   })
 })

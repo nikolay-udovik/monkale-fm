@@ -88,7 +88,7 @@ describe('App shell', () => {
     expect(root.querySelector('.mr-tab.is-active')!.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/^\d [A-Z]+$/) // reverse video for the active tab
     expect(root.querySelector('.mr-wordmark')!.textContent).toBe('▓ monkale-fm')
     expect(root.querySelector('.mr-gh')!.textContent!.trim()).toBe('[ GitHub ]')
-    expect(root.querySelector('.mr-clock')).not.toBeNull()
+    expect(root.querySelector('.mr-clock')).toBeNull() // no clock in the header
     expect(TAB_META.map((m) => m.id)).toEqual(['discover', 'station', 'library', 'settings'])
   })
 
@@ -202,6 +202,7 @@ describe('App shell', () => {
     mount()
     expect(root.querySelector('.dc-fcol')).toBeNull() // browsing: the map is on the right
     press('/')
+    act(() => (root.querySelector('.dc-fcol__toggle') as HTMLButtonElement).click()) // COUNTRY starts collapsed
     expect(root.querySelector('.dc-fcol .dc-frow .c-flag')?.textContent?.trim()).toBe('🇩🇪')
     expect(root.querySelector('.dc-live')).toBeNull()
     expect(root.textContent).not.toContain('live now')
@@ -277,19 +278,24 @@ describe('App shell', () => {
     leaveSearchingForTest()
   })
 
-  it('f is full screen again (F is an alias): it flips the Visualizer overlay and nothing on Discover', () => {
+  it('f is full screen (F is an alias) except on Discover, where f is the [f] Filters tab beside the map', () => {
     vizFullscreen.value = false
     discoverView.value = 'search'
-    activeTab.value = 'discover'
+    activeTab.value = 'station'
     mount()
     press('f')
     expect(vizFullscreen.value).toBe(true)
     expect(root.querySelector('.mr-hints')).toBeNull() // no hint mode
     press('f')
     expect(vizFullscreen.value).toBe(false)
+    act(() => void (activeTab.value = 'discover'))
+    press('f')
+    expect(vizFullscreen.value).toBe(false)
+    expect(searching.value).toBe(true) // the filters took the map's place
+    press('f')
+    expect(searching.value).toBe(false) // and the map is back
     press('F', { shiftKey: true })
     expect(vizFullscreen.value).toBe(true)
-    expect(searching.value).toBe(false)
     vizFullscreen.value = false
     press('/') // searching comes from `/`, not from a command
     expect(searching.value).toBe(true)
@@ -427,7 +433,7 @@ describe('App shell', () => {
     activeTab.value = 'discover'
     mount()
     const keys = [...root.querySelectorAll('.mr-pbar [data-key]')].map((e) => e.getAttribute('data-key'))
-    expect(keys).toEqual(['Space', 'p', 'n', '-', '+', 'M', 'a', 'y', 'R', 'f']) // mute is M since §29; Record (R) joined the bar
+    expect(keys).toEqual(['Space', 'p', 'n', '-', '+', 'M', 'a', 'y', 'R', 'F']) // mute is M since §29; Record (R) joined the bar; on Discover f is the filters, so full screen shows F
     expect(root.querySelectorAll('.mr-pbar .mr-wk').length).toBe(0) // the player bar needs `?`
     const pages = [...root.querySelectorAll('.mr-main [data-key]')].map((e) => e.getAttribute('data-key'))
     expect(pages).toEqual(expect.arrayContaining(['[', ']'])) // the sub-tab arrows: labelled only on `?`
@@ -442,14 +448,14 @@ describe('App shell', () => {
     settings.value = { ...settings.value, socialEnabled: true } // the Discover sub-tab bar exists only with Social mode on
     activeTab.value = 'discover'
     mount()
-    // search input [/], STATIONS [s], MAP [m], then the map buttons [+] [-] [0] [s]
-    expect(win()).toEqual(['/', 's', 'm', '+', '-', '0', 's'])
-    expect([...root.querySelectorAll('.mr-main .dc .mr-box__title')].map((e) => e.textContent)).toEqual(['[s] Stations', '[m] Map'])
+    // search input [/], STATIONS [s], MAP [m] and its FILTERS tab [f], then the map buttons [+] [-] [0] [s]
+    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's'])
+    expect([...root.querySelectorAll('.mr-main .dc .mr-box__title')].map((e) => e.textContent)).toEqual(['[s] Stations', '[m] Map │ [f] Filters'])
     expect(root.querySelector('.mr-app')!.classList.contains('keys-on')).toBe(false)
     const subtabKeys = [...root.querySelectorAll('.mr-subtabs [data-key]')].map((e) => e.getAttribute('data-key'))
     expect(subtabKeys).toEqual(['[', ']']) // the sub-tab arrow keys are `?` labels, no longer always on
     act(() => toggleKeys())
-    expect(win()).toEqual(['/', 's', 'm', '+', '-', '0', 's']) // `?` does not change the window keys
+    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's']) // `?` does not change the window keys
     expect(root.querySelectorAll('[data-key]').length).toBeGreaterThan(0) // the `?` labels sit on the other controls
     act(() => toggleKeys())
     settings.value = { ...settings.value, socialEnabled: false }

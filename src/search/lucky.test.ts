@@ -16,6 +16,7 @@ import {
   luckyParams,
   luckyPool,
   pickLucky,
+  pickLuckyCountry,
 } from './lucky'
 
 const st = (uuid: string, extra: Partial<Station> = {}): Station => ({
@@ -257,5 +258,43 @@ describe('over the real client, with fetch stubbed', () => {
     expect(q.get('tagList')).toBe('jazz')
     expect(q.get('countrycode')).toBe('DE')
     expect(q.get('_')).toBeTruthy() // the nonce: random is cached upstream
+  })
+})
+
+describe('lucky draws a country first, so picks spread over the world', () => {
+  const COUNTRIES = [
+    { value: 'DE', count: 6000 },
+    { value: 'US', count: 7000 },
+    { value: 'KE', count: 100 },
+    { value: 'TV', count: 3 }, // too small: never drawn
+  ]
+
+  it('pickLuckyCountry weighs by √count and skips tiny countries', () => {
+    const total = Math.sqrt(6000) + Math.sqrt(7000) + Math.sqrt(100)
+    expect(pickLuckyCountry(COUNTRIES, () => 0)).toBe('DE')
+    expect(pickLuckyCountry(COUNTRIES, () => (total - 1) / total)).toBe('KE')
+    expect(pickLuckyCountry([{ value: 'TV', count: 3 }], () => 0.5)).toBeNull()
+    expect(pickLuckyCountry([], () => 0.5)).toBeNull()
+  })
+
+  it('asks the drawn country first, and falls back to the whole directory when it has nothing', async () => {
+    const calls: RBSearchParams[] = []
+    const search = async (p: RBSearchParams) => {
+      calls.push(p)
+      return []
+    }
+    await fetchLuckyPool('', new Set(), undefined, { search, rand: () => 0.999, countries: COUNTRIES })
+    expect(calls[0]!.countrycode).toBe('KE')
+    expect(calls.at(-1)!.countrycode).toBeUndefined()
+  })
+
+  it('a country in the query wins: no draw', async () => {
+    const calls: RBSearchParams[] = []
+    const search = async (p: RBSearchParams) => {
+      calls.push(p)
+      return []
+    }
+    await fetchLuckyPool('cc:JP', new Set(), undefined, { search, rand: () => 0, countries: COUNTRIES })
+    expect(calls.every((c) => c.countrycode === 'JP')).toBe(true)
   })
 })

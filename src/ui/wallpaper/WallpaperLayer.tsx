@@ -1,5 +1,5 @@
 // The background picture, mounted once behind the app: a fixed full-viewport scene canvas or the user's <img>, plus the dim overlay.
-// Motion is opt-in and slow: at most 12 frames a second, only with "animate scene" on, paused while the document is hidden.
+// Motion is slow: at most 12 frames a second, paused while the document is hidden, a still frame with reduce-motion.
 import { useEffect, useRef } from 'preact/hooks'
 import { render } from 'preact'
 import { effect, signal } from '@preact/signals'

@@ -40,7 +40,6 @@ h3 { margin: 0; }
 .mr-account { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg); display: inline-flex; align-items: center; gap: 0.5ch; }
 .mr-gh { background: none; border: 0; padding: 0; cursor: pointer; color: var(--accent); }
 .mr-gh:disabled { color: var(--muted); cursor: not-allowed; }
-.mr-clock { color: var(--muted); }
 
 /* ---------- body ---------- */
 .mr-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; padding-top: 0.9em; padding-bottom: 0.6em; }
@@ -92,12 +91,14 @@ h3 { margin: 0; }
 @container mrlist (max-width: 66ch) { .mr-row .c-codec, .mr-row .c-votes { display: none; } .mr-row { --cols: 2ch 2ch minmax(10ch, 1fr) 3ch 5ch 2ch; } .has-extra .mr-row { --cols: 2ch 2ch minmax(10ch, 1fr) 3ch 5ch 2ch 9ch; } }
 @container mrlist (max-width: 44ch) { .mr-row .c-br, .mr-row .c-cc { display: none; } .mr-row { --cols: 2ch 2ch minmax(8ch, 1fr) 2ch; } .has-extra .mr-row { --cols: 2ch 2ch minmax(8ch, 1fr) 2ch 9ch; } }
 
-/* The selected row opens in place: facts and every action as a button. Part of the selected band. */
+/* The selected row opens in place: facts and every action as a button. It hangs off the reverse-video band as one box (sides and
+   bottom in the selection colour, a └ under the play column), so it reads as that Station's drawer, not as another Station. */
 .mr-row__detail {
   height: calc(100% - var(--row-h)); padding: 0 1ch 0 calc(1ch + 4ch); display: flex; flex-direction: column; justify-content: center; overflow: hidden;
-  background: var(--surface); border-bottom: 1px solid var(--border);
+  background: var(--surface); border: 1px solid var(--fg); border-top: 0; position: relative;
 }
 .mr-detail__facts { display: flex; gap: 0 2ch; height: var(--row-h); line-height: var(--row-h); white-space: nowrap; overflow: hidden; color: var(--muted); }
+.mr-detail__tree { position: absolute; left: calc(1ch + 2ch); color: var(--muted); }
 .mr-fact { flex: none; }
 .mr-fact--country, .mr-fact--quality { color: var(--fg); }
 .mr-fact--tags { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -155,6 +156,9 @@ h3 { margin: 0; }
 .mr-set-input { font: inherit; color: var(--fg); background: transparent; border: 0; border-bottom: 1px dashed var(--border); padding: 0; width: 100%; min-width: 0; caret-color: var(--accent); }
 .mr-set-input::placeholder { color: var(--muted); opacity: 0.7; }
 .mr-set-input:focus { border-bottom-color: var(--accent); }
+/* The selected Settings row is reverse video (fg background): the field paints its own bg so typed text never takes the row colour. */
+.mr-set.is-sel .mr-set-input { background: var(--bg); color: var(--fg); padding: 0 0.5ch; border-bottom: 1px solid var(--accent); }
+.mr-set.is-sel .mr-set-input::placeholder { color: var(--muted); }
 .mr-set__x { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 0 1ch; }
 .mr-swatch { display: inline-flex; gap: 1px; border: 1px solid; padding: 1px; }
 .mr-swatch i { display: block; width: 2ch; height: 0.9em; }

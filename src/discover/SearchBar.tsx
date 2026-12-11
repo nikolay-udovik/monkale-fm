@@ -7,7 +7,7 @@ import { parseQuery, type GeoQuery } from '../search'
 import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type TokenRange } from '../search/suggest'
 import { ensureVocab, vocab } from '../search/vocab'
 import { WinKey } from '../ui/kit'
-import { touch } from '../ui/mobile'
+import { mobile, touch } from '../ui/mobile'
 import { focusQuery } from '../ui/state'
 import { nextRegion } from './logic'
 import { leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
@@ -84,6 +84,8 @@ export function SearchBar() {
   const near = pq.near ? (pq.near.kind === 'place' ? pq.near.name : `${pq.near.lat}, ${pq.near.lon}`) : null
 
   const phone = touch.value
+  /** A phone (not a tablet): the keyboard's search key runs the query, and a plain result count is not shown. */
+  const small = mobile.value
   const run = (q = el()?.value ?? text, stay = false) => {
     walk.current = null
     void runUserSearch(q)
@@ -108,7 +110,10 @@ export function SearchBar() {
 
   // ----- chips -----
   const editing = region === 'query' && caret === tokenAt(text, caret).end && !/\s$/.test(text.slice(0, caret)) ? tokenAt(text, caret) : null
-  const { chips, source } = chipsToShow(text, lastQuery.value, editing)
+  const shown = chipsToShow(text, lastQuery.value, editing)
+  // Chips only while the query is being edited: at rest the box shows the same query as text, and a second copy is noise.
+  const chips = region === 'query' ? shown.chips : []
+  const source = shown.source
   const dropChip = (c: Chip) => {
     // Removing a filter runs the search again at once.
     const base = source === 'draft' ? text : lastQuery.value
@@ -188,7 +193,7 @@ export function SearchBar() {
           autocomplete="off"
           autocapitalize="off"
           aria-autocomplete="list"
-          placeholder={phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
+          placeholder={small ? 'jazz cc:DE near:Berlin' : phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
           defaultValue={lastQuery.value}
           onFocus={() => {
             queryFocus.value = true
@@ -227,7 +232,7 @@ export function SearchBar() {
               if (!clearSearch()) i?.focus()
             }}
           >
-            [ × ]
+            {small ? '×' : '[ × ]'}
           </button>
         )}
         <button
@@ -239,14 +244,14 @@ export function SearchBar() {
           disabled={luckyBusy.value}
           onClick={() => void feelLucky()}
         >
-          [ ⚄ lucky ]
+          {small ? '⚄' : '[ ⚄ lucky ]'}
         </button>
-        {phone && (
+        {phone && !small && (
           <button class="dc-query__go" onClick={() => run()}>
             Search
           </button>
         )}
-        <span class="dc-query__echo">
+        <span class={`dc-query__echo${s.status === 'done' && !s.fuzzy && !near && pq.unknown.length === 0 ? ' is-plain' : ''}`}>
           {near && (
             <span class="tone-accent2">
               near {near} · {pq.radiusKm ?? 100} km{' '}
@@ -256,13 +261,12 @@ export function SearchBar() {
             <span class="tone-warn">searching…</span>
           ) : s.status === 'error' ? (
             <span class="tone-error">{s.error ?? 'search failed'}</span>
-          ) : (
-            <span class="tone-muted">
-              {s.fuzzy && <span class="tone-warn">no exact match · </span>}
-              {n}
-              {s.total != null && s.total > n ? ` of ${s.total}` : ''} {s.fuzzy ? (n === 1 ? 'close match' : 'close matches') : 'Stations'}{s.tookMs != null ? ` · ${Math.round(s.tookMs)} ms` : ''}
+          ) : s.fuzzy ? (
+            <span class="tone-warn">
+              no exact match · {n} close {n === 1 ? 'match' : 'matches'}
             </span>
-          )}
+          ) : null}
+          {/* A plain result count is not repeated here: the list header says it once (and what it means). */}
           {pq.unknown.length > 0 && <span class="tone-warn"> · ignored: {pq.unknown.join(' ')}</span>}
         </span>
       </div>

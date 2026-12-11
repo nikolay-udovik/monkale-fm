@@ -41,13 +41,13 @@ const g = (keys: string, label: string): GuideItem => ({ keys, label })
 
 const GUIDES: Record<string, readonly GuideItem[]> = {
   // Discover
-  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('L', 'lucky')],
+  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('f', 'filters'), g('→', 'filters'), g('L', 'lucky')],
   'discover:search': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('Tab', 'filters'), g('Esc', 'map'), g('L', 'lucky')],
   'discover:live': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'join'), g('r', 'refresh'), g('i', 'chat'), g('L', 'lucky'), g('y', 'share'), g('m', 'map')],
   'discover:room': [g('j/k', 'message'), g('i', 'write'), g('x', 'mute'), g('Enter', 'join'), g('Tab', 'next')],
   'discover:chat': [g('Enter', 'send'), g('Ctrl-e', 'emoji'), g('Esc', 'leave')],
   'discover:map': [g('←↑↓→', 'pan'), g('+/-', 'zoom'), g('j/k', 'step'), g('Enter', 'play'), g('0', 'reset'), g('L', 'lucky'), g('s', 'list'), g('m', 'back')],
-  'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map')],
+  'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'search'), g('Tab', 'complete'), g('↑/↓', 'history'), g('Esc', 'map')],
   // Library
   'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('m', 'map')],

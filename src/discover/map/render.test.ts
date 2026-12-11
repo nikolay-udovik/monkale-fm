@@ -67,6 +67,14 @@ describe('map renderer', () => {
     expect(fills).toContain(THEMES.magenta.fg)
   })
 
+  it('the selected Station that is also playing gets no second marker: `▶` and its name, not `▶ ▸ Name`', () => {
+    const play = st('p', 50, 8)
+    const f = frame({ playing: play, selected: play, results: [play] })
+    expect(f.text()).toContain('▶')
+    expect(f.text()).toContain('Station p')
+    expect(f.text()).not.toContain('▸')
+  })
+
   it('Live: our Station is `◉` (you) instead of `▶`, and the selected label adds its place', () => {
     const me = { ...st('p', 50, 8), country: 'Germany' }
     const sel = { ...st('s', 51.5, 10), state: 'Bavaria', country: 'Germany' }

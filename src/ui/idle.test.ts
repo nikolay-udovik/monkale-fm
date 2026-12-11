@@ -30,8 +30,8 @@ afterEach(() => {
 })
 
 describe('idle → Station', () => {
-  it('defaults to 60 s: nothing at 59 s, the Station page at 60 s', () => {
-    secs(59)
+  it('defaults to 30 s: nothing at 29 s, the Station page at 30 s', () => {
+    secs(29)
     expect(activeTab.value).toBe('library')
     secs(2)
     expect(activeTab.value).toBe('station')
@@ -41,24 +41,24 @@ describe('idle → Station', () => {
     expect([...IDLE_EVENTS]).toEqual(['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'])
     for (const ev of IDLE_EVENTS) {
       activeTab.value = 'library'
-      secs(50)
+      secs(25)
       input(ev)
-      secs(50) // 100 s since the start of the test, 50 since the input
+      secs(25) // 50 s since the start of the test, 25 since the input
       expect(activeTab.value, ev).toBe('library')
-      secs(11)
+      secs(6)
       expect(activeTab.value, ev).toBe('station')
     }
   })
 
   it('after it switched, input does not bounce back, and nothing switches again without more idling', () => {
-    secs(61)
+    secs(31)
     expect(activeTab.value).toBe('station')
     input()
     activeTab.value = 'discover' // the Listener went somewhere else on purpose
-    secs(30)
+    secs(15)
     expect(activeTab.value).toBe('discover')
-    secs(40)
-    expect(activeTab.value).toBe('station') // idle again for 60 s
+    secs(20)
+    expect(activeTab.value).toBe('station') // idle again for 30 s
   })
 
   it('only while a Station is playing: paused, idle and loading never switch', () => {

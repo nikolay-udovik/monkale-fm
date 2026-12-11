@@ -8,7 +8,6 @@ import { gotoTab } from './actions'
 import { currentInstallMode, dismissInstallHint, installHintSeen } from './install'
 import { keyboardOpen } from './mobile'
 import { TABS } from './tabs'
-import { GITHUB_SOON, GITHUB_URL, openGithub } from './links'
 import { Who } from '../social/PersonaAvatar'
 import { shownCountry } from '../social/country'
 
@@ -37,7 +36,7 @@ export function BottomNav() {
   )
 }
 
-/** Compact header on phones: wordmark, Install (where offered), Account badge, GitHub. */
+/** Compact header on phones: wordmark, Install (where offered), Account badge. GitHub stays in About and the welcome, not here. */
 export function MobileHeaderRight() {
   const a = account.value
   return (
@@ -45,9 +44,6 @@ export function MobileHeaderRight() {
       <InstallButton class="mr-gh mr-gh--install" label="Install" />
       <button class="mr-account" aria-label="Account: open Settings" onClick={() => gotoTab('settings')}>
         {a ? <Who pubkey={a.pubkey} label={a.label} size={20} cc={shownCountry.value} /> : '…'}
-      </button>
-      <button class="mr-gh" disabled={!GITHUB_URL} title={GITHUB_URL ? 'source code on GitHub' : GITHUB_SOON} onClick={openGithub}>
-        GitHub
       </button>
     </span>
   )
@@ -67,7 +63,8 @@ export function Toast() {
     const id = setTimeout(() => setShown(null), TOAST_MS)
     return () => clearTimeout(id)
   }, [m?.at, m?.text])
-  if (!m || shown !== m.at || vizFullscreen.value) return null
+  // A quiet message (a search count) is already on screen under the search box: the status line takes it, the toast does not.
+  if (!m || m.quiet || shown !== m.at || vizFullscreen.value) return null
   return (
     <div class={`mr-toast mr-toast--${m.level}`} data-title={TOAST_TITLE[m.level]} role="status" aria-live="polite" onClick={() => setShown(null)}>
       {m.text}

@@ -382,7 +382,10 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
     const name = truncateName(p.st.name)
     const ap = tone === 'sel' && !p.st.geo ? layers.approx?.get(p.st.uuid) : undefined
     const place = ap ? ap.country : tone === 'sel' && layers.live ? stationPlace(p.st) : ''
-    out.push({ x: p.x, y: p.y, text: tone === 'sel' ? `▸ ${name}${place ? ` · ${place}` : ''}${ap ? APPROX_TAIL : ''}` : name, r: rr, tag: tone, ref: p.st.uuid })
+    // The selected Station's label starts with ▸, unless it is also the playing one drawn as ▶: one marker is enough (Live
+    // draws our own Station as ◉, so there the ▸ stays).
+    const mark = tone === 'sel' && playing?.st.uuid === p.st.uuid && !layers.live?.you ? '' : '▸ '
+    out.push({ x: p.x, y: p.y, text: tone === 'sel' ? `${mark}${name}${place ? ` · ${place}` : ''}${ap ? APPROX_TAIL : ''}` : name, r: rr, tag: tone, ref: p.st.uuid })
   }
   const urgent: LabelCand<Tone>[] = []
   cand(urgent, selected, 'sel', gw + 2)

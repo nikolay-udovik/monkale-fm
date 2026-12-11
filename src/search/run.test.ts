@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
 vi.mock('../api', () => api)
 
 import { favorites, lastQuery, results, search, status } from '../core/store'
-import { clearSearchCache, refreshSearch, runSearch } from './run'
+import { canLoadMore, clearSearchCache, loadMore, refreshSearch, runSearch } from './run'
 import { isNarrowing, planRequests } from './plan'
 import { parseQuery } from './query'
 
@@ -27,6 +27,7 @@ beforeEach(() => {
   favorites.value = []
   results.value = []
   search.value = { query: '', status: 'idle' }
+  status.value = null
 })
 
 describe('planRequests', () => {
@@ -109,13 +110,13 @@ describe('isNarrowing', () => {
 })
 
 describe('runSearch', () => {
-  it('empty query: top-voted 500, updates store and status', async () => {
+  it('empty query: top-voted 500, updates the store; a plain count is not announced (the list header shows it)', async () => {
     api.topVoted.mockResolvedValue(DE)
     await runSearch('')
     expect(api.topVoted).toHaveBeenCalledWith(500, expect.any(AbortSignal))
     expect(results.value.map((s) => s.uuid)).toEqual(['d1', 'd2'])
     expect(search.value).toMatchObject({ query: '', status: 'done', total: 2 })
-    expect(status.value?.text).toMatch(/^2 Stations · \d\.\d s$/)
+    expect(status.value).toBeNull()
     expect(lastQuery.value).toBe('')
   })
 
@@ -132,7 +133,21 @@ describe('runSearch', () => {
     await runSearch('jazz limit:2')
     expect(results.value.map((s) => s.uuid)).toEqual(['a1', 'd1'])
     expect(search.value.total).toBe(3)
-    expect(status.value?.text).toMatch(/^2 of 3 Stations/)
+  })
+
+  it('pages through the directory: a full page offers more, loadMore asks the next offset and merges', async () => {
+    api.topVoted.mockResolvedValue(DE)
+    await runSearch('limit:2')
+    expect(results.value).toHaveLength(2)
+    expect(canLoadMore.value).toBe(true)
+    api.searchStations.mockResolvedValue(AT)
+    await loadMore()
+    expect(api.searchStations).toHaveBeenCalledWith(expect.objectContaining({ order: 'votes', reverse: true, limit: 2, offset: 2 }), expect.any(AbortSignal))
+    expect(results.value.map((s) => s.uuid)).toEqual(['a1', 'd1', 'd2'])
+    expect(canLoadMore.value).toBe(false) // the page came back short: that was the last one
+    // The same query again keeps both pages (from the cache).
+    await runSearch('limit:2')
+    expect(results.value).toHaveLength(3)
   })
 
   it('serves a repeat query from the cache with no network', async () => {
@@ -152,7 +167,6 @@ describe('runSearch', () => {
     await runSearch('jazz cc:DE #lounge br>=64 sort:name')
     expect(api.searchStations).toHaveBeenCalledTimes(1)
     expect(results.value.map((s) => s.uuid)).toEqual(['d2'])
-    expect(status.value?.text).toContain('narrowed')
   })
 
   it('does not narrow from a truncated fetch, and widening goes to the network', async () => {
@@ -251,7 +265,7 @@ describe('fuzzy fallback', () => {
     expect(names()).toEqual(['g2', 'g1'])
     expect(search.value).toMatchObject({ status: 'done', total: 2, fuzzy: true })
     expect(status.value?.level).toBe('info')
-    expect(status.value?.text).toMatch(/^No exact match for "gritty tock radio" · 2 close matches · \d\.\d s$/)
+    expect(status.value?.text).toBe('No exact match for "gritty tock radio" · 2 close matches')
   })
 
   it('finds a missing letter through a 4-letter fragment', async () => {
@@ -268,7 +282,7 @@ describe('fuzzy fallback', () => {
     await runSearch('gritty tock radio cc:CA')
     expect(names()).toEqual(['g1'])
     expect(api.searchStations.mock.calls.every((c) => c[0].countrycode === 'CA')).toBe(true)
-    expect(status.value?.text).toMatch(/^No exact match for "gritty tock radio cc:CA" · 1 close match · /)
+    expect(status.value?.text).toBe('No exact match for "gritty tock radio cc:CA" · 1 close match')
   })
 
   it('applies client-only filters such as votes>= to the fuzzy pool', async () => {
@@ -282,7 +296,7 @@ describe('fuzzy fallback', () => {
     await runSearch('gritty rock radio')
     expect(api.searchStations).toHaveBeenCalledTimes(1)
     expect(search.value.fuzzy).toBeUndefined()
-    expect(status.value?.text).not.toContain('No exact match')
+    expect(status.value?.text ?? '').not.toContain('No exact match')
   })
 
   it('a stop-word-only query makes no fallback requests', async () => {

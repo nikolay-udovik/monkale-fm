@@ -4,7 +4,7 @@ import { getScene, SCENES } from './scenes'
 import type { SceneTokens } from './scenes'
 import { fitSize, MAX_EDGE } from './image'
 import { memoryWallpaperStore, setWallpaperStore } from './store'
-import { DEFAULT_DIM, DEFAULT_SCENE, FALLBACK_PANEL_ALPHA, cleanSettings, pictureUrl, removePicture, resetWallpaperState, resolveWallpaper, resolvedWallpaper, setAnimate, setDim, setSource, usePicture, wallpaperSettings, loadPicture } from './state'
+import { DEFAULT_DIM, DEFAULT_SCENE, FALLBACK_PANEL_ALPHA, cleanSettings, pictureUrl, removePicture, resetWallpaperState, resolveWallpaper, resolvedWallpaper, setDim, setSource, usePicture, wallpaperSettings, loadPicture } from './state'
 import { wallpaperSettingRows } from './rows'
 import { sceneSize } from './WallpaperLayer'
 import { drawSnow, makeSnow, snowCount } from './scenes/snowfall'
@@ -26,7 +26,7 @@ const same = (a: Raster, b: Raster) => a.data.length === b.data.length && a.data
 
 describe('sakura-dusk scene', () => {
   it('is registered with the other scenes, and an unknown id falls back to it', () => {
-    expect(Object.keys(SCENES).sort()).toEqual(['lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'vaporwave'])
+    expect(Object.keys(SCENES).sort()).toEqual(['digital-rain', 'lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'vaporwave'])
     expect(getScene('no-such-scene').id).toBe('sakura-dusk')
     expect(SCENES.hifi).toBeUndefined() // the amp Theme has no background any more
   })
@@ -79,6 +79,7 @@ describe.each([
   ['lofi-room', 'lofi'],
   ['natsu-summer', 'natsu'],
   ['snowfall', 'winter'],
+  ['digital-rain', 'matrix'],
 ])('%s scene (spec §23)', (sceneId, themeId) => {
   const draw = (w: number, h: number, seed: number, t = 0) => {
     const r = new Raster(w, h)
@@ -226,23 +227,21 @@ describe('background picture state', () => {
   afterEach(() => setWallpaperStore(null))
 
   it('defaults to the theme scene for a Theme with a picture, otherwise none', () => {
-    const env = { hasPicture: false, phone: false }
+    const env = { hasPicture: false }
     expect(resolveWallpaper({}, sakura, env)).toMatchObject({ source: 'scene', active: true, scene: 'sakura-dusk', panelAlpha: 0.78, dim: 0.25, animate: true })
     expect(resolveWallpaper({}, getTheme('magenta'), env)).toMatchObject({ source: 'none', active: false, panelAlpha: FALLBACK_PANEL_ALPHA, dim: DEFAULT_DIM, scene: DEFAULT_SCENE })
   })
 
-  it('animation is off by default on a phone and with reduced motion, and the user can override it', () => {
-    expect(resolveWallpaper({}, sakura, { hasPicture: false, phone: true }).animate).toBe(false)
-    expect(resolveWallpaper({}, sakura, { hasPicture: false, phone: false, reducedMotion: true }).animate).toBe(false)
-    expect(resolveWallpaper({ animate: true }, sakura, { hasPicture: false, phone: true }).animate).toBe(true)
-    expect(resolveWallpaper({ animate: false }, sakura, { hasPicture: false, phone: false }).animate).toBe(false)
+  it('a scene always moves (phones too: there is no device switch); only the system reduce-motion setting stills it', () => {
+    expect(resolveWallpaper({}, sakura, { hasPicture: false }).animate).toBe(true)
+    expect(resolveWallpaper({}, sakura, { hasPicture: false, reducedMotion: true }).animate).toBe(false)
   })
 
   it('a picture source is active only once a picture exists; the default dim is 35%', () => {
-    expect(resolveWallpaper({ source: 'image' }, sakura, { hasPicture: false, phone: false }).active).toBe(false)
-    const w = resolveWallpaper({ source: 'image' }, sakura, { hasPicture: true, phone: false })
+    expect(resolveWallpaper({ source: 'image' }, sakura, { hasPicture: false }).active).toBe(false)
+    const w = resolveWallpaper({ source: 'image' }, sakura, { hasPicture: true })
     expect(w).toMatchObject({ active: true, dim: 0.35 })
-    expect(resolveWallpaper({ source: 'none' }, sakura, { hasPicture: true, phone: false }).active).toBe(false)
+    expect(resolveWallpaper({ source: 'none' }, sakura, { hasPicture: true }).active).toBe(false)
   })
 
   it('follows the active Theme', () => {
@@ -256,12 +255,10 @@ describe('background picture state', () => {
   it('cleans stored values: unknown fields go and dim stays within 0 to 0.8', () => {
     expect(cleanSettings(null)).toEqual({})
     expect(cleanSettings({ source: 'bogus', dim: 'x', animate: 1 })).toEqual({})
-    expect(cleanSettings({ source: 'image', dim: 2, animate: false })).toEqual({ source: 'image', dim: 0.8, animate: false })
+    expect(cleanSettings({ source: 'image', dim: 2, animate: false })).toEqual({ source: 'image', dim: 0.8 }) // an old animate switch is dropped
     expect(cleanSettings({ dim: -1 }).dim).toBe(0)
     setDim(0.333)
     expect(wallpaperSettings.value.dim).toBe(0.33)
-    setAnimate(true)
-    expect(wallpaperSettings.value.animate).toBe(true)
   })
 
   it('stores a chosen picture in the store, shows it and removes it again', async () => {
@@ -296,7 +293,7 @@ describe('background picture state', () => {
     const keys = () => wallpaperSettingRows('appearance').map((r) => r.key)
     expect(keys()).toEqual(['wall:source'])
     setSource('scene')
-    expect(keys()).toEqual(['wall:source', 'wall:dim', 'wall:animate'])
+    expect(keys()).toEqual(['wall:source', 'wall:dim'])
     await usePicture(new Blob(['x'], { type: 'image/png' }))
     expect(keys()).toEqual(['wall:source', 'wall:dim', 'wall:remove'])
     const rows = wallpaperSettingRows('appearance')

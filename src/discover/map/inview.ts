@@ -43,8 +43,15 @@ export function zoomLabel(zoom: number): string {
   return `${z}×`
 }
 
-/** The list header: `in view · 8× · 37 Stations` while zoomed in, `results · 120 Stations` otherwise. */
-export function listHeader(zoomedIn: boolean, zoom: number, count: number): string {
+/**
+ * The list header: `in view · 8× · 37 Stations` while zoomed in. Otherwise it says what the number is, since the directory holds
+ * tens of thousands of Stations and a search fetches a page at a time: `top 500 by votes` (empty query), `first 500 matches`
+ * (more pages exist), `results · 120 Stations`.
+ */
+export function listHeader(zoomedIn: boolean, zoom: number, count: number, kind: 'results' | 'top' | 'capped' = 'results'): string {
   const n = `${count} ${count === 1 ? 'Station' : 'Stations'}`
-  return zoomedIn ? `in view · ${zoomLabel(zoom)} · ${n}` : `results · ${n}`
+  if (zoomedIn) return `in view · ${zoomLabel(zoom)} · ${n}`
+  if (kind === 'top') return `top ${count} by votes`
+  if (kind === 'capped') return `first ${count} matches`
+  return `results · ${n}`
 }

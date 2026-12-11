@@ -74,10 +74,11 @@ describe('expansion state', () => {
 })
 
 describe('what the expanded row shows', () => {
-  it('facts: flag and country, language, bitrate and codec, votes', () => {
+  it('facts: country (no second flag), language, bitrate and codec, votes as ▲ (not a Favorite ♥)', () => {
     const f = stationFacts(st('a'))
     expect(f.map((x) => x.key)).toEqual(['country', 'language', 'quality', 'votes'])
-    expect(f[0]!.text).toBe('🇩🇪 Germany')
+    expect(f[0]!.text).toBe('Germany')
+    expect(f[3]!.text).toMatch(/^▲ \S+ votes?$/)
     expect(f[1]!.text).toBe('german')
     expect(f[2]!.text).toBe('128k MP3')
     expect(stationFacts(st('b', { country: undefined, countrycode: undefined, language: undefined, bitrate: 0, codec: undefined, votes: 0 })).map((x) => x.text)).toEqual(['no stream info'])

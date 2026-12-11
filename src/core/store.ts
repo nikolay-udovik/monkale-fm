@@ -53,7 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chatSound: true,
   relays: DEFAULT_RELAYS,
   countPlays: true,
-  idleStation: 60,
+  idleStation: 30,
   backupReminder: true,
 }
 
@@ -137,8 +137,8 @@ export function isFavorite(uuid: string): boolean {
 let statusTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Show a message in the status line. Info/ok messages fade after 6 s. */
-export function setStatus(text: string, level: StatusLevel = 'info'): void {
-  status.value = { text, level, at: Date.now() }
+export function setStatus(text: string, level: StatusLevel = 'info', opts: { quiet?: boolean } = {}): void {
+  status.value = { text, level, at: Date.now(), ...(opts.quiet ? { quiet: true } : {}) }
   clearTimeout(statusTimer)
   if (level === 'info' || level === 'ok') {
     statusTimer = setTimeout(() => {

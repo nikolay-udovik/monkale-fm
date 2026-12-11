@@ -1,7 +1,8 @@
 // Facet rows for the current results (pure helpers). Discover renders them in the filter column while searching (spec §27).
+import { signal } from '@preact/signals'
 import { results, search } from '../core/store'
 import type { FacetKind, Facets } from '../core/types'
-import { SORT_KEYS, applyFacet, computeFacets, parseQuery, runSearch, tokenize } from '../search'
+import { applyFacet, computeFacets, parseQuery, runSearch, tokenize, vocab, type VocabEntry } from '../search'
 
 export interface FacetItem {
   kind: FacetKind
@@ -55,9 +56,26 @@ export interface FilterRow {
   count?: number
 }
 
+/**
+ * The orders the filter column offers, with plain names. Exactly one is on (votes when the query names none). `sort:country`,
+ * `sort:codec` and directions still work when typed; the column leaves them out because next to the COUNTRY filter a "country"
+ * sort read like a country picker.
+ */
+export const PANEL_SORTS: readonly { key: string; label: string }[] = [
+  { key: 'votes', label: 'votes' },
+  { key: 'clicks', label: 'plays' },
+  { key: 'trend', label: 'trending' },
+  { key: 'bitrate', label: 'bitrate' },
+  { key: 'name', label: 'A–Z' },
+  { key: 'random', label: 'shuffle' },
+]
+
+/** Countries the COUNTRY section lists when it has the whole directory's list: the biggest ones. */
+export const DIRECTORY_COUNTRIES = 40
+
 /** The column's sections, in order: Sort first, then the Facets. */
 export const FILTER_SECTIONS: { kind: FilterRow['kind']; title: string }[] = [
-  { kind: 'sort', title: 'SORT' },
+  { kind: 'sort', title: 'SORT BY' },
   { kind: 'countries', title: 'COUNTRY' },
   { kind: 'tags', title: 'TAGS' },
   { kind: 'codecs', title: 'CODEC' },
@@ -65,39 +83,116 @@ export const FILTER_SECTIONS: { kind: FilterRow['kind']; title: string }[] = [
   { kind: 'bitrates', title: 'BITRATE' },
 ]
 
-/** Every row of the column in display order: the sort keys, then each Facet's values (no cap beyond the Facet's own). Pure. */
-export function filterRowsOf(f: Facets): FilterRow[] {
-  const out: FilterRow[] = SORT_KEYS.map((k) => ({ kind: 'sort' as const, value: k, label: k }))
+/**
+ * Every row of the column in display order: the sort options, then each Facet's values. With `directory` (the whole directory's
+ * country list) the COUNTRY section lists countries from it, biggest first, with directory counts, and the `selected` codes on
+ * top: so a picked country never hides the others. Without it, the countries in the results. Pure.
+ */
+export function filterRowsOf(f: Facets, directory: readonly VocabEntry[] = [], selected: readonly string[] = []): FilterRow[] {
+  const out: FilterRow[] = PANEL_SORTS.map((s) => ({ kind: 'sort' as const, value: s.key, label: s.label }))
   for (const s of FILTER_SECTIONS) {
     if (s.kind === 'sort') continue
+    if (s.kind === 'countries' && directory.length > 0) {
+      const sel = new Set(selected.map((c) => c.toUpperCase()))
+      const byCode = new Map(directory.map((c) => [c.value.toUpperCase(), c]))
+      for (const code of sel) {
+        const c = byCode.get(code)
+        out.push({ kind: 'countries', value: code, label: c?.label ?? code, count: c?.count })
+      }
+      const rest = directory.filter((c) => !sel.has(c.value.toUpperCase())).sort((a, b) => b.count - a.count)
+      for (const c of rest.slice(0, DIRECTORY_COUNTRIES)) out.push({ kind: 'countries', value: c.value.toUpperCase(), label: c.label, count: c.count })
+      continue
+    }
     for (const b of f[s.kind] ?? []) out.push({ kind: s.kind, value: b.value, label: b.label, count: b.count })
   }
   return out
 }
 
+/**
+ * The filter sections that are open. Sort is always open; COUNTRY, TAGS, CODEC, LANGUAGE and BITRATE start collapsed (their
+ * headers say what is picked) and open with a click or tap on the header. For the session only.
+ */
+export const openFilterSections = signal<ReadonlySet<FilterRow['kind']>>(new Set())
+
+export function toggleFilterSection(kind: FilterRow['kind']): void {
+  const next = new Set(openFilterSections.peek())
+  if (next.has(kind)) next.delete(kind)
+  else next.add(kind)
+  openFilterSections.value = next
+}
+
+/** The value of a section's header row: j/k reach it like any row, Enter (or a click) opens or closes the section. */
+export const SECTION_HEAD = '\u0000head'
+
+export const isSectionHead = (r: FilterRow): boolean => r.value === SECTION_HEAD
+
+/**
+ * What the column shows, and what j/k and Enter move over: the sort rows, then for each value section that has rows its header
+ * row and, while it is open, its rows. Pure.
+ */
+export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<FilterRow['kind']>): FilterRow[] {
+  const out: FilterRow[] = []
+  let last: FilterRow['kind'] | null = null
+  for (const r of rows) {
+    if (r.kind === 'sort') {
+      out.push(r)
+      continue
+    }
+    if (r.kind !== last) {
+      last = r.kind
+      out.push({ kind: r.kind, value: SECTION_HEAD, label: FILTER_SECTIONS.find((s) => s.kind === r.kind)?.title ?? r.kind })
+    }
+    if (open.has(r.kind)) out.push(r)
+  }
+  return out
+}
+
 let rowsSrc: unknown
+let rowsDir: unknown
+let rowsQuery = ''
 let rowsCache: FilterRow[] = []
 
-/** The column's rows for the current results, memoised on the results array. */
-export function filterRows(): FilterRow[] {
+/** Every row (open sections or not) for the current results, the directory's country list and the query (memoised on all three). */
+export function allFilterRows(): FilterRow[] {
   const r = results.value
-  if (r !== rowsSrc) {
+  const dir = vocab.value.countries
+  const q = search.value.query
+  if (r !== rowsSrc || dir !== rowsDir || q !== rowsQuery) {
     rowsSrc = r
-    rowsCache = filterRowsOf(computeFacets(r))
+    rowsDir = dir
+    rowsQuery = q
+    rowsCache = filterRowsOf(computeFacets(r), dir, parseQuery(q).countrycodes)
   }
   return rowsCache
 }
 
-/** The query with `sort:<key>` set, or removed when it is already the first sort key. Other tokens keep their order. Pure. */
+/** The rows the column shows (sort plus the open sections). */
+export function filterRows(): FilterRow[] {
+  return visibleRows(allFilterRows(), openFilterSections.value)
+}
+
+/** The sort a query uses, as the column shows it: its first sort key, or votes (the default) when it names none. Pure. */
+export function activeSort(query: string): string {
+  return parseQuery(query).sort[0]?.key ?? 'votes'
+}
+
+/**
+ * The query with `sort:<key>` as its order. Picking the order that is already on changes nothing (an option row, not a toggle),
+ * and votes, the default, needs no token. Other tokens keep their order. Pure.
+ */
 export function applySort(query: string, key: string): string {
+  if (activeSort(query) === key && parseQuery(query).sort.length <= 1) return query
   const toks = tokenize(query)
   const isSort = (t: { raw: string; text: string }) => !t.raw.startsWith('"') && /^sort:/i.test(t.text)
-  const on = parseQuery(query).sort[0]?.key === key
   const rest = toks.filter((t) => !isSort(t)).map((t) => t.raw)
-  return (on ? rest : [...rest, `sort:${key}`]).join(' ')
+  return (key === 'votes' ? rest : [...rest, `sort:${key}`]).join(' ')
 }
 
 export function applyFilterRow(row: FilterRow): void {
-  if (row.kind === 'sort') void runSearch(applySort(search.value.query, row.value))
-  else void runSearch(applyFacet(search.value.query, row.kind, row.value))
+  if (isSectionHead(row)) return toggleFilterSection(row.kind)
+  if (row.kind === 'sort') {
+    const q = search.value.query
+    const next = applySort(q, row.value)
+    if (next !== q) void runSearch(next)
+  } else void runSearch(applyFacet(search.value.query, row.kind, row.value))
 }

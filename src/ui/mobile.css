@@ -63,18 +63,21 @@ html.is-touch .mr-set__txt { display: inline; }
 
 /* ---------- player bar (phone) ---------- */
 html.is-mobile .mr-pbar {
-  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'main main ctl' 'vol vol acts' 'live live badge'; /* the badge sits by the live strip: the volume meter needs the width */
-  align-items: center; gap: 0 6px; padding: 2px 4px 2px 8px; margin: 0; border-width: 1px 0 0; border-top-color: var(--accent);
+  /* Two rows: cover, name and ⏮ ▶ ⏭; then the small live bars (a tap opens the EQ) and the volume across the rest of the width. */
+  flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'main main ctl' 'live vol vol';
+  align-items: center; gap: 0 10px; padding: 2px 8px 4px; margin: 0; border-width: 1px 0 0; border-top-color: var(--accent);
 }
 html.is-mobile .mr-pbar__main { grid-area: main; height: 54px; gap: 10px; }
 html.is-mobile .mr-pbar__ctl { grid-area: ctl; gap: 0; }
 html.is-mobile .mr-pbar__vol { grid-area: vol; min-width: 0; height: 44px; overflow: hidden; }
-html.is-mobile .mr-pbar__badge { grid-area: badge; display: inline; padding-left: 1ch; justify-self: end; }
-html.is-mobile .mr-pbar__acts { grid-area: acts; gap: 0; }
 /* Live strip: its own row under the controls, 12 cells of bars (1 row tall) and the elapsed time. */
-html.is-mobile .mr-pbar__live { grid-area: live; justify-self: start; min-height: 1.6em; }
+html.is-mobile .mr-pbar__live { min-height: 1.6em; }
+html.is-mobile .mr-pbar__eqbtn { grid-area: live; justify-self: start; }
+html.is-mobile .mr-pbar__elapsed { display: none; }
+html.is-mobile .mr-pbar__vol { display: flex; align-items: center; gap: 8px; }
 html.is-mobile .mr-pbar__bars { height: 1.3em; }
 html.is-touch .mr-pb { min-width: 44px; height: 44px; padding: 0; }
+.dc-map__zoom .dc-map__world { width: auto; min-width: 44px; padding: 0 8px; }
 html.is-touch .mr-pb--vol { min-width: 5ch; }
 html.is-touch .mr-pbar .mr-thumb { width: 46px; height: 46px; }
 html.is-touch .mr-volmeter { padding: 14px 0; }
@@ -116,20 +119,42 @@ html.is-touch .mr-row.is-sel .mr-row__play, html.is-mobile .mr-row.is-sel .mr-ro
 html.is-touch .mr-row.is-sel button:hover { background: none; color: inherit; }
 
 html.is-touch .mr-row__detail { height: calc(100% - 54px); padding: 0 8px; gap: 4px; justify-content: flex-start; } /* 54 = TOUCH_ROW_H */
-html.is-touch .mr-detail__facts { height: 36px; line-height: 1.3; flex-wrap: wrap; align-content: center; white-space: normal; overflow: hidden; gap: 0 12px; }
+html.is-touch .mr-detail__facts { padding-left: 36px; } /* under the name; the buttons below take the full width */
+html.is-touch .mr-detail__tree { left: 16px; top: 0; line-height: 36px; }
+/* One line: the row's meta line already shows bitrate, codec and tags, so the drawer adds only place, language and votes. */
+html.is-touch .mr-detail__facts { height: 36px; line-height: 36px; white-space: nowrap; overflow: hidden; gap: 0 12px; }
+html.is-touch .mr-fact--quality, html.is-touch .mr-fact--tags { display: none; }
+html.is-touch .mr-fact--country { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html.is-touch .mr-detail__acts { height: 44px; gap: 6px; }
-html.is-touch .mr-act { min-height: 44px; flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; }
+html.is-touch .mr-act { min-height: 44px; flex: 1 1 0; min-width: 0; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+/* Phone: ▶ play takes the width, ♡ ⤴ ⌂ are square cells (their names are in aria-label and title). */
+html.is-mobile .mr-act--icon { flex: 0 0 56px; }
+html.is-mobile .mr-act--icon .mr-act__l { display: none; }
+
+/* Sub-tabs (Search | Live, Favorites | Recent) are bordered cells on touch: no [ ] inside a box. */
+html.is-touch .mr-subtab__br { display: none; }
 
 /* ---------- Discover ---------- */
 html.is-mobile .dc { gap: 6px; padding-top: 0; }
 html.is-mobile .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; border-width: 1px 0; }
+/* Phone: one field (/ glyph, input, ×) in a 1 px box, the ⚄ as a square cell beside it; the keyboard's search key runs the query. */
+html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
+html.is-mobile .dc-query__glyph { grid-column: 1; display: grid; place-items: center; height: 44px; padding: 0 2px 0 10px; border: 1px solid var(--border); border-right: 0; background: var(--bg); }
+html.is-mobile .dc-query__input { grid-column: 2; height: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-width: 1px 0; background: var(--bg); }
+html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; min-width: 40px; padding: 0 10px; border: 1px solid var(--border); border-left: 0; background: var(--bg); }
+html.is-mobile .dc-query:not(:has(.dc-query__clear)) .dc-query__input { grid-column: 2 / 4; border-right-width: 1px; }
+html.is-mobile .dc-query.is-focused .dc-query__glyph, html.is-mobile .dc-query.is-focused .dc-query__input, html.is-mobile .dc-query.is-focused .dc-query__clear { border-color: var(--accent); }
+html.is-mobile .dc-query .dc-query__lucky { grid-column: 4; justify-self: end; width: 44px; height: 44px; min-width: 0; padding: 0; border: 1px solid var(--border); font-size: 1.25em; }
+html.is-mobile .dc-query__echo { grid-column: 1 / -1; max-width: 100%; padding: 4px 2px 0; }
+html.is-mobile .dc-query__echo.is-plain { display: none; }
+html.is-mobile .dc-chips { padding: 0 8px; }
 html.is-touch .dc-query__input { flex: 1 1 0; min-width: 0; min-height: 40px; -webkit-appearance: none; appearance: none; }
 html.is-touch .dc-query__input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .dc-query__go { min-height: 40px; padding: 0 14px; background: transparent; color: var(--accent); border: 1px solid var(--accent); font: inherit; cursor: pointer; }
 html.is-touch .dc-query__lucky { min-height: 40px; min-width: 44px; padding: 0 1ch; }
 html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
 .dc-seg { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-.dc-seg__ctl { flex: 1; display: flex; border: 1px solid var(--border); background: var(--surface); }
+.dc-seg__ctl { display: flex; border: 1px solid var(--border); background: var(--surface); }
 .dc-seg__ctl button { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; min-height: 44px; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
 .dc-seg__ctl button.is-on { background: var(--fg); color: var(--bg); font-weight: 700; }
 .dc-seg__ctl button.is-on .tone-muted { color: inherit; }
@@ -142,6 +167,9 @@ html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid va
 html.is-touch .dc-map__canvas { cursor: default; }
 html.is-touch .dc-map__tl { max-width: calc(100% - 64px); white-space: normal; }
 html.is-mobile .dc-map__tr, html.is-mobile .dc-map__br { display: none; }
+/* Phone map: no coordinates line and no glyph legend (it wrapped to two lines under the Station chip); the map and the chip get the room. */
+html.is-mobile .dc-map__view, html.is-mobile .dc-map__bar, html.is-mobile .dc-map__tl:not(:has(> :not(.dc-map__view))) { display: none; }
+html.is-mobile .dc-chip-play { bottom: 8px; }
 html.is-touch .dc-map__bl { white-space: normal; }
 .dc-map__zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
 .dc-map__zoom button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: var(--surface); border: 1px solid var(--border); color: var(--fg); cursor: pointer; }
@@ -253,11 +281,20 @@ html.is-touch .mr-soc__actions { gap: 8px; }
 /* ---------- landscape phones: spend the height on content ---------- */
 @media (max-height: 480px) {
   html.is-mobile { --nav-h: 44px; --mini-h: 56px; }
-  html.is-mobile .mr-pbar__vol, html.is-mobile .mr-pbar__badge, html.is-mobile .mr-pbar__live { display: none; }
-  html.is-mobile .mr-pbar { grid-template-areas: 'main ctl acts'; grid-template-columns: minmax(0, 1fr) auto auto; }
+  html.is-mobile .mr-pbar__vol, html.is-mobile .mr-pbar__live, html.is-mobile .mr-pbar__eqbtn { display: none; }
+  html.is-mobile .mr-pbar { grid-template-areas: 'main ctl'; grid-template-columns: minmax(0, 1fr) auto; }
   html.is-mobile .mr-header, html.is-mobile .dc-query__echo { display: none; }
   html.is-mobile .dc-seg__ctl button, html.is-mobile .dc-src { min-height: 38px; }
   .mr-toast { top: 8px; }
+}
+
+/* Narrow phones (360 px and less): the player bar's thumbnail goes (the Station page shows the cover), so the name and track get
+   the room. 340 px and less: one step smaller base size, so the bottom nav labels and the volume percentage still fit. */
+@media (max-width: 360px) {
+  html.is-mobile .mr-pbar .mr-thumb { display: none; }
+}
+@media (max-width: 340px) {
+  html.is-mobile { --fs: 15px; }
 }
 
 /* The typed boot lines would run off a phone screen: show them whole, wrapped. */
@@ -289,7 +326,7 @@ html.is-tablet .mr-header { flex: none; min-height: 48px; padding: 0 8px; gap: 1
 html.is-tablet .mr-wordmark { display: inline; }
 html.is-tablet .mr-tabs { gap: 2px; }
 html.is-tablet .mr-tab { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; }
-html.is-tablet .mr-tab__n, html.is-tablet .mr-clock { display: none; }
+html.is-tablet .mr-tab__n { display: none; }
 html.is-tablet .mr-header__right { gap: 10px; min-width: 0; }
 html.is-tablet .mr-gh, html.is-tablet .mr-account { min-height: 44px; padding: 0 4px; }
 html.is-tablet .mr-account { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -372,3 +409,12 @@ html.is-tablet .mr-settings__body { padding-bottom: 8px; }
 html.is-tablet .lib { padding-top: 0; }
 html.is-tablet .mr-modal { padding: 12px; }
 html.is-tablet .mr-modal__box { max-height: calc(var(--app-h, 100dvh) - 24px); }
+
+/* ---------- the phone's volume bar (VolumeBar): flat cells across the width it gets ---------- */
+.mr-volbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; height: 44px; touch-action: none; cursor: pointer; }
+.mr-volbar i { flex: 1; height: 12px; background: var(--border); }
+.mr-volbar i.is-on { background: var(--accent); }
+.mr-volbar.is-muted i.is-on { background: var(--muted); }
+/* The small live bars as a button: a tap opens the EQ. */
+.mr-pbar__eqbtn { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.pp-vol .mr-pbar__elapsed { display: none; }

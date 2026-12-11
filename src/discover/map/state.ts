@@ -89,6 +89,21 @@ export function leaveSearching(): void {
 }
 
 /**
+ * `f` and the `[f] Filters` tab: the right pane shows the filters (with the keys) instead of the map, or back to the map.
+ * Search view only; Live has no filters.
+ */
+export function toggleFilters(): void {
+  if (searching.peek()) {
+    leaveSearching()
+    setRegion('list')
+    return
+  }
+  if (discoverView.peek() !== 'search') return
+  setSearching(true)
+  setRegion('filters')
+}
+
+/**
  * A search the Listener ran (Enter in the query, a saved search, `:search`). On a phone the map goes back to the world
  * view so the list shows the results; a `near:` search keeps the map, since the place is the point. On the desktop the
  * map is untouched: searching mode, not the search, decides what the right pane shows.

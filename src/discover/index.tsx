@@ -26,6 +26,7 @@ import {
   setRegion,
   setDiscoverView,
   stepMapSelection,
+  toggleFilters,
   zoomBy,
 } from './map/state'
 
@@ -105,11 +106,25 @@ function mapKey(k: KeyInput): boolean {
 }
 
 /** The filter column has the keys: `j`/`k` move, Enter or Space toggles the row's token, `g`/`G` jump. */
+/** Rows one screen of the filter column holds (PgUp/PgDn, Ctrl-u/Ctrl-d), from its height on screen; 10 when not measurable. */
+function filterPage(): number {
+  const col = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('.dc-fcol') : null
+  const row = col?.querySelector<HTMLElement>('.dc-frow')
+  if (!col || !row || !row.offsetHeight || !col.clientHeight) return 10
+  return Math.max(1, Math.floor(col.clientHeight / row.offsetHeight) - 1)
+}
+
 function filterKey(k: KeyInput): boolean {
-  if (k.ctrl) return false
   const n = filterRows().length
   if (n === 0) return false
   const cur = clamp(facetCursor.value, 0, n - 1)
+  // A page of the filter column: the same keys that page the Stations list, here they move the filter cursor.
+  const page = k.key === 'PageDown' || (k.ctrl && k.key === 'd') ? 1 : k.key === 'PageUp' || (k.ctrl && k.key === 'u') ? -1 : 0
+  if (page) {
+    facetCursor.value = clamp(cur + page * filterPage(), 0, n - 1)
+    return true
+  }
+  if (k.ctrl) return false
   const step = Math.max(1, k.count || 1)
   switch (k.key) {
     case 'k':
@@ -197,6 +212,22 @@ function onKey(k: KeyInput): boolean {
   }
   if (k.key === 'Tab') {
     setRegion(nextRegion(region, k.shift, liveNowOn.value, searching.value, chatPanelsOn.value))
+    return true
+  }
+  // → from the Stations list to the filters (they take the map's place if it was showing), ← back to the list. The map keeps the
+  // arrows for panning.
+  if (!k.ctrl && !liveNowOn.value && region === 'list' && k.key === 'ArrowRight') {
+    if (searching.value) setRegion('filters')
+    else toggleFilters()
+    return true
+  }
+  if (!k.ctrl && region === 'filters' && k.key === 'ArrowLeft') {
+    setRegion('list')
+    return true
+  }
+  // `f`: the right pane's Filters tab (the map's other tab), and back. On Discover it takes the place of full screen.
+  if (k.key === 'f' && !k.ctrl && !liveNowOn.value) {
+    toggleFilters()
     return true
   }
   switch (region) {

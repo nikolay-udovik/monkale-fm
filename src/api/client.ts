@@ -36,12 +36,13 @@ export interface RBSearchParams {
 }
 
 export const DISCOVERY_URL = 'https://all.api.radio-browser.info/json/servers'
-export const FALLBACK_HOSTS = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info']
+// Checked 2026-12-11: all.api, de1 and de2 answered 503 while fi1 served, so fi1 stays in the built-in list.
+export const FALLBACK_HOSTS = ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info', 'de2.api.radio-browser.info']
 export const REQUEST_TIMEOUT_MS = 8000
 const DISCOVERY_TIMEOUT_MS = 5000
 const BENCH_MS = 10 * 60 * 1000
-/** Hosts tried per request (the first plus one failover). */
-const MAX_ATTEMPTS = 2
+/** Hosts tried per request (the first plus two failovers): enough to reach the one built-in host still up when the others fail. */
+const MAX_ATTEMPTS = 3
 const BYUUID_CHUNK = 50
 const CLICKS_KEY = 'mr:v1:clicks'
 

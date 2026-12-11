@@ -1,17 +1,17 @@
 // The Discover page: the sub-tabs (Search | Live), then either the query bar and Station list, or the Live list of what
 // other Listeners play now. The right pane is the map, or the filter column while searching. Spec §16, §20, §27.
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { getCursor, nowPlaying, search, setCursor, settings, socialState } from '../core/store'
+import { getCursor, nowPlaying, results, search, setCursor, settings, socialState } from '../core/store'
 import type { Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
-import { SORT_KEYS, parseQuery } from '../search'
+import { canLoadMore, ensureVocab, findFilters, fmtCount, loadMore, loadingMore, parseQuery, runSearch, vocab, type FoundFilter } from '../search'
 import { StationList } from '../ui/StationList'
 import { Box, Empty, WinKey } from '../ui/kit'
-import { FILTER_SECTIONS, applyFilterRow, filterRows, type FilterRow } from '../ui/facetItems'
+import { FILTER_SECTIONS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isSectionHead, openFilterSections, type FilterRow } from '../ui/facetItems'
 import { SubTabs, type SubTabItem } from '../ui/SubTabs'
 import { facetCursor } from '../ui/state'
 import { toggleMapFocus } from '../ui/actions'
-import { mobile } from '../ui/mobile'
+import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
 import { CcFlag, PersonaAvatar, chatPanelsOn, StationRoomPanel, Who, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
@@ -20,6 +20,7 @@ import { MapCanvas } from './map/MapCanvas'
 import { SearchBar } from './SearchBar'
 import { listHeader } from './map/inview'
 import {
+  toggleFilters,
   discoverList,
   discoverRegion,
   discoverView,
@@ -36,7 +37,6 @@ import {
   selectedLiveApprox,
   selectedLiveUnknown,
   filtersOpen,
-  leaveSearching,
   mobilePane,
   selectedLiveGroup,
   setDiscoverView,
@@ -85,57 +85,166 @@ function DiscoverSubTabs() {
  * Sort, Country, Tags, Codec, Language and Bitrate as vertical lists with counts, in one scrolling column. A click toggles
  * the token in the query; `Tab` brings the keys here (`j`/`k` move, Enter toggles). Spec §27.
  */
+/** What a found filter is, in the find box's right column. */
+const FOUND_KIND: Record<FoundFilter['kind'], string> = { countries: 'country', languages: 'language', tags: 'genre' }
+
+/**
+ * The find box over the filter column: finds a country, a language or a genre by name in the whole directory (not only in the
+ * Stations showing), so `ukr` lists Ukraine. A click, a tap or Enter (the first match) adds it to the search; a second time removes it.
+ */
+function FilterFind(props: { pq: ReturnType<typeof parseQuery>; find: string; setFind: (s: string) => void }) {
+  useEffect(() => void ensureVocab(), [])
+  const found = props.find.trim() ? findFilters(props.find, vocab.value, 40) : []
+  const pick = (f: FoundFilter) => {
+    applyFilterRow({ kind: f.kind, value: f.value, label: f.label, count: f.count })
+    props.setFind('')
+  }
+  return (
+    <>
+      <input
+        class="dc-ffind"
+        type="search"
+        enterkeyhint="search"
+        placeholder="find a country, genre or language"
+        aria-label="Find a country, genre or language"
+        spellcheck={false}
+        autocomplete="off"
+        value={props.find}
+        onInput={(e) => props.setFind(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && found[0]) {
+            e.preventDefault()
+            pick(found[0])
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            if (props.find) props.setFind('')
+            else e.currentTarget.blur()
+          }
+        }}
+      />
+      {props.find.trim() !== '' && (
+        <div class="dc-fcol__sec">
+          <div class="dc-fcol__h">IN THE DIRECTORY</div>
+          {found.length === 0 && <div class="dc-fcol__note tone-muted">{vocab.value.countries.length ? 'Nothing found.' : 'Loading the list…'}</div>}
+          {found.map((f) => {
+            const on = activeFacet(props.pq, f.kind, f.value)
+            const flag = f.kind === 'countries' ? flagEmoji(f.value) : ''
+            return (
+              <button key={`${f.kind}:${f.value}`} role="option" aria-selected={on} data-kind={f.kind} class={`dc-frow${on ? ' is-on' : ''}`} tabIndex={-1} onMouseDown={noFocus} onClick={() => pick(f)} title={`${on ? 'Remove' : 'Add'} ${f.label}`}>
+                <span class="dc-frow__mark" aria-hidden="true">
+                  {touch.value ? (on ? '[x]' : '[ ]') : on ? '●' : ' '}
+                </span>
+                <span class="dc-frow__label">
+                  {flag && <span class="c-flag" aria-hidden="true">{flag} </span>}
+                  {f.label}
+                  <span class="tone-muted"> · {FOUND_KIND[f.kind]}</span>
+                </span>
+                <span class="dc-frow__n">{fmtCount(f.count)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function FilterColumn() {
   const rows = filterRows()
+  const all = allFilterRows()
+  const open = openFilterSections.value
   const region = discoverRegion.value
   const cur = Math.min(facetCursor.value, Math.max(0, rows.length - 1))
   const pq = parseQuery(search.value.query)
   const selRef = useRef<HTMLButtonElement>(null)
+  const [find, setFind] = useState('')
   useEffect(() => {
     if (region === 'filters') selRef.current?.scrollIntoView?.({ block: 'nearest' })
   }, [cur, region, rows])
-  const active = (r: FilterRow): boolean => (r.kind === 'sort' ? pq.sort[0]?.key === r.value : activeFacet(pq, r.kind, r.value))
+  const sortOn = activeSort(search.value.query)
+  const active = (r: FilterRow): boolean => (r.kind === 'sort' ? sortOn === r.value : activeFacet(pq, r.kind, r.value))
+  useEffect(() => void ensureVocab(), [])
   return (
     <div class="dc-fcol" role="listbox" aria-label="Filters">
-      {rows.length <= SORT_KEYS.length && <div class="dc-fcol__note tone-muted">Filters by value appear once there are results.</div>}
+      <FilterFind pq={pq} find={find} setFind={setFind} />
+      {find.trim() === '' && all.length <= PANEL_SORTS.length && <div class="dc-fcol__note tone-muted">Filters by value appear once there are results.</div>}
       {FILTER_SECTIONS.map((sec) => {
+        if (find.trim() !== '') return null
         const mine = rows.map((r, i) => ({ r, i })).filter((x) => x.r.kind === sec.kind)
+        if (sec.kind !== 'sort') {
+          // The section's header row opens and closes it (a click, or Enter on it); collapsed, it names what is picked in it.
+          const head = mine.find((x) => isSectionHead(x.r))
+          if (!head) return null
+          const isOpen = open.has(sec.kind)
+          const picked = all.filter((r) => r.kind === sec.kind && active(r)).map((r) => r.label)
+          const sel = region === 'filters' && head.i === cur
+          return (
+            <div class="dc-fcol__sec" key={sec.kind}>
+              <button
+                ref={sel ? selRef : undefined}
+                class={`dc-fcol__h dc-fcol__toggle${isOpen ? ' is-open' : ''}${sel ? ' is-sel' : ''}`}
+                aria-expanded={isOpen}
+                tabIndex={-1}
+                onMouseDown={noFocus}
+                onClick={() => {
+                  facetCursor.value = head.i
+                  applyFilterRow(head.r)
+                }}
+              >
+                <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {sec.title}
+                {picked.length > 0 && <span class="dc-fcol__picked"> · {picked.join(', ')}</span>}
+              </button>
+              {mine.filter((x) => !isSectionHead(x.r)).map(({ r, i }) => renderRow(r, i))}
+            </div>
+          )
+        }
         if (mine.length === 0) return null
         return (
           <div class="dc-fcol__sec" key={sec.kind}>
             <div class="dc-fcol__h">{sec.title}</div>
-            {mine.map(({ r, i }) => {
-              const on = active(r)
-              const sel = region === 'filters' && i === cur
-              return (
-                <button
-                  key={`${r.kind}:${r.value}`}
-                  ref={sel ? selRef : undefined}
-                  role="option"
-                  aria-selected={on}
-                  class={`dc-frow${on ? ' is-on' : ''}${sel ? ' is-sel' : ''}`}
-                  tabIndex={-1}
-                  onMouseDown={noFocus}
-                  onClick={() => {
-                    facetCursor.value = i
-                    applyFilterRow(r)
-                  }}
-                  title={`${on ? 'Remove' : r.kind === 'sort' ? 'Sort by' : 'Add'} ${r.label}`}
-                >
-                  <span class="dc-frow__mark" aria-hidden="true">{on ? '●' : ' '}</span>
-                  <span class="dc-frow__label">
-                    {r.kind === 'countries' && flagEmoji(r.value) && <span class="c-flag" aria-hidden="true">{flagEmoji(r.value)} </span>}
-                    {r.label}
-                  </span>
-                  {r.count != null && <span class="dc-frow__n">{r.count}</span>}
-                </button>
-              )
-            })}
+            {mine.map(({ r, i }) => renderRow(r, i))}
           </div>
         )
       })}
     </div>
   )
+
+  function renderRow(r: FilterRow, i: number) {
+    const on = active(r)
+    const sel = region === 'filters' && i === cur
+    return (
+      <button
+        key={`${r.kind}:${r.value}`}
+        ref={sel ? selRef : undefined}
+        role="option"
+        data-kind={r.kind}
+        aria-selected={on}
+        class={`dc-frow${on ? ' is-on' : ''}${sel ? ' is-sel' : ''}`}
+        tabIndex={-1}
+        onMouseDown={noFocus}
+        onClick={() => {
+          facetCursor.value = i
+          applyFilterRow(r)
+        }}
+        title={r.kind === 'sort' ? `Sort by ${r.label}` : `${on ? 'Remove' : 'Add'} ${r.label}`}
+      >
+        <span class="dc-frow__mark" aria-hidden="true">
+          {touch.value && r.kind !== 'sort' ? (on ? '[x]' : '[ ]') : on ? '●' : ' '}
+        </span>
+        <span class="dc-frow__label">
+          {r.kind === 'countries' && flagEmoji(r.value) && <span class="c-flag" aria-hidden="true">{flagEmoji(r.value)} </span>}
+          {r.label}
+        </span>
+        {r.count != null && <span class="dc-frow__n">{r.count}</span>}
+      </button>
+    )
+  }
+}
+
+/** The search list nears its end: fetch the next page from the directory (all of it is reachable, a page at a time). */
+const nextPage = (): void => {
+  if (canLoadMore.peek() && !loadingMore.peek()) void loadMore()
 }
 
 /** Header of the list box: `results · 120 Stations`, or `in view · 8× · 37 Stations` while the map is zoomed in. */
@@ -143,7 +252,10 @@ function ListHeader() {
   const inview = listIsInView.value
   const n = discoverList.value.length
   const fuzzy = !inview && search.value.fuzzy
-  const text = fuzzy ? `results · no exact match · ${n} close ${n === 1 ? 'match' : 'matches'}` : listHeader(inview, settledView.value.zoom, n)
+  const q = search.value.query
+  const kind = !q.trim() ? 'top' : canLoadMore.value ? 'capped' : 'results'
+  const more = !inview && !fuzzy ? (loadingMore.value ? ' · loading more…' : canLoadMore.value ? ' · more as you scroll' : '') : ''
+  const text = (fuzzy ? `results · no exact match · ${n} close ${n === 1 ? 'match' : 'matches'}` : listHeader(inview, settledView.value.zoom, n, kind)) + more
   return (
     <span class={inview ? 'tone-accent' : 'tone-muted'} title={inview ? 'The list follows the map: zoom out or press 0 for the search results' : 'The search results'}>
       {text}
@@ -317,7 +429,6 @@ function useLivePeek(): void {
 
 function Segmented() {
   const pane = mobilePane.value
-  const n = discoverList.value.length
   const live = liveNowOn.value
   const chat = live && chatPanelsOn.value
   const unread = chatUnread(selectedLiveGroup.value?.stationUuid)
@@ -325,7 +436,7 @@ function Segmented() {
     <div class="dc-seg">
       <div class="dc-seg__ctl" role="tablist" aria-label="Discover pane">
         <button role="tab" aria-selected={pane === 'list'} class={pane === 'list' ? 'is-on' : ''} onClick={() => (mobilePane.value = 'list')}>
-          List <span class="tone-muted">{n}</span>
+          List
         </button>
         <button role="tab" aria-selected={pane === 'map'} class={pane === 'map' ? 'is-on' : ''} onClick={() => (mobilePane.value = 'map')}>
           Map
@@ -337,11 +448,12 @@ function Segmented() {
         )}
       </div>
       <div class="dc-seg__row">
-        {pane === 'list' && !live && <ListHeader />}
+        {/* No list header on a phone: the count, "in view · 6×" and the rest read as noise beside List | Map (close matches show
+            in the search line). */}
         {pane === 'list' && live && settings.value.socialEnabled && <LiveStatus />}
         {!live && pane === 'list' && (
           <button class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
-            [ filters ]
+            filters
           </button>
         )}
       </div>
@@ -349,17 +461,34 @@ function Segmented() {
   )
 }
 
-/** The phone's filter sheet: the column over the page, closed by ✕ or Esc. */
+/**
+ * The phone's filter sheet: full screen over the page, closed by ✕, Esc or "Show Stations". A line says how it works; values are
+ * [x] / [ ] rows (a tap adds the filter to the search, a second tap removes it), sort keys a row of chips. Clear keeps typed words.
+ */
 function FilterSheet() {
+  const q = search.value.query
+  const pq = parseQuery(q)
+  const n = results.value.length
+  const close = () => (filtersOpen.value = false)
+  const busy = search.value.status === 'loading'
   return (
     <div class="dc-sheet" role="dialog" aria-label="Filters">
       <div class="dc-sheet__head">
         <span class="tone-accent">FILTERS</span>
-        <button class="mr-btn dc-sheet__x" aria-label="Close filters" onClick={() => (filtersOpen.value = false)}>
+        <button class="mr-btn dc-sheet__x" aria-label="Close filters" onClick={close}>
           ✕
         </button>
       </div>
+      <div class="dc-sheet__how tone-muted">Tap to add a filter, tap again to remove it.</div>
       <FilterColumn />
+      <div class="dc-sheet__foot">
+        <button class="mr-btn dc-sheet__clear" disabled={q.trim() === pq.name.trim()} onClick={() => void runSearch(pq.name)}>
+          Clear filters
+        </button>
+        <button class="mr-btn dc-sheet__go" onClick={close}>
+          {busy ? 'searching…' : n === 0 ? 'Show list' : 'Show Stations'}
+        </button>
+      </div>
     </div>
   )
 }
@@ -390,6 +519,7 @@ function MobileDiscover() {
             tab="discover"
             stations={list}
             empty={inview ? 'No Stations in view. Open the Map, zoom in on a city, or pan.' : 'No Stations. Type a search above, e.g. jazz or near:Berlin.'}
+            onNearEnd={inview ? undefined : nextPage}
           />
         )}
       </div>
@@ -398,10 +528,36 @@ function MobileDiscover() {
   )
 }
 
+/**
+ * The right pane's title as two tabs, `[m] MAP │ [f] FILTERS`: the pane shows one of them, the other is a click (or its key) away,
+ * so the filters are in sight before anyone presses Tab. The one on screen is lit.
+ */
+function PaneTabs(props: { active: 'map' | 'filters' }) {
+  return (
+    <span class="dc-panetabs">
+      {/* With the filters on screen, Esc also brings the map back (its `?` label sits on the map tab). */}
+      <span class={props.active === 'map' ? 'is-on' : ''} data-key={props.active === 'filters' ? 'Esc' : undefined}>
+        <MapTitle />
+      </span>
+      <span class="dc-panetabs__sep" aria-hidden="true">
+        {' │ '}
+      </span>
+      <button class={`dc-maptitle${props.active === 'filters' ? ' is-on' : ''}`} tabIndex={-1} onMouseDown={noFocus} onClick={toggleFilters} title="Sort and filter the results (f)" data-key="Tab">
+        <WinKey k="f" />
+        Filters
+      </button>
+    </span>
+  )
+}
+
 /** The map box title, `[m] MAP` (the focus key, always visible, spec §29). A click gives the map the keys, like the key. */
 function MapTitle() {
   return (
-    <button class="dc-maptitle" tabIndex={-1} onMouseDown={noFocus} onClick={toggleMapFocus} title="Give the map the keys (m again: back)">
+    <button
+      class="dc-maptitle"
+      tabIndex={-1}
+      onMouseDown={noFocus}
+      onClick={toggleMapFocus} title="Give the map the keys (m again: back)">
       <WinKey k="m" />
       Map
       {liveNowOn.value && selectedLiveUnknown.value && <span class="tone-warn"> · location unknown</span>}
@@ -445,29 +601,14 @@ export function DiscoverView() {
                 tab="discover"
                 stations={list}
                 empty={inview ? 'No Stations in view. Zoom out (0 resets), or pan the map.' : 'No Stations. Press / to search, e.g. near:Makhachkala'}
+                onNearEnd={inview ? undefined : nextPage}
               />
             )}
           </div>
         </Box>
         {filters ? (
           <Box
-            title="Filters"
-            boxKey="Tab"
-            right={
-              <button
-                class="mr-btn"
-                tabIndex={-1}
-                data-key="Esc"
-                onMouseDown={noFocus}
-                onClick={() => {
-                  leaveSearching()
-                  setRegion('list')
-                }}
-                title="Close the filters and show the map"
-              >
-                map
-              </button>
-            }
+            title={<PaneTabs active="filters" />}
             focused={region === 'filters'}
             class="dc-filterbox"
           >
@@ -485,7 +626,7 @@ export function DiscoverView() {
             </Box>
           </div>
         ) : (
-          <Box title={<MapTitle />} focused={region === 'map'} class="dc-mapbox">
+          <Box title={live ? <MapTitle /> : <PaneTabs active="map" />} focused={region === 'map'} class="dc-mapbox">
             <MapCanvas />
           </Box>
         )}

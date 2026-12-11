@@ -1,4 +1,5 @@
 // Search execution: plan, fetch, merge, filter, sort, cache. Updates the store.
+import { signal } from '@preact/signals'
 import type { Station } from '../core/types'
 import { favorites, lastQuery, results, search, setStatus } from '../core/store'
 import { log } from '../core/log'
@@ -22,7 +23,16 @@ interface CacheEntry {
   /** Some request returned its full limit, so more Stations may exist upstream. */
   truncated: boolean
   at: number
+  /** Pages fetched so far (loadMore adds one: the same requests at the next offset). Absent means 1. */
+  pages?: number
+  /** The resolved near: point the requests used, so a next page asks the same thing. */
+  origin?: LatLon
 }
+
+/** True while loadMore fetches the next page. */
+export const loadingMore = signal(false)
+/** The showing search can fetch more Stations: its last page came back full. */
+export const canLoadMore = signal(false)
 
 const cache = new Map<string, CacheEntry>()
 let inflight: AbortController | null = null
@@ -147,6 +157,50 @@ async function fetchNetwork(pq: GeoQuery, signal: AbortSignal, origin?: LatLon):
   return fetchRequests(plan.requests, signal)
 }
 
+/**
+ * The next page of the showing search: the same requests at the next offset, merged into its cache entry, then filtered and sorted
+ * again. Radio Browser holds tens of thousands of Stations; a search shows a page of `limit` at a time and the list asks for more
+ * as it nears its end. No-op while a page is loading, for close matches, Favorites, or once the last page came back short.
+ */
+export async function loadMore(): Promise<void> {
+  const s = search.value
+  if (s.status !== 'done' || s.fuzzy || loadingMore.peek()) return
+  const pq = parseQuery(s.query)
+  const key = cacheKey(pq)
+  const e = peek(key)
+  if (!e || !e.truncated || pq.favOnly) return
+  const mine = seq
+  const pages = e.pages ?? 1
+  loadingMore.value = true
+  const t0 = performance.now()
+  try {
+    const reqs = planList(pq, e.origin).map((r) => ({ ...r, offset: (r.limit ?? pq.limit) * pages }))
+    const ctrl = new AbortController()
+    const r = await fetchRequests(reqs, ctrl.signal)
+    if (mine !== seq) return // a new search started meanwhile
+    const seen = new Set(e.stations.map((x) => x.uuid))
+    const added = r.stations.filter((x) => !seen.has(x.uuid))
+    const merged = e.stations.concat(added)
+    remember({ ...e, stations: merged, truncated: r.truncated && added.length > 0, pages: pages + 1, at: Date.now() })
+    const rows = exactRowsOf(merged, pq, e.origin)
+    const cap = pq.limit * (pages + 1)
+    const before = results.peek()
+    const next = rows.length > cap ? rows.slice(0, cap) : rows
+    // A lucky pick put on top of the list (not one of the search's Stations) stays there.
+    const top = before[0]
+    const keepTop = top && !merged.some((x) => x.uuid === top.uuid) ? [top] : []
+    results.value = keepTop.length ? [...keepTop, ...next] : next
+    search.value = { ...search.peek(), total: rows.length }
+    // More only while the last page was full and added Stations the list shows: else "more as you scroll" would never end.
+    canLoadMore.value = r.truncated && added.length > 0 && next.length > before.length - keepTop.length
+    log('search', `"${s.query}": page ${pages + 1}, +${added.length} Stations in ${Math.round(performance.now() - t0)} ms`)
+  } catch (err) {
+    if (mine === seq) setStatus(`More Stations unavailable: ${describeError(err)}`, 'warn')
+  } finally {
+    loadingMore.value = false
+  }
+}
+
 /** Candidate pool for the fuzzy fallback: the query's other filters stay, the name becomes words and fragments of it. */
 async function fetchFuzzy(pq: GeoQuery, signal: AbortSignal, origin?: LatLon): Promise<Fetched | null> {
   const plan = planRequests({ ...pq, name: '' }, origin)
@@ -156,15 +210,16 @@ async function fetchFuzzy(pq: GeoQuery, signal: AbortSignal, origin?: LatLon): P
   return fetchRequests(requests, signal)
 }
 
-function fuzzySummary(query: string, shown: number, total: number, ms: number): string {
+// No timings in these lines: the Log keeps them (Settings → Diagnostics).
+function fuzzySummary(query: string, shown: number, total: number): string {
   const count = total > shown ? `${shown} of ${total}` : `${shown}`
-  return `No exact match for "${query}" · ${count} close ${total === 1 ? 'match' : 'matches'} · ${(ms / 1000).toFixed(1)} s`
+  return `No exact match for "${query}" · ${count} close ${total === 1 ? 'match' : 'matches'}`
 }
 
-function summary(shown: number, total: number, ms: number, note: string): string {
-  if (total === 0) return `No Stations found · ${(ms / 1000).toFixed(1)} s`
+function summary(shown: number, total: number, note: string): string {
+  if (total === 0) return 'No Stations found'
   const count = total > shown ? `${shown} of ${total} Stations` : `${shown} ${shown === 1 ? 'Station' : 'Stations'}`
-  return `${count} · ${(ms / 1000).toFixed(1)} s${note ? ` · ${note}` : ''}`
+  return `${count}${note ? ` · ${note}` : ''}`
 }
 
 /** Coordinates a `near:` token points at, or null when the place is unknown. */
@@ -173,6 +228,31 @@ async function resolveOrigin(pq: GeoQuery): Promise<(LatLon & { label: string })
   if (n.kind === 'point') return { lat: n.lat, lon: n.lon, label: `${n.lat.toFixed(2)}, ${n.lon.toFixed(2)}` }
   const pt = parseLatLon(n.name)
   return pt ? { ...pt, label: n.name } : resolvePlace(n.name)
+}
+
+/** Exact matches: every filter, the name as a substring, then near: distance and sort. */
+function exactRowsOf(stations: Station[], pq: GeoQuery, origin: LatLon | null | undefined): Station[] {
+  if (origin) {
+    // near: strict distance filter, then nearest first unless sort: was given.
+    const o = origin
+    const km = pq.radiusKm ?? DEFAULT_RADIUS_KM
+    const dist = new Map<Station, number>()
+    for (const s of filterAndSort(stations, pq)) {
+      if (!s.geo) continue
+      const d = haversineKm(o, s.geo)
+      if (d <= km) dist.set(s, d)
+    }
+    const rows = [...dist.keys()]
+    if (!pq.sort.length) rows.sort((a, b) => dist.get(a)! - dist.get(b)!)
+    return rows
+  }
+  return filterAndSort(stations, pq.sort.length || pq.favOnly ? pq : { ...pq, sort: DEFAULT_SORT })
+}
+
+/** The requests of a plan; the top-voted list is one request like any other, so it pages the same way. */
+function planList(pq: GeoQuery, origin?: LatLon): RBSearchParams[] {
+  const plan = planRequests(pq, origin)
+  return plan.kind === 'top' ? [{ order: 'votes', reverse: true, limit: plan.limit }] : plan.requests
 }
 
 async function execute(input: string, bypassCache: boolean): Promise<void> {
@@ -187,27 +267,11 @@ async function execute(input: string, bypassCache: boolean): Promise<void> {
 
   lastQuery.value = query
   search.value = { query, status: 'loading' }
+  canLoadMore.value = false
 
   let origin: (LatLon & { label: string }) | null = null
 
-  /** Exact matches: every filter, the name as a substring, then near: distance and sort. */
-  const exactRows = (stations: Station[]): Station[] => {
-    if (origin) {
-      // near: strict distance filter, then nearest first unless sort: was given.
-      const o = origin
-      const km = pq.radiusKm ?? DEFAULT_RADIUS_KM
-      const dist = new Map<Station, number>()
-      for (const s of filterAndSort(stations, pq)) {
-        if (!s.geo) continue
-        const d = haversineKm(o, s.geo)
-        if (d <= km) dist.set(s, d)
-      }
-      const rows = [...dist.keys()]
-      if (!pq.sort.length) rows.sort((a, b) => dist.get(a)! - dist.get(b)!)
-      return rows
-    }
-    return filterAndSort(stations, pq.sort.length || pq.favOnly ? pq : { ...pq, sort: DEFAULT_SORT })
-  }
+  const exactRows = (stations: Station[]): Station[] => exactRowsOf(stations, pq, origin)
 
   /** Close matches by name, best first; near: still limits the distance. */
   const fuzzyRows = (stations: Station[]): Station[] => {
@@ -218,11 +282,14 @@ async function execute(input: string, bypassCache: boolean): Promise<void> {
     return ranked.filter((s) => s.geo && haversineKm(o, s.geo) <= km)
   }
 
-  const finish = (sorted: Station[], how: string, partial = false, fuzzy = false) => {
+  const finish = (sorted: Station[], how: string, partial = false, fuzzy = false, pages = 1) => {
     const ms = performance.now() - t0
-    results.value = sorted.length > pq.limit ? sorted.slice(0, pq.limit) : sorted
+    const cap = pq.limit * pages
+    results.value = sorted.length > cap ? sorted.slice(0, cap) : sorted
+    const entry = fuzzy || pq.favOnly ? null : peek(key)
+    canLoadMore.value = !!entry?.truncated
     search.value = { query, status: 'done', tookMs: Math.round(ms), total: sorted.length, ...(fuzzy ? { fuzzy: true } : {}) }
-    let text = fuzzy ? fuzzySummary(query, results.value.length, sorted.length, ms) : summary(results.value.length, sorted.length, ms, how === 'network' ? '' : how)
+    let text = fuzzy ? fuzzySummary(query, results.value.length, sorted.length) : summary(results.value.length, sorted.length, how === 'network' ? '' : how)
     let level: 'info' | 'warn' = 'info'
     if (partial) {
       text += ' · partial'
@@ -232,14 +299,17 @@ async function execute(input: string, bypassCache: boolean): Promise<void> {
       text = `Ignored unknown: ${pq.unknown.join(' ')} · ${text}`
       level = 'warn'
     }
-    setStatus(text, level)
+    // A plain count is not announced: the list header shows it once. Close matches, nothing found, partial results and unknown
+    // words still reach the status line; the phone toast skips the info ones, which the search line shows already.
+    const plain = level === 'info' && !fuzzy && sorted.length > 0
+    if (!plain) setStatus(text, level, { quiet: level === 'info' })
     log('search', `"${query}": ${sorted.length} ${fuzzy ? 'close matches' : 'Stations'} (${how}) in ${Math.round(ms)} ms`)
   }
 
   /** Show the exact matches. With none and a free-text name, try the fuzzy fallback (cached under its own key). */
-  const resolve = async (stations: Station[], how: string, partial: boolean): Promise<void> => {
+  const resolve = async (stations: Station[], how: string, partial: boolean, pages = 1): Promise<void> => {
     const rows = exactRows(stations)
-    if (rows.length > 0 || !pq.name) return finish(rows, how, partial)
+    if (rows.length > 0 || !pq.name) return finish(rows, how, partial, false, pages)
     const fkey = fuzzyKey(key)
     const hit = bypassCache ? null : peek(fkey)
     let candidates: Station[]
@@ -280,13 +350,13 @@ async function execute(input: string, bypassCache: boolean): Promise<void> {
     if (!bypassCache) {
       const hit = findCached(pq, key)
       if (hit) {
-        await resolve(hit.entry.stations, hit.narrowed ? 'narrowed from cache' : 'cached', false)
+        await resolve(hit.entry.stations, hit.narrowed ? 'narrowed from cache' : 'cached', false, hit.narrowed ? 1 : (hit.entry.pages ?? 1))
         return
       }
     }
     const r = await fetchNetwork(pq, ctrl.signal, origin ?? undefined)
     if (mine !== seq || ctrl.signal.aborted) return
-    if (!r.partial) remember({ key, pq, stations: r.stations, truncated: r.truncated, at: Date.now() })
+    if (!r.partial) remember({ key, pq, stations: r.stations, truncated: r.truncated, at: Date.now(), ...(origin ? { origin: { lat: origin.lat, lon: origin.lon } } : {}) })
     await resolve(r.stations, 'network', r.partial)
   } catch (e) {
     if (mine !== seq || ctrl.signal.aborted || isAbort(e)) return

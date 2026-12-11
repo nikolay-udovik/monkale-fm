@@ -59,25 +59,74 @@
 .st-empty p { margin: 0.3em 0; }
 .st-empty__glyph { font-size: var(--fs-big); color: var(--border); line-height: 1; }
 .st-empty__title { color: var(--accent); text-transform: uppercase; }
+.st-empty .st-lucky { align-self: center; margin: 0.6em 0 0.2em; }
+html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 
-/* phones: one column, in the order cover/track, actions, Visualizer, EQ drawer, room */
-.st--m { display: flex; flex-direction: column; gap: 1.2em; padding: 0.6em 8px 1em; height: auto; min-height: 0; }
-.st--m .st__col { display: contents; }
-.st--m .st__head { order: 1; }
-.st--m .st__act { order: 2; }
-.st--m .st__viz { order: 3; flex: none; min-height: 0; height: 30em; }
-.st--m .st__eq { order: 4; }
-.st--m .st__room { order: 5; flex: none; min-height: 0; }
-.st--m .st__room > .mr-box { min-height: 22em; }
-.st--m .st-head { flex-direction: column; align-items: center; text-align: center; }
-.st--m .st-head__info { align-items: center; width: 100%; flex: none; }
-.st--m .st-bigplay { align-self: stretch; text-align: center; }
-.st--m .st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.st--m .st-act { min-height: 48px; justify-content: flex-start; padding: 0 14px; }
-.st--m .st-eq__head { min-height: 48px; }
-.st--m .st-link { min-height: 32px; }
-.st--m .st-room .mr-box__body { overflow: visible; }
-.st--m .mr-soc__log { max-height: 20em; }
-.st--m .mr-cover__frame { width: min(62vw, 240px) !important; }
-.st--m .st__viz.is-eq { order: 0; flex: none; height: auto; min-height: 0; }
-.st--m .st-eqbox .eq-view { height: auto; overflow: visible; }
+/* ---------- phone: the Station page is the player (PhonePlayer) ---------- */
+/* One screen, no page scroll: the pager takes what the fixed parts below leave. */
+.pp { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 10px; overflow: hidden; }
+/* Three pages side by side; a finger swipes between them (native scroll, snapped one page at a time). */
+.pp-pager { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -12px; }
+.pp-pager::-webkit-scrollbar { display: none; }
+.pp-page { flex: 0 0 100%; min-width: 0; min-height: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; gap: 10px; padding: 0 12px; }
+/* The cover: the biggest square that fits, then ♡ share rec. */
+.pp-art { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
+.pp-art .mr-cover { width: min(100cqw, 100cqh - 1.6em); }
+.pp-art .mr-cover__frame { width: 100% !important; }
+.pp-acts { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-act { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+.pp-act.is-on { color: var(--warn); border-color: var(--warn); }
+.pp-act.is-rec { color: var(--error); border-color: var(--error); }
+.pp-act:disabled { color: var(--muted); cursor: default; }
+/* The Visualizer page: a console box (1 px frame, small title on the border) round a picture drawn on the page's own background,
+   no fill of its own. A tap inside switches it. Touch keeps :hover after a tap, so no hover fill here. */
+.pp-page--viz { padding-top: 0.8em; }
+.pp-vizbox { flex: 1; min-height: 0; display: flex; flex-direction: column; background: transparent; }
+.pp-vizbox > .mr-box__body { flex: 1; min-height: 0; display: flex; padding: 0.6em 0 0; background: transparent; }
+/* (button.…:not(:disabled):hover outranks kit.css's reverse-video `button:not(:disabled):hover`, which a tap leaves on.) */
+.pp-viz, button.pp-viz:not(:disabled):hover, button.pp-viz:not(:disabled):focus-visible, button.pp-viz:active { flex: 1; min-height: 0; display: flex; padding: 0; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; outline: 0; }
+.pp-viz > * { flex: 1; min-width: 0; min-height: 0; }
+.pp-viz .viz-panel { background: transparent; }
+.pp-star, button.pp-star:not(:disabled):hover, button.pp-star:not(:disabled):focus-visible, button.pp-star:active { font: inherit; background: none; border: 0; padding: 0; color: var(--accent2); cursor: pointer; text-transform: none; }
+.pp-vizbox .mr-box__right { text-transform: none; }
+/* The chat page: a console box over the whole page. Who is here is one row that scrolls sideways; the messages take the rest;
+   the input runs across the width. The "you: … · relays" line is left out (the box title shows the connection). */
+.pp-page--chat { padding-top: 0.8em; }
+.pp-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; background: transparent; }
+.pp-chat > .mr-box__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0.7em 8px 6px; overflow: hidden; }
+.pp-chat .mr-box__right { text-transform: none; }
+.pp-chat .mr-soc__here { flex: none; }
+.pp-chat .mr-soc__here-head, .pp-chat .mr-soc__here-empty, .pp-chat .mr-soc__bar { display: none; }
+.pp-chat .mr-soc__who { display: flex; flex-wrap: nowrap; gap: 4px 16px; overflow-x: auto; max-height: none; scrollbar-width: none; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.pp-chat .mr-soc__who::-webkit-scrollbar { display: none; }
+.pp-chat .mr-soc__who-item { flex: none; white-space: nowrap; }
+.pp-chat .mr-soc__room { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pp-chat .mr-soc__log { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
+.pp-chat .mr-soc__input { flex: none; margin-top: 0; }
+/* On the chat page the player under it is one compact row: ⏮ ▶ ⏭ beside the name; the volume waits on the other pages. */
+.pp--chat .pp-title .st-track, .pp--chat .pp-title > div:not(.st-name), .pp--chat .pp-vol { display: none; }
+.pp--chat .pp-title .st-name { font-size: 1em; }
+.pp--chat .pp-ctl { gap: 12px; }
+.pp--chat .pp-btn { min-height: 44px; min-width: 48px; font-size: 1em; }
+.pp--chat .pp-btn--play { min-width: 56px; min-height: 44px; }
+/* While the keyboard is up, the chat gets the whole screen. */
+html.kb-open .pp-dots, html.kb-open .pp-title, html.kb-open .pp-ctl, html.kb-open .pp-vol { display: none; }
+/* The details page scrolls inside itself. */
+.pp-info { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 0.7em; }
+.pp-info .st-detail { grid-template-columns: 10ch minmax(0, 1fr); column-gap: 1.5ch; }
+.pp-info .st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pp-info .st-act { min-height: 44px; justify-content: center; }
+/* Page dots, and the hint until the first swipe. */
+.pp-dots { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 28px; position: relative; }
+.pp-dots button { min-width: 32px; min-height: 28px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.pp-dots button.is-on { color: var(--accent); }
+.pp-hint { position: absolute; right: 0; }
+.pp-title { flex: none; text-align: center; min-width: 0; }
+.pp-title .st-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-title > div:not(.st-name) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-ctl { flex: none; display: flex; align-items: center; justify-content: center; gap: 28px; }
+.pp-btn { min-width: 56px; min-height: 52px; background: none; border: 0; color: var(--fg); font: inherit; font-size: var(--fs-big); cursor: pointer; }
+.pp-btn:disabled { color: var(--muted); }
+/* The one solid accent button of the player. */
+.pp-btn--play { min-width: 72px; min-height: 64px; background: var(--accent); color: var(--on-accent, var(--bg)); }
+.pp-vol { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }

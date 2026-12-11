@@ -5,7 +5,6 @@ import { readJSON, writeJSON } from '../../core/persist'
 import { setStatus, settings } from '../../core/store'
 import { getTheme } from '../../themes'
 import type { ThemeDef } from '../../themes'
-import { touch } from '../mobile'
 import { downscaleImage } from './image'
 import { wallpaperStore } from './store'
 
@@ -20,11 +19,13 @@ export const FALLBACK_PANEL_ALPHA = 0.9
 /** The scene used when the Theme names none. */
 export const DEFAULT_SCENE = 'sakura-dusk'
 
-/** What the user chose. A missing field means "default": the Theme's scene when it has one, 35% dim, animation on desktop only. */
+/**
+ * What the user chose. A missing field means "default": the Theme's scene when it has one, 35% dim. A scene always moves (there
+ * is no switch for it, user 2026-12-11), except with the system's reduce-motion setting.
+ */
 export interface WallpaperSettings {
   source?: WallpaperSource
   dim?: number
-  animate?: boolean
 }
 
 export const wallpaperSettings = signal<WallpaperSettings>({})
@@ -47,12 +48,11 @@ export function cleanSettings(raw: unknown): WallpaperSettings {
   const out: WallpaperSettings = {}
   if (o.source === 'none' || o.source === 'scene' || o.source === 'image') out.source = o.source
   if (typeof o.dim === 'number' && Number.isFinite(o.dim)) out.dim = Math.max(0, Math.min(MAX_DIM, Math.round(o.dim * 100) / 100))
-  if (typeof o.animate === 'boolean') out.animate = o.animate
   return out
 }
 
 /** Pure: the settings the layer follows, from the stored choices, the active Theme and the device. */
-export function resolveWallpaper(s: WallpaperSettings, theme: ThemeDef, env: { hasPicture: boolean; phone: boolean; reducedMotion?: boolean }): ResolvedWallpaper {
+export function resolveWallpaper(s: WallpaperSettings, theme: ThemeDef, env: { hasPicture: boolean; reducedMotion?: boolean }): ResolvedWallpaper {
   const source = s.source ?? (theme.wallpaper ? 'scene' : 'none')
   const active = source === 'scene' || (source === 'image' && env.hasPicture)
   return {
@@ -61,7 +61,7 @@ export function resolveWallpaper(s: WallpaperSettings, theme: ThemeDef, env: { h
     scene: theme.wallpaper?.scene ?? DEFAULT_SCENE,
     dim: s.dim ?? (source === 'scene' ? (theme.wallpaper?.dim ?? DEFAULT_DIM) : DEFAULT_DIM),
     panelAlpha: theme.wallpaper?.panelAlpha ?? FALLBACK_PANEL_ALPHA,
-    animate: s.animate ?? !(env.phone || env.reducedMotion),
+    animate: !env.reducedMotion,
   }
 }
 
@@ -70,7 +70,7 @@ function reducedMotion(): boolean {
 }
 
 export const resolvedWallpaper = computed(() =>
-  resolveWallpaper(wallpaperSettings.value, getTheme(settings.value.theme), { hasPicture: pictureUrl.value != null, phone: touch.value, reducedMotion: reducedMotion() }),
+  resolveWallpaper(wallpaperSettings.value, getTheme(settings.value.theme), { hasPicture: pictureUrl.value != null, reducedMotion: reducedMotion() }),
 )
 
 function patch(p: WallpaperSettings): void {
@@ -83,10 +83,6 @@ export function setSource(source: WallpaperSource): void {
 
 export function setDim(dim: number): void {
   patch({ dim })
-}
-
-export function setAnimate(animate: boolean): void {
-  patch({ animate })
 }
 
 function setPictureBlob(blob: Blob | null): void {

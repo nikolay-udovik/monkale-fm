@@ -305,7 +305,7 @@ describe('Settings are only settings (DRY pass)', () => {
     ])
     expect(keys('data')).toEqual(['export:json', 'export:m3u', 'export:link', 'export:qr', 'import', 'storage', 'backup:last', 'backupReminder'])
     expect(keys('about')).toEqual(['about:text', 'about:build', 'about:install', 'about'])
-    expect(keys('appearance').filter((k) => !k.startsWith('theme:'))).toEqual(['covers', 'fetchTitles', 'coverStyle', 'vizDefault', 'fps', 'idleStation', 'wall:source', 'wall:dim', 'wall:animate', 'countPlays', 'grp:network:advanced'])
+    expect(keys('appearance').filter((k) => !k.startsWith('theme:'))).toEqual(['covers', 'fetchTitles', 'coverStyle', 'vizDefault', 'fps', 'idleStation', 'wall:source', 'wall:dim', 'countPlays', 'grp:network:advanced'])
   })
 
   it('no info-only row except the allowed live ones', () => {

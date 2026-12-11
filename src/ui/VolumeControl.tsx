@@ -58,6 +58,52 @@ export function VolumeMeter(props: { width?: number }) {
   )
 }
 
+/** Notches of the phone's volume bar: one per 5 %. */
+export const VOLUME_BAR_CELLS = 20
+
+/**
+ * The phone's volume: a bar of flat cells that takes the width it is given (the whole width of the phone). Tap or drag sets the
+ * volume where the finger is. Same notches as the keys (5 %).
+ */
+export function VolumeBar() {
+  const s = settings.value
+  const ref = useRef<HTMLSpanElement>(null)
+  const drag = useRef(false)
+  const v = effectiveVolume(s.volume, s.muted)
+  const on = Math.round(v * VOLUME_BAR_CELLS)
+  const at = (e: PointerEvent) => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    const nv = volumeFromPointer(e.clientX, r.left, r.width, VOLUME_BAR_CELLS)
+    const cur = settings.peek()
+    if (nv !== cur.volume || cur.muted) setVolume(nv)
+  }
+  const cells = []
+  for (let i = 0; i < VOLUME_BAR_CELLS; i++) cells.push(<i key={i} class={i < on ? 'is-on' : ''} />)
+  return (
+    <span
+      ref={ref}
+      class={`mr-volbar${s.muted ? ' is-muted' : ''}`}
+      role="slider"
+      tabIndex={0}
+      aria-label="Volume"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v * 100)}
+      onPointerDown={(e) => {
+        drag.current = true
+        ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+        at(e)
+      }}
+      onPointerMove={(e) => drag.current && at(e)}
+      onPointerUp={() => (drag.current = false)}
+      onPointerCancel={() => (drag.current = false)}
+    >
+      {cells}
+    </span>
+  )
+}
+
 /** `[−] ▮▮▮▯▯▯ [+]  60%  [mute]` for the Now Playing box. */
 export function VolumeRow() {
   const s = settings.value

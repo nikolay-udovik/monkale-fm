@@ -120,7 +120,7 @@ describe('SearchBar', () => {
 
     it('Tab with no suggestions still moves to the next pane', () => {
       focus()
-      type('jazz')
+      type('qxzv') // no keyword, country, language or genre starts like this
       key('Tab')
       expect(queryFocus.value).toBe(false)
     })
@@ -131,6 +131,11 @@ describe('SearchBar', () => {
       focus()
       type('jazz fm #lounge cc:DE ')
       expect(chips()).toEqual(['#lounge×', '🇩🇪 cc:DE×'])
+    })
+
+    it('at rest (the box not focused) no chips repeat the query under it', () => {
+      act(() => void (lastQuery.value = '#jazz cc:DE'))
+      expect(chips()).toEqual([])
     })
 
     it('the token being typed is not a chip yet', () => {

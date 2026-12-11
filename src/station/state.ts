@@ -34,6 +34,82 @@ export function toggleEqDrawer(): boolean {
   return eqDrawerOpen.peek()
 }
 
+export const STAGE_KEY = 'mr:v1:station-stage'
+
+/**
+ * The pages of the phone's Station player, swiped left and right: the cover, the Visualizer, the Station Room's chat (only while
+ * Social mode shows chat panels), the Station's details.
+ */
+export const ALL_STAGES = ['cover', 'viz', 'chat', 'info'] as const
+export type StageView = (typeof ALL_STAGES)[number]
+
+/** The pages shown: the chat page only with chat panels on. */
+export function stagesFor(chat: boolean): readonly StageView[] {
+  return chat ? ALL_STAGES : ALL_STAGES.filter((s) => s !== 'chat')
+}
+
+function loadStage(): StageView {
+  try {
+    const v = kv.getItem(STAGE_KEY)
+    return (ALL_STAGES as readonly string[]).includes(v ?? '') ? (v as StageView) : 'cover'
+  } catch {
+    return 'cover'
+  }
+}
+
+export const stageView = signal<StageView>(loadStage())
+
+export function setStageView(v: StageView): void {
+  stageView.value = v
+  try {
+    kv.setItem(STAGE_KEY, v)
+  } catch {
+    /* private mode */
+  }
+}
+
+export const PHONE_VIZ_KEY = 'mr:v1:phone-viz-chosen'
+
+/** The Listener saved a default Visualizer on the phone's player: then the phone no longer opens on spectrum by itself. */
+export function phoneVizChosen(): boolean {
+  try {
+    return kv.getItem(PHONE_VIZ_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markPhoneVizChosen(): void {
+  try {
+    kv.setItem(PHONE_VIZ_KEY, '1')
+  } catch {
+    /* private mode */
+  }
+}
+
+export const SWIPE_HINT_KEY = 'mr:v1:swipe-hint'
+
+function loadHint(): boolean {
+  try {
+    return kv.getItem(SWIPE_HINT_KEY) !== '1'
+  } catch {
+    return true
+  }
+}
+
+/** "swipe" shows under the player's page dots until the Listener has swiped once. */
+export const swipeHint = signal<boolean>(loadHint())
+
+export function swipeHintDone(): void {
+  if (!swipeHint.peek()) return
+  swipeHint.value = false
+  try {
+    kv.setItem(SWIPE_HINT_KEY, '1')
+  } catch {
+    /* private mode */
+  }
+}
+
 const localPreview = signal<Station | null>(null)
 
 /**

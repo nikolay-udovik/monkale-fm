@@ -10,6 +10,7 @@ import { PlayerBar } from './PlayerBar'
 import { CommandLine, StatusLine } from './StatusLine'
 import { Help } from './Help'
 import { VizFullscreen } from '../viz'
+import { EqSheet } from '../audio'
 import { Disclaimer } from './Disclaimer'
 import { BottomNav, InstallHint, Toast } from './MobileShell'
 import { mobile, tablet, touch } from './mobile'
@@ -78,6 +79,7 @@ export function App() {
         <>
           <InstallHint />
           <Toast />
+          <EqSheet />
         </>
       )}
       <Splash />

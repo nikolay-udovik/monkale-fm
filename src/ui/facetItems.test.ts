@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Facets } from '../core/types'
-import { FILTER_SECTIONS, applySort, filterRowsOf, flattenFacets } from './facetItems'
+import { DIRECTORY_COUNTRIES, FILTER_SECTIONS, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
 
 const f: Facets = {
   countries: [
@@ -30,26 +30,36 @@ describe('flattenFacets', () => {
 })
 
 describe('the filter column rows', () => {
-  it('Sort keys come first, then each Facet with its counts, uncapped', () => {
+  it('Sort options come first with plain names, then each Facet with its counts, uncapped', () => {
     const rows = filterRowsOf(f)
-    expect(rows.slice(0, 8).map((r) => `${r.kind}:${r.value}`)).toEqual([
-      'sort:votes', 'sort:clicks', 'sort:trend', 'sort:bitrate', 'sort:name', 'sort:country', 'sort:codec', 'sort:random',
-    ])
-    expect(rows[8]).toEqual({ kind: 'countries', value: 'DE', label: 'Germany', count: 9 })
+    expect(rows.slice(0, 6).map((r) => `${r.value}=${r.label}`)).toEqual(['votes=votes', 'clicks=plays', 'trend=trending', 'bitrate=bitrate', 'name=A–Z', 'random=shuffle'])
+    expect(rows.some((r) => r.kind === 'sort' && (r.value === 'country' || r.value === 'codec'))).toBe(false) // not a country picker
+    expect(rows[6]).toEqual({ kind: 'countries', value: 'DE', label: 'Germany', count: 9 })
     expect(rows.filter((r) => r.kind === 'tags').length).toBe(30) // the column scrolls: no 16-chip cap
     expect(rows.at(-1)).toEqual({ kind: 'bitrates', value: '128-191', label: '128–191', count: 7 })
     expect(rows.find((r) => r.kind === 'sort')!.count).toBeUndefined()
   })
-  it('sections run Sort, Country, Tags, Codec, Language, Bitrate', () => {
-    expect(FILTER_SECTIONS.map((s) => s.title)).toEqual(['SORT', 'COUNTRY', 'TAGS', 'CODEC', 'LANGUAGE', 'BITRATE'])
+  it('with the directory list, COUNTRY lists its biggest countries, the picked ones on top, so picking one hides no other', () => {
+    const dir = Array.from({ length: 60 }, (_, i) => ({ value: `C${i}`, label: `Country ${i}`, count: 1000 - i }))
+    dir.push({ value: 'UA', label: 'Ukraine', count: 5 })
+    const rows = filterRowsOf(f, dir, ['UA']).filter((r) => r.kind === 'countries')
+    expect(rows[0]).toEqual({ kind: 'countries', value: 'UA', label: 'Ukraine', count: 5 })
+    expect(rows[1]!.value).toBe('C0')
+    expect(rows).toHaveLength(1 + DIRECTORY_COUNTRIES)
+  })
+  it('sections run Sort by, Country, Tags, Codec, Language, Bitrate', () => {
+    expect(FILTER_SECTIONS.map((s) => s.title)).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'CODEC', 'LANGUAGE', 'BITRATE'])
   })
 })
 
 describe('applySort', () => {
-  it('sets one sort token, replaces another, and removes the active one', () => {
+  it('sets one order; picking the one that is on changes nothing; votes (the default) needs no token', () => {
+    expect(activeSort('jazz')).toBe('votes')
     expect(applySort('jazz', 'name')).toBe('jazz sort:name')
     expect(applySort('jazz sort:name', 'bitrate')).toBe('jazz sort:bitrate')
-    expect(applySort('jazz sort:name', 'name')).toBe('jazz')
+    expect(applySort('jazz sort:name', 'name')).toBe('jazz sort:name')
+    expect(applySort('jazz', 'votes')).toBe('jazz')
+    expect(applySort('jazz sort:name', 'votes')).toBe('jazz')
     expect(applySort('', 'random')).toBe('sort:random')
     expect(applySort('#rock cc:DE sort:-votes limit:50', 'name')).toBe('#rock cc:DE limit:50 sort:name')
   })

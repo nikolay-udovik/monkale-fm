@@ -93,7 +93,7 @@ describe('key labels: one declaration, one badge style', () => {
 
   it('window keys sit only on window titles and the few focus controls the spec names; no source uses data-key-always', () => {
     for (const f of files.filter((x) => x.endsWith('.tsx'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/data-key-always/)
-    const allowed = new Set(['s', 'm', 'i', 'v', 'e', 'h', '/', 'Tab', '+', '-', '0', 'k', 'x', 'props.k', 'props.boxKey', 'r', '★'])
+    const allowed = new Set(['s', 'm', 'f', 'i', 'v', 'e', 'h', '/', 'Tab', '+', '-', '0', 'k', 'x', 'props.k', 'props.boxKey', 'r', '★']) // f: the Filters tab beside [m] Map on Discover
     for (const f of files.filter((x) => x.endsWith('.tsx'))) {
       for (const m of readFileSync(f, 'utf8').matchAll(/<WinKey k=(?:"([^"]+)"|\{([^}]+)\})/g)) expect(allowed.has(m[1] ?? m[2]!), `${f}: ${m[0]}`).toBe(true)
       for (const m of readFileSync(f, 'utf8').matchAll(/boxKey=(?:"([^"]+)")/g)) expect(allowed.has(m[1]!), `${f}: ${m[0]}`).toBe(true)

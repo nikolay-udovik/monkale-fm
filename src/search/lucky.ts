@@ -118,24 +118,67 @@ export interface LuckyPool {
   minKbps: number
 }
 
+/** Countries with fewer Stations than this are skipped by the country draw (too few qualify at 192 kbps). */
+export const LUCKY_MIN_COUNTRY_STATIONS = 20
+
+/**
+ * The country a press starts in, drawn with weight √(Stations in it): big countries still come up more often, but the few
+ * countries that hold most of the directory (most of them in Europe and North America) no longer fill almost every pick.
+ * Null when the list is empty.
+ */
+export function pickLuckyCountry(countries: readonly { value: string; count?: number }[], rand: () => number = Math.random): string | null {
+  let total = 0
+  for (const c of countries) if ((c.count ?? 0) >= LUCKY_MIN_COUNTRY_STATIONS) total += Math.sqrt(c.count!)
+  if (total <= 0) return null
+  let r = rand() * total
+  for (const c of countries) {
+    if ((c.count ?? 0) < LUCKY_MIN_COUNTRY_STATIONS) continue
+    r -= Math.sqrt(c.count!)
+    if (r < 0) return c.value.toUpperCase()
+  }
+  return null
+}
+
+async function ladder(
+  query: string,
+  avoid: ReadonlySet<string>,
+  signal: AbortSignal | undefined,
+  search: (p: RBSearchParams, signal?: AbortSignal) => Promise<Station[]>,
+  rand: (() => number) | undefined,
+): Promise<LuckyPool> {
+  const floor = Math.max(0, parseQuery(query).bitrateMin ?? 0)
+  let minKbps = Math.max(LUCKY_MIN_KBPS, floor)
+  let pool = luckyPool(await search(luckyParams(query, minKbps, rand), signal), minKbps, avoid)
+  const retry = Math.max(LUCKY_FALLBACK_KBPS, floor)
+  if (pool.length === 0 && retry < minKbps) {
+    minKbps = retry
+    pool = luckyPool(await search(luckyParams(query, minKbps, rand), signal), minKbps, avoid)
+  }
+  return { pool, minKbps }
+}
+
 /**
  * Ask for random Stations and keep the ones that qualify. Nothing left at 192 kbps: ask once more at 128. An empty `pool`
  * means no lucky Station. The request throws when the directory is unreachable.
+ * With `countries` (the directory's list with counts) and no country in the query, the press first draws a country
+ * (pickLuckyCountry) and looks there; an empty country falls back to the whole directory.
  */
 export async function fetchLuckyPool(
   query: string,
   avoid: ReadonlySet<string> = new Set(),
   signal?: AbortSignal,
-  opts: { search?: (p: RBSearchParams, signal?: AbortSignal) => Promise<Station[]>; rand?: () => number } = {},
+  opts: {
+    search?: (p: RBSearchParams, signal?: AbortSignal) => Promise<Station[]>
+    rand?: () => number
+    countries?: readonly { value: string; count?: number }[]
+  } = {},
 ): Promise<LuckyPool> {
   const search = opts.search ?? searchStations
-  const floor = Math.max(0, parseQuery(query).bitrateMin ?? 0)
-  let minKbps = Math.max(LUCKY_MIN_KBPS, floor)
-  let pool = luckyPool(await search(luckyParams(query, minKbps, opts.rand), signal), minKbps, avoid)
-  const retry = Math.max(LUCKY_FALLBACK_KBPS, floor)
-  if (pool.length === 0 && retry < minKbps) {
-    minKbps = retry
-    pool = luckyPool(await search(luckyParams(query, minKbps, opts.rand), signal), minKbps, avoid)
+  const pq = parseQuery(query)
+  const cc = !pq.country && pq.countrycodes.length === 0 && opts.countries?.length ? pickLuckyCountry(opts.countries, opts.rand) : null
+  if (cc) {
+    const there = await ladder(`${query} cc:${cc}`.trim(), avoid, signal, search, opts.rand)
+    if (there.pool.length > 0) return there
   }
-  return { pool, minKbps }
+  return ladder(query, avoid, signal, search, opts.rand)
 }

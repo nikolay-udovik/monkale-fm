@@ -13,7 +13,7 @@ import { viewport } from '../ui/mobile'
 import type { Station } from '../core/types'
 import { roomStation } from '../social/engine'
 import { VIZ_IDS } from '../viz/modes'
-import { EQ_DRAWER_KEY, eqDrawerOpen, previewSignal, setEqDrawer } from './state'
+import { EQ_DRAWER_KEY, eqDrawerOpen, previewSignal, setEqDrawer, setStageView } from './state'
 import { StationView, shownStation, stationOnKey } from './StationView'
 import { stationTab } from '.'
 
@@ -67,9 +67,11 @@ describe('Station page', () => {
     const r = mount(<StationView />)
     expect(r.textContent).toContain('Nothing playing')
     expect(r.textContent).not.toContain('press 1')
-    expect([...r.querySelectorAll('.st-empty button')].map((b) => b.getAttribute('data-key'))).toEqual(['1', '3']) // keys shown with the key labels
+    expect(r.querySelector('.st-empty .st-lucky')?.textContent).toContain('feeling lucky')
+    const nav = [...r.querySelectorAll('.st-empty button:not(.st-lucky)')]
+    expect(nav.map((b) => b.getAttribute('data-key'))).toEqual(['1', '3']) // keys shown with the key labels
     expect(r.querySelector('.st-actions')).toBeNull()
-    r.querySelectorAll<HTMLButtonElement>('.st-empty button')[1].click()
+    ;(nav[1] as HTMLButtonElement).click()
     expect(activeTab.value).toBe('library')
   })
 
@@ -283,15 +285,28 @@ describe('Station page', () => {
     expect(eq.value.profile).toBeUndefined()
   })
 
-  it('on a phone the expanded EQ takes the main column, before the cover and the Room', async () => {
+  it('on a phone the page is the player: three swiped pages (cover, Visualizer, details), controls, volume; no EQ on the page', async () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
-    stationOnKey(key('e'))
+    setStageView('cover')
     viewport.value = { w: 390, h: 844, coarse: true }
-    const r = mount(<StationView />)
-    expect(r.querySelector('.st.st--m.st--eq .st__viz.is-eq .st-eqbox')).not.toBeNull()
-    expect(r.querySelector('.st-viz')).toBeNull()
-    viewport.value = { w: 1280, h: 800, coarse: false }
-    await tick()
+    try {
+      const r = mount(<StationView />)
+      const pages = [...r.querySelectorAll('.pp-pager > .pp-page')].map((p) => p.getAttribute('aria-label'))
+      expect(pages).toEqual(['Cover', 'Visualizer', 'Station'])
+      expect(r.querySelector('.pp-page--cover .pp-acts')?.textContent).toMatch(/save.*share.*rec/)
+      expect(r.querySelector('.pp-page--viz .pp-viz')?.children.length).toBe(0) // not drawn while another page shows
+      expect(r.querySelectorAll('.pp-dots button')).toHaveLength(3)
+      expect(r.querySelector('.pp-ctl .pp-btn--play')).not.toBeNull()
+      expect(r.querySelector('.pp-vol .mr-volbar')).not.toBeNull()
+      expect(r.querySelector('.st-eq, .st-eqbox, .st-viz')).toBeNull() // the EQ opens from the small live bars instead
+      setStageView('viz')
+      await tick()
+      expect(r.querySelector('.pp-page--viz .pp-viz')?.children.length).toBe(1)
+    } finally {
+      setStageView('cover')
+      viewport.value = { w: 1280, h: 800, coarse: false }
+      await tick()
+    }
   })
 
   it('a toggles the favorite of what is shown', () => {
@@ -437,6 +452,22 @@ describe('Station page: hidden chat panels', () => {
     expect(r.querySelector('.st__head')).not.toBeNull()
     expect(r.querySelector('.st__act')).not.toBeNull()
     expect(stationOnKey(key('i'))).toBe(false)
+  })
+
+  it('on a phone with Social mode on, the Room is its own full page between the Visualizer and the details', async () => {
+    play()
+    settings.value = { ...DEFAULT_SETTINGS, socialEnabled: true }
+    viewport.value = { w: 390, h: 844, coarse: true }
+    try {
+      const r = mount(<StationView />)
+      expect([...r.querySelectorAll('.pp-pager > .pp-page')].map((p) => p.getAttribute('aria-label'))).toEqual(['Cover', 'Visualizer', 'Station Room', 'Station'])
+      expect(r.querySelector('.pp-page--chat .mr-soc__room')).not.toBeNull()
+      expect(r.querySelector('.pp-page--info .mr-soc__room')).toBeNull()
+      expect(r.querySelectorAll('.pp-dots button')).toHaveLength(4)
+    } finally {
+      viewport.value = { w: 1280, h: 800, coarse: false }
+      await tick()
+    }
   })
 
   it('Social mode on shows the Room (and its i key box)', () => {

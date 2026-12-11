@@ -98,20 +98,23 @@ export function applyVolume(): void {
   e.opaque.volume = v
 }
 
-/** Set the volume (0..1). Any non-zero volume also unmutes. Announces `vol 60%` in the status line unless told not to. */
+/**
+ * Set the volume (0..1). Any non-zero volume also unmutes. Announces `vol 60%` in the status line unless told not to; quiet,
+ * so a phone shows no toast (its volume bar shows the level).
+ */
 export function setVolume(v: number, announce = true): void {
   const volume = normVolume(v)
   const s = settings.peek()
   settings.value = { ...s, volume, muted: volume > 0 ? false : s.muted }
   applyVolume()
-  if (announce) setStatus(volumeText(volume, settings.peek().muted), 'info')
+  if (announce) setStatus(volumeText(volume, settings.peek().muted), 'info', { quiet: true })
 }
 
 export function toggleMute(): void {
   const s = settings.peek()
   settings.value = { ...s, muted: !s.muted }
   applyVolume()
-  setStatus(volumeText(s.volume, !s.muted), 'info')
+  setStatus(volumeText(s.volume, !s.muted), 'info', { quiet: true })
 }
 
 // ---------- queue ----------

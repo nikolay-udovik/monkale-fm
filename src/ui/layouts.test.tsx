@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
-import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, nowPlaying, results, settings } from '../core/store'
+import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, nowPlaying, results, settings, setStatus, status } from '../core/store'
 import type { Station } from '../core/types'
 import { App } from './App'
 import { VizDefaultChip } from './VizDefaultChip'
@@ -98,6 +98,36 @@ describe('DOM structure per layout', () => {
     expect(root!.querySelector('.mr-tabs')).toBeNull()
     expect(root!.querySelector('.mr-status')).toBeNull()
     expect(root!.querySelector('.mr-row--touch')).toBeTruthy()
+  })
+
+  it('phone: the header has no GitHub link (About and the welcome keep it)', () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    mount()
+    expect(root!.querySelector('.mr-header .mr-gh:not(.mr-gh--install)')).toBeNull()
+  })
+
+  it('phone: a quiet status (a search count) stays out of the toast; a normal one shows', () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    mount()
+    act(() => setStatus('500 Stations · 1.0 s', 'info', { quiet: true }))
+    expect(document.querySelector('.mr-toast')).toBeNull()
+    act(() => setStatus('Directory unavailable: timeout', 'error'))
+    expect(document.querySelector('.mr-toast')?.textContent).toContain('Directory unavailable')
+    act(() => {
+      status.value = null
+    })
+  })
+
+  it('phone: changing the volume shows no toast', async () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    mount()
+    const { setVolume } = await import('../audio')
+    act(() => setVolume(0.4))
+    expect(document.querySelector('.mr-toast')).toBeNull()
+    expect(status.value?.text).toBe('vol 40%') // the status line still has it
+    act(() => {
+      status.value = null
+    })
   })
 
   it('tablet: header tabs without key numbers, no bottom nav, no status line, touch rows, the player bar with its live strip', () => {

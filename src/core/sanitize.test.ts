@@ -112,11 +112,11 @@ describe('M2: settings', () => {
       expect(s.theme).toBe('amber')
     }
   })
-  it('idleStation: 0, 30, 60 or 120 seconds, default 60; anything else falls back (an old state has no field)', () => {
-    expect(DEFAULT_SETTINGS.idleStation).toBe(60)
+  it('idleStation: 0, 30, 60 or 120 seconds, default 30; anything else falls back (an old state has no field)', () => {
+    expect(DEFAULT_SETTINGS.idleStation).toBe(30)
     for (const v of [0, 30, 60, 120]) expect(sanitizeSettings({ idleStation: v }).idleStation).toBe(v)
-    for (const v of [15, -1, '60', null, 9e9]) expect(sanitizeSettings({ idleStation: v }).idleStation).toBe(60)
-    expect(sanitizeSettings({ theme: 'amber' }).idleStation).toBe(60)
+    for (const v of [15, -1, '60', null, 9e9]) expect(sanitizeSettings({ idleStation: v }).idleStation).toBe(30)
+    expect(sanitizeSettings({ theme: 'amber' }).idleStation).toBe(30)
   })
   it('keeps only valid relays', () => {
     const s = sanitizeSettings({ relays: ['wss://a.example', 'ws://evil.example', 'https://x', 'wss://a.example', 'ws://127.0.0.1:7777', 42, 'wss://u:p@x.example'] })

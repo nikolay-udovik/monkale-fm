@@ -3,7 +3,7 @@
 import { setStatus } from '../../core/store'
 import type { SettingsSectionId } from '../state'
 import type { SettingsRow } from '../settingsModel'
-import { MAX_DIM, SOURCES, pickPicture, pictureUrl, removePicture, resolvedWallpaper, setAnimate, setDim, setSource, type WallpaperSource } from './state'
+import { MAX_DIM, SOURCES, pickPicture, pictureUrl, removePicture, resolvedWallpaper, setDim, setSource, type WallpaperSource } from './state'
 
 const LABEL: Record<WallpaperSource, string> = { none: 'none', scene: 'theme scene', image: 'my picture' }
 const DIM_STEP = 0.05
@@ -49,20 +49,6 @@ export function wallpaperSettingRows(section: SettingsSectionId): SettingsRow[] 
       hint: 'keeps text readable',
       adjust: stepDim,
       activate: () => (w.dim >= MAX_DIM ? setDim(0) : stepDim(1)),
-    })
-  }
-  if (w.source === 'scene') {
-    const flip = () => setAnimate(!w.animate)
-    rows.push({
-      key: 'wall:animate',
-      section,
-      label: 'Animate scene',
-      kind: 'toggle',
-      value: w.animate ? 'on' : 'off',
-      tone: w.animate ? 'accent2' : 'muted',
-      hint: 'slow motion, paused when the tab is hidden',
-      adjust: flip,
-      activate: flip,
     })
   }
   if (has) {

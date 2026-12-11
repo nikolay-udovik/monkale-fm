@@ -9,13 +9,18 @@ import { activeTab, lastQuery, nowPlaying, results, setCursor, setStatus } from 
 import type { Station } from '../core/types'
 import { fetchLuckyPool, LUCKY_RECENT, pickLucky } from '../search/lucky'
 import { haversineKm } from '../search/geo'
+import { ensureVocab, vocab } from '../search/vocab'
 import { kbps } from '../ui/format'
 import { mobile } from '../ui/mobile'
 import type { Place } from './geobin'
 import { discoverList, discoverRegion, discoverView, leaveSearching, mapView, mobilePane, moveTo, placeList, selectedUuid, setDiscoverView, setRegion, settledView } from './map/state'
 
-/** Plays tried after the first one fails (an error, or no audio) before the press gives up. */
+/** Plays tried from one batch of random Stations after the first one fails (an error, or no audio). */
 export const LUCKY_RETRIES = 3
+/** Batches a press asks for before it gives up: an empty batch, an unreachable directory or a batch that never played asks again. */
+export const LUCKY_ROUNDS = 3
+/** Plays a press tries in all, over every batch. */
+export const LUCKY_MAX_TRIES = 8
 /** A play that has neither started nor failed after this long counts as failed (the ladder itself gives up at about 7 s). */
 export const LUCKY_PLAY_TIMEOUT_MS = 10_000
 /** The map zoom a pick flies to (Live uses the same: a region around the Station). */
@@ -121,45 +126,58 @@ async function tryPlay(st: Station, mine: number): Promise<boolean | null> {
  * One press. `extra` narrows the search on screen (`:lucky jazz`). Returns the Station that plays, or null when none was
  * found, none played after LUCKY_RETRIES more tries, or a newer press took over.
  */
-export async function feelLucky(extra = ''): Promise<Station | null> {
+export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Promise<Station | null> {
   const mine = ++seq
   luckyBusy.value = true
   const query = [lastQuery.peek(), extra].map((s) => s.trim()).filter(Boolean).join(' ')
   try {
-    activeTab.value = 'discover'
+    // From the Station page's "nothing playing" (stay), the pick plays right there; otherwise Discover shows it on the map.
+    if (!opts.stay) activeTab.value = 'discover'
     unlockAudio() // inside the key press or click: the audio context may start
     setStatus('⚄ feeling lucky…')
     const avoid = new Set([...recent, ...(nowPlaying.peek().station ? [nowPlaying.peek().station!.uuid] : [])])
-    let pool: Station[]
-    try {
-      pool = (await fetchLuckyPool(query, avoid)).pool
-    } catch (e) {
-      if (mine !== seq) return null
-      log('search', `request failed: ${e instanceof Error ? e.message : String(e)}`, 'warn')
-      setStatus('lucky: the directory is unreachable · try again', 'error')
-      return null
-    }
+    // The country list (cached after the first time) lets the press draw a country first, so picks spread over the world.
+    // It waits at most 1.5 s for it; without it the press picks from the whole directory.
+    await Promise.race([ensureVocab(), new Promise((r) => setTimeout(r, 1500))])
     if (mine !== seq) return null
+    // Retry on its own: a press asks for up to LUCKY_ROUNDS batches (each draws a country again) and plays up to
+    // LUCKY_MAX_TRIES Stations in all, until one plays. A newer press or another Station picked ends it at once.
     let tried = 0
-    while (tried < 1 + LUCKY_RETRIES) {
-      const st = pickLucky(pool)
-      if (!st) break
-      tried++
-      pool = pool.filter((s) => s !== st)
-      remember(st.uuid)
-      const inserted = showLucky(st)
-      setStatus(luckyLine(st))
-      log('search', `try ${tried}: ${st.name} (${st.bitrate}k ${st.codec})`)
-      const ok = await tryPlay(st, mine)
-      if (ok === null) return null
-      if (ok) {
-        setStatus(luckyLine(st), 'ok')
-        return st
+    let reached = false
+    for (let round = 0; round < LUCKY_ROUNDS && tried < LUCKY_MAX_TRIES; round++) {
+      if (round > 0) setStatus('⚄ feeling lucky… trying others')
+      let pool: Station[]
+      try {
+        pool = (await fetchLuckyPool(query, avoid, undefined, { countries: vocab.peek().countries })).pool
+        reached = true
+      } catch (e) {
+        if (mine !== seq) return null
+        log('search', `request failed: ${e instanceof Error ? e.message : String(e)}`, 'warn')
+        continue
       }
-      if (inserted) results.value = results.peek().filter((s) => s.uuid !== st.uuid) // it did not play: leave the list as it was
+      if (mine !== seq) return null
+      for (let n = 0; n < 1 + LUCKY_RETRIES && tried < LUCKY_MAX_TRIES; n++) {
+        const st = pickLucky(pool)
+        if (!st) break
+        tried++
+        pool = pool.filter((s) => s !== st)
+        avoid.add(st.uuid)
+        remember(st.uuid)
+        const inserted = showLucky(st)
+        setStatus(luckyLine(st))
+        log('search', `try ${tried}: ${st.name} (${st.bitrate}k ${st.codec})`)
+        const ok = await tryPlay(st, mine)
+        if (ok === null) return null
+        if (ok) {
+          setStatus(luckyLine(st), 'ok')
+          return st
+        }
+        if (inserted) results.value = results.peek().filter((s) => s.uuid !== st.uuid) // it did not play: leave the list as it was
+      }
     }
     if (mine !== seq) return null
-    if (tried === 0) setStatus(NO_LUCKY, 'warn')
+    if (!reached) setStatus('lucky: the directory is unreachable · try again', 'error')
+    else if (tried === 0) setStatus(NO_LUCKY, 'warn')
     else setStatus('lucky: no Station played · try again', 'error')
     return null
   } finally {

@@ -1,15 +1,15 @@
 // The player bar: on every page, bottom of the desktop window and above the phone's bottom navigation.
 // ❚❚ ⏮ ⏭ (each with its key while the key labels are on), cover, flag + Station — track, access badge, volume, ♥, share, ⛶. Clicking the name opens the Station page.
 import { useEffect, useState } from 'preact/hooks'
-import { cover, favoriteUuids, nowPlaying, settings } from '../core/store'
+import { activeTab, cover, favoriteUuids, nowPlaying, settings } from '../core/store'
 import type { NowPlaying, PlayState, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
-import { next, prev, toggleMute, togglePause, toggleRecording } from '../audio'
+import { eqSheetOpen, next, prev, toggleMute, togglePause, toggleRecording } from '../audio'
 import { formatElapsed } from '../core/util'
 import { toggleVizFullscreen } from '../viz'
 import { openShare } from '../share'
 import { AccessBadge } from './kit'
-import { VolumeMeter } from './VolumeControl'
+import { VolumeBar, VolumeMeter } from './VolumeControl'
 import { gotoTab, toggleFavorite } from './actions'
 import { mobile, touch } from './mobile'
 import { CoverArt, trackSeed } from '../extras'
@@ -100,7 +100,8 @@ export function PlayerBar() {
   const st = np.station
   const phone = mobile.value
   const t = touch.value // phone or tablet: no keyboard wording, the compact live strip, a longer volume meter
-  if (phone && !st) return null
+  // The phone's Station page is the full player (PhonePlayer in src/station/StationView.tsx): no second, small one under it.
+  if (phone && (!st || activeTab.value === 'station')) return null
   const fav = st ? favoriteUuids.value.has(st.uuid) : false
   const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
   const sub = barSubtitle(np)
@@ -141,17 +142,28 @@ export function PlayerBar() {
           )}
         </span>
       </button>
-      {st && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting') && <LiveStrip np={np} phone={t} />}
-      <span class="mr-pbar__badge">
-        <AccessBadge access={np.access} />
-      </span>
+      {st && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting') &&
+        (phone ? (
+          // Phone: the small live bars open the EQ (it shapes what they show). No elapsed time here (mobile.css).
+          <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
+            <LiveStrip np={np} phone={t} />
+          </button>
+        ) : (
+          <LiveStrip np={np} phone={t} />
+        ))}
+      {!phone && (
+        <span class="mr-pbar__badge">
+          <AccessBadge access={np.access} />
+        </span>
+      )}
       <span class="mr-pbar__vol">
         <span data-key="-" aria-hidden="true" />
-        <VolumeMeter width={t ? 16 : 10} />
+        {phone ? <VolumeBar /> : <VolumeMeter width={t ? 16 : 10} />}
         <span data-key="+" aria-hidden="true" />
         <VolText />
       </span>
-      <span class="mr-pbar__acts">
+      {/* The phone has ♡, share and record on its Station page (the player); full screen is a desktop and tablet thing. */}
+      {!phone && <span class="mr-pbar__acts">
         <Btn label={fav ? 'Remove from Favorites' : 'Add to Favorites'} title={fav ? 'remove from Favorites' : 'add to Favorites'} hint="a" disabled={!st} pressed={fav} onClick={() => toggleFavorite(st)} class="mr-pb--fav">
           {fav ? '♥' : '♡'}
         </Btn>
@@ -159,10 +171,11 @@ export function PlayerBar() {
           ⤴
         </Btn>
         <RecordBtn np={np} hasStation={!!st} />
-        <Btn label="Full screen" title="full screen" hint="f" disabled={!st} onClick={toggleVizFullscreen}>
+        {/* On Discover f is the filters tab: full screen is F there. */}
+        <Btn label="Full screen" title="full screen" hint={activeTab.value === 'discover' ? 'F' : 'f'} disabled={!st} onClick={toggleVizFullscreen}>
           ⛶
         </Btn>
-      </span>
+      </span>}
     </div>
   )
 }

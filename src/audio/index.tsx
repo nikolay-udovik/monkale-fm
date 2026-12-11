@@ -6,6 +6,7 @@ import { applyEqToGraph } from './eq'
 import { ensureGraph, getGraph, type StereoTap } from './graph'
 import { initMediaSession } from './mediasession'
 export { EqView, eqOnKey, eqLabel } from './EqView'
+export { EqSheet, eqSheetOpen } from './EqSheet'
 
 export { playStation, togglePause, pause, resume, stop, next, prev, setVolume, toggleMute } from './engine'
 export { playFailures, failureFor, failureTitle, markPlayFailure, clearPlayFailure, type PlayFailure } from './failures'

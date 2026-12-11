@@ -10,7 +10,7 @@ import { Icon } from '../../ui/Icon'
 import { WinKey } from '../../ui/kit'
 import { toggleFavorite } from '../../ui/actions'
 import { isDoubleTap, isTap, pinchStep, type Pt, type TapAt, TAP_SLOP } from '../../ui/gestures'
-import { touch } from '../../ui/mobile'
+import { mobile, touch } from '../../ui/mobile'
 import { kbps } from '../../ui/format'
 import { type Hit, type Layers, draw } from './render'
 import { TOUCH_HIT_PX, type ClickAt, hitAt, isDoubleClick, syncCanvas, wheelFactor } from './pointer'
@@ -91,7 +91,7 @@ function buildLayers(): Layers {
   }
 }
 
-/** Touch: zoom buttons beside the canvas gestures (pinch and double tap), for one-handed use. */
+/** Tablet: zoom buttons beside the canvas gestures (pinch and double tap). A phone has none: two fingers zoom (user, 2026-12-12). */
 function ZoomButtons() {
   return (
     <div class="dc-map__zoom">
@@ -101,8 +101,8 @@ function ZoomButtons() {
       <button aria-label="Zoom out" onClick={() => zoomBy(0.5)}>
         <Icon name="minus" size={22} />
       </button>
-      <button aria-label="Show the whole world" onClick={resetView}>
-        <Icon name="reset" size={20} />
+      <button class="dc-map__world" aria-label="Show the whole world" onClick={resetView}>
+        world
       </button>
     </div>
   )
@@ -161,10 +161,12 @@ function PlayChip() {
   const st = selectedStation.value
   const np = nowPlaying.value
   const fav = favorites.value.some((f) => f.station.uuid === st?.uuid)
-  if (!st) return null
+  // The playing Station is in the player bar right under the map: no second card for it.
+  if (!st || (np.station?.uuid === st.uuid && np.state !== 'idle' && np.state !== 'error')) return null
   const live = np.station?.uuid === st.uuid && (np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting')
   const flag = flagEmoji(st.countrycode)
-  const meta = [`${flag ? `${flag} ` : ''}${st.country || st.countrycode || ''}`.trim(), kbps(st.bitrate), st.codec?.toUpperCase()].filter(Boolean).join(' · ')
+  // The flag goes before the name only: once is enough.
+  const meta = [st.country || st.countrycode, kbps(st.bitrate), st.codec?.toUpperCase()].filter(Boolean).join(' · ')
   const play = () => {
     const list = discoverList.peek()
     const i = list.findIndex((x) => x.uuid === st.uuid)
@@ -174,7 +176,7 @@ function PlayChip() {
     <div class="dc-chip-play" role="group" aria-label="Selected Station">
       <span class="dc-chip-play__text">
         <span class="dc-chip-play__name">
-          {flag && <span class="c-flag" aria-hidden="true">{flag}</span>}
+          {flag && <span class="c-flag" aria-hidden="true">{flag} </span>}
           {st.name.trim() || '(unnamed)'}
         </span>
         <span class="dc-chip-play__meta">{meta || 'no stream info'}</span>
@@ -466,13 +468,13 @@ export function MapCanvas(props: { compact?: boolean }) {
   return (
     <div class="dc-map" ref={wrapRef}>
       <canvas ref={cvRef} class="dc-map__canvas" />
-      {phone && <ZoomButtons />}
+      {phone && !mobile.value && <ZoomButtons />}
       {phone && <PlayChip />}
       <div class="dc-map__tl">
         {mapLabel.value && <span class="tone-accent">{mapLabel.value} · </span>}
         {phone && liveNowOn.value && selectedLiveUnknown.value && <span class="tone-warn">location unknown · </span>}
         {phone && liveNowOn.value && selectedLiveApprox.value && <span class="tone-muted">approx. location · </span>}
-        {viewSummary(v, w, h)}
+        <span class="dc-map__view">{viewSummary(v, w, h)}</span>
         {near === 'loading' && <span class="tone-warn"> · looking for Stations…</span>}
         {near === 'error' && <span class="tone-error"> · near Stations unavailable</span>}
         {near === 'idle' && v.zoom >= 4 && <span class="tone-muted"> · {nearStations.value.length} Stations nearby</span>}

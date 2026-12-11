@@ -13,6 +13,7 @@
 .dc-query__lucky { background: transparent; border: 0; padding: 0 0.5ch; font: inherit; color: var(--accent2, var(--accent)); cursor: pointer; white-space: nowrap; }
 .dc-query__lucky:hover:not(:disabled), .dc-query__lucky:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
 .dc-query__lucky:disabled { color: var(--muted); cursor: default; }
+.dc-query__echo.is-plain { display: none; }
 .dc-query__echo { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 
 /* Autocomplete under the query, like a shell completion list: one row per candidate, reverse video for the highlighted one. */
@@ -41,6 +42,20 @@
 .dc-fcol__sec { padding-bottom: 0.6em; }
 .dc-fcol__h { color: var(--muted); padding: 0 1ch; position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .dc-fcol__note { padding: 0 1ch 0.5em; }
+/* A collapsible section header: ▸ closed (names what is picked), ▾ open. */
+.dc-fcol__toggle { display: block; width: 100%; text-align: left; font: inherit; border: 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-fcol__toggle.is-sel { background: var(--fg); color: var(--bg); }
+.dc-fcol__toggle.is-sel .dc-fcol__picked { color: inherit; }
+@media (hover: hover) { .dc-fcol__toggle:not(.is-sel):hover { background: none; color: var(--fg); text-decoration: underline; } }
+.dc-fcol__picked { color: var(--accent); }
+html.is-touch .dc-fcol__toggle { min-height: 44px; }
+html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--muted); }
+/* The find box at the top of the filter column: searches the whole directory's countries, languages and genres. */
+.dc-ffind { position: sticky; top: 0; z-index: 2; display: block; width: calc(100% - 2ch); margin: 0 1ch 0.5em; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); padding: 0.15em 1ch; outline: 0; caret-color: var(--accent); }
+.dc-ffind:focus { border-color: var(--accent); }
+.dc-ffind::placeholder { color: var(--muted); opacity: 0.8; }
+.dc-ffind::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+html.is-touch .dc-ffind { min-height: 44px; width: calc(100% - 24px); margin: 4px 12px 10px; padding: 0 10px; }
 .dc-frow { display: flex; align-items: baseline; gap: 1ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
 .dc-frow__mark { flex: 0 0 1ch; }
 .dc-frow__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -57,6 +72,10 @@
 .dc-list__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dc-mapbox .mr-box__body { padding: 0; }
 .dc-maptitle { font: inherit; color: inherit; text-transform: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+/* [m] MAP │ [f] FILTERS: the pane on screen is lit, the other is dim (a click or its key away). */
+.dc-panetabs { color: var(--muted); }
+.dc-panetabs .is-on, .dc-panetabs .is-on .dc-maptitle, .dc-panetabs .dc-maptitle.is-on { color: var(--accent); }
+.dc-panetabs__sep { color: var(--border); }
 /* Live: the right column is two windows, a small map (about 40 %) over the chat of the selected Station. Spec §29. */
 .dc-side { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 1.4em; }
 .dc-side > .mr-box { min-width: 0; min-height: 0; }
@@ -107,10 +126,31 @@ html.is-mobile .dc-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width:
 html.is-mobile .dc-chips__saved { margin-left: 0; flex: none; }
 html.is-touch .dc-fchip { min-height: 32px; }
 /* Phone: the filter sheet over the page. */
-.dc-sheet { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; top: 18%; display: flex; flex-direction: column; background: var(--bg); border-top: 1px solid var(--accent); }
+.dc-sheet {
+  position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; background: var(--bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
 .dc-sheet__head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; min-height: 44px; border-bottom: 1px solid var(--border); }
 .dc-sheet__x { min-width: 44px; min-height: 44px; color: var(--fg); }
-.dc-sheet .dc-fcol { padding-top: 0.5em; }
+.dc-sheet .dc-fcol { padding-top: 0.5em; flex: 1; min-height: 0; }
+.dc-sheet__head { border-bottom-color: var(--accent); }
+.dc-sheet__how { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: normal; }
+.dc-sheet__foot { flex: none; display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--border); }
+.dc-sheet__foot .mr-btn { flex: 1 1 0; min-width: 0; min-height: 48px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-sheet__clear { color: var(--fg); }
+.dc-sheet__clear:disabled { color: var(--muted); }
+/* The one solid accent button of the sheet. */
+.dc-sheet__go { background: var(--accent); color: var(--on-accent, var(--bg)); border-color: var(--accent) !important; font-weight: 700; }
+/* Sort keys as one wrapping row of chips instead of eight tall rows. */
+.dc-sheet .dc-fcol__sec:has(> .dc-frow[data-kind='sort']) { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 12px; }
+.dc-sheet .dc-fcol__sec:has(> .dc-frow[data-kind='sort']) > .dc-fcol__h { flex-basis: 100%; padding: 0; }
+.dc-sheet .dc-frow[data-kind='sort'] { width: auto; flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); }
+.dc-sheet .dc-frow[data-kind='sort'] .dc-frow__mark { display: none; }
+.dc-sheet .dc-frow[data-kind='sort'].is-on { border-color: var(--accent); }
+.dc-sheet .dc-frow__mark { flex-basis: 3ch; }
+.dc-sheet .dc-frow.is-on .dc-frow__mark { color: var(--accent); }
+.dc-sheet .dc-fcol__h { padding: 4px 12px; }
+.dc-sheet .dc-frow { padding: 0 12px; }
 html.is-touch .dc-frow { min-height: 40px; align-items: center; }
 .dc-filtertoggle { color: var(--accent); white-space: nowrap; margin-left: auto; min-height: 32px; }
 html.is-touch .dc-live { padding: 8px 8px 10px; border-bottom: 1px solid var(--border); }
@@ -120,7 +160,7 @@ html.is-touch .dc-live__head .mr-act { flex: none; margin-left: auto; }
 html.is-touch .dc-live__who { padding-left: 0; }
 html.is-touch .dc-off { padding: 16px 12px; }
 .dc-seg__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.dc-seg .dc-seg__ctl { flex: 1 1 auto; }
+.dc-seg .dc-seg__ctl { flex: none; }
 .dc-seg__row { flex: 1 1 auto; justify-content: space-between; }
 .dc-seg__row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -134,3 +174,9 @@ html.is-touch .dc-off { padding: 16px 12px; }
 .dc-livestat__b { font: inherit; background: transparent; border: 0; padding: 0; color: var(--fg); cursor: pointer; }
 html.is-touch .dc-livestat { padding: 2px 0; }
 .dc-live.is-sel .dc-live__alone .mr-act { color: inherit; text-decoration: underline; }
+/* Touch has no keyboard cursor and no real hover (a tapped row keeps :hover): only the on/off state shows. */
+html.is-touch .dc-frow:hover, html.is-touch .dc-frow.is-sel, html.is-touch .dc-frow.is-sel:hover { background: transparent; color: var(--fg); }
+html.is-touch .dc-frow.is-on, html.is-touch .dc-frow.is-on:hover { color: var(--accent); }
+html.is-touch .dc-frow .dc-frow__n, html.is-touch .dc-frow:hover .dc-frow__n { color: var(--muted); }
+/* The sort that is on: reverse video, the one clear choice of the row. */
+html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on, html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }

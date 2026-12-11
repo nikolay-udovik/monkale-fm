@@ -44,6 +44,18 @@ describe('discovery and failover', () => {
     expect(['de1.api.radio-browser.info', 'de2.api.radio-browser.info']).toContain(apiHost())
   })
 
+  it('reaches the one working built-in host when discovery and two built-ins answer 503', async () => {
+    route({
+      'https://all.api': () => json({}, 503),
+      'https://de1.': () => json({}, 503),
+      'https://de2.': () => json({}, 503),
+      'https://fi1.api.radio-browser.info/json/stations/search': () => json([st('f')]),
+    })
+    const out = await searchStations({})
+    expect(out.map((s) => s.uuid)).toEqual(['f'])
+    expect(apiHost()).toBe('fi1.api.radio-browser.info')
+  })
+
   it('fails over on a 5xx and keeps going with the working host', async () => {
     route({
       'https://all.api': () => json([{ name: 'bad1.api.radio-browser.info' }, { name: 'good1.api.radio-browser.info' }]),

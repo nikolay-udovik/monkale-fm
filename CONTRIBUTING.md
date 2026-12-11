@@ -119,5 +119,5 @@ To add a scene:
 2. Register it in `scenes/index.ts`, then name its `id` in the Theme's `wallpaper.scene`.
 3. Draw at the given low internal size (the layer uses 180 px on the short side: about 320x180 landscape, about 180x390 portrait). Handle both shapes. The same seed and size must give the same pixels; use `makeRng(seed)` and `hash2`, never `Math.random`.
 4. Keep it original (no third-party art, no real words or brands, no people unless the spec asks), with a limited palette, a clear light source and layered depth. No random noise: shapes and dither patterns only.
-5. Motion is rain, clouds, steam and similar slow things. The layer calls `frame` at most 12 times a second, and only when "animate scene" is on.
+5. Motion is rain, clouds, steam and similar slow things. The layer calls `frame` at most 12 times a second, paused while the tab is hidden; with the system reduce-motion setting it draws only `frame(r, 0)`.
 6. `src/ui/wallpaper/wallpaper.test.ts` is where scene determinism, opacity and animation checks live. Add your scene to its `describe.each` list.
