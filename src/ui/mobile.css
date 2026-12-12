@@ -138,7 +138,8 @@ html.is-touch .mr-subtab__br { display: none; }
 html.is-mobile .dc { gap: 6px; padding-top: 0; }
 html.is-mobile .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; border-width: 1px 0; }
 /* Phone: one field (/ glyph, input, ×) in a 1 px box, the ⚄ as a square cell beside it; the keyboard's search key runs the query. */
-html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
+html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px auto; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
+html.is-mobile .dc-query .dc-filtertoggle { grid-column: 5; height: 44px; min-height: 44px; margin-left: 8px; padding: 0 10px; }
 html.is-mobile .dc-query__glyph { grid-column: 1; display: grid; place-items: center; height: 44px; padding: 0 2px 0 10px; border: 1px solid var(--border); border-right: 0; background: var(--bg); }
 html.is-mobile .dc-query__input { grid-column: 2; height: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-width: 1px 0; background: var(--bg); }
 html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; min-width: 40px; padding: 0 10px; border: 1px solid var(--border); border-left: 0; background: var(--bg); }

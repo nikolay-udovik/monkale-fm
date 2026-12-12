@@ -356,7 +356,8 @@ describe('Discover with Social mode off: no Live, no chat', () => {
   it('phone: the list only, with a filters button and no chat', () => {
     act(() => void (viewport.value = { w: 400, h: 800, coarse: true }))
     expect(root.querySelector('.dc-seg')).toBeNull()
-    expect(root.querySelector('.dc-mbar .dc-filtertoggle')).not.toBeNull()
+    expect(root.querySelector('.dc-query .dc-filtertoggle')).not.toBeNull() // in the search row, no row of its own
+    expect(root.querySelector('.dc-mbar')).toBeNull()
     expect(root.querySelector('.dc-live__chat')).toBeNull()
     expect(root.querySelector('.mr-soc__off')).toBeNull()
   })

@@ -128,3 +128,22 @@ describe('what the expanded row shows', () => {
     expect(el.querySelector('.mr-row__detail .mr-act.is-primary')?.textContent).toBe('❚❚ pause')
   })
 })
+
+describe('an http-only Station that failed here', () => {
+  it('its drawer offers "↗ open stream" (a browser tab can play it) instead of play; other failures keep play', async () => {
+    const { markPlayFailure, clearPlayFailure, HTTP_ONLY_TEXT } = await import('../audio')
+    const http = st('h', { url: 'http://h.example/s' })
+    setCursor('library', 0)
+    markPlayFailure('h', HTTP_ONLY_TEXT)
+    const el = mount([http])
+    const open = el.querySelector('.mr-row__detail a.mr-act.is-primary') as HTMLAnchorElement
+    expect(open.textContent).toBe('↗ open stream')
+    expect(open.getAttribute('href')).toBe('http://h.example/s')
+    expect(open.getAttribute('target')).toBe('_blank')
+    clearPlayFailure('h')
+    markPlayFailure('h', 'Could not play (1 URL tried): timeout')
+    const el2 = mount([http])
+    expect(el2.querySelector('.mr-row__detail .mr-act.is-primary')?.textContent).toBe('▶ play')
+    clearPlayFailure('h')
+  })
+})

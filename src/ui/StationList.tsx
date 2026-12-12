@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact'
 import type { PlayState, Station, TabId } from '../core/types'
 import { favoriteUuids, getCursor, nowPlaying, setCursor } from '../core/store'
-import { failureFor, failureTitle, playFailures, playStation, togglePause } from '../audio'
+import { HTTP_ONLY_TEXT, failureFor, failureTitle, playFailures, playStation, togglePause } from '../audio'
 import { flagEmoji } from '../core/flags'
 import { openShare } from '../share'
 import { Empty } from './kit'
@@ -146,6 +146,7 @@ const noFocus = (e: MouseEvent) => e.preventDefault()
 export function StationDetail(props: { st: Station; fav: boolean; live: boolean; onPlay: () => void; onMap?: (st: Station) => void }) {
   const { st } = props
   const hp = homepageUrl(st)
+  const httpOnly = /^http:/i.test(st.url) && !!failureFor(st.uuid, playFailures.value)?.reason.includes(HTTP_ONLY_TEXT)
   const stop = (f: () => void) => (e: MouseEvent) => {
     e.stopPropagation()
     f()
@@ -164,9 +165,16 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
         {st.tags.length > 0 && <span class="mr-fact mr-fact--tags">{st.tags.slice(0, 8).map((t) => `[${t}]`).join(' ')}</span>}
       </div>
       <div class="mr-detail__acts">
-        <button class="mr-act is-primary" tabIndex={-1} onMouseDown={noFocus} onClick={stop(props.onPlay)} title="play">
-          {props.live ? '❚❚ pause' : '▶ play'}
-        </button>
+        {httpOnly ? (
+          // It failed here because it only offers http (blocked on this https page): a browser tab can play it.
+          <a class="mr-act is-primary" href={st.url} target="_blank" rel="noopener noreferrer" title="Play it in a new browser tab: this page cannot (http only)" onClick={(e) => e.stopPropagation()}>
+            ↗ open stream
+          </a>
+        ) : (
+          <button class="mr-act is-primary" tabIndex={-1} onMouseDown={noFocus} onClick={stop(props.onPlay)} title="play">
+            {props.live ? '❚❚ pause' : '▶ play'}
+          </button>
+        )}
         <button
           class={`mr-act mr-act--icon${props.fav ? ' is-on' : ''}`}
           tabIndex={-1}

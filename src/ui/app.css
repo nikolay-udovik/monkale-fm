@@ -107,6 +107,7 @@ h3 { margin: 0; }
 .mr-act.is-primary { border-color: var(--accent); }
 .mr-act.is-on { color: var(--warn); border-color: var(--warn); }
 .mr-act:disabled { color: var(--muted); cursor: default; }
+a.mr-act { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- search ---------- */
 .mr-search { display: flex; min-height: 0; }

@@ -444,7 +444,8 @@ function useLivePeek(): void {
 }
 
 /**
- * Phone: the list is the page, with no List | Map | Chat switch. Over the list: the filters button (search) or the Live status.
+ * Phone: the list is the page, with no List | Map | Chat switch. Over the list: the Live status (search: nothing; filters are in
+ * the search row).
  * Over the map or a chat (opened from a Station's map button or a live Station's chat button): a way back to the list.
  */
 function MobileBar() {
@@ -461,14 +462,8 @@ function MobileBar() {
       </div>
     )
   }
-  if (live) return settings.value.socialEnabled ? <div class="dc-mbar">{<LiveStatus />}</div> : null
-  return (
-    <div class="dc-mbar dc-mbar--end">
-      <button class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
-        filters
-      </button>
-    </div>
-  )
+  // Search: nothing here, the filters button sits in the search row.
+  return live && settings.value.socialEnabled ? <div class="dc-mbar">{<LiveStatus />}</div> : null
 }
 
 /**

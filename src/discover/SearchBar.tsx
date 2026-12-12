@@ -10,7 +10,7 @@ import { WinKey } from '../ui/kit'
 import { mobile, touch } from '../ui/mobile'
 import { focusQuery } from '../ui/state'
 import { nextRegion } from './logic'
-import { leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { filtersOpen, leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
 import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
 
@@ -193,7 +193,7 @@ export function SearchBar() {
           autocomplete="off"
           autocapitalize="off"
           aria-autocomplete="list"
-          placeholder={small ? 'jazz cc:DE near:Berlin' : phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
+          placeholder={small ? 'jazz near:Berlin' : phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
           defaultValue={lastQuery.value}
           onFocus={() => {
             queryFocus.value = true
@@ -246,6 +246,12 @@ export function SearchBar() {
         >
           {small ? '⚄' : '[ ⚄ lucky ]'}
         </button>
+        {small && (
+          // Phone: the filters open from the search row itself (no row of their own).
+          <button type="button" class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
+            filters
+          </button>
+        )}
         {phone && !small && (
           <button class="dc-query__go" onClick={() => run()}>
             Search
