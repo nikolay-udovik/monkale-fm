@@ -153,11 +153,11 @@ html.is-touch .dc-query__input::-webkit-search-cancel-button { -webkit-appearanc
 .dc-query__go { min-height: 40px; padding: 0 14px; background: transparent; color: var(--accent); border: 1px solid var(--accent); font: inherit; cursor: pointer; }
 html.is-touch .dc-query__lucky { min-height: 40px; min-width: 44px; padding: 0 1ch; }
 html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
-.dc-seg { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-.dc-seg__ctl { display: flex; border: 1px solid var(--border); background: var(--surface); }
-.dc-seg__ctl button { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; min-height: 44px; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
-.dc-seg__ctl button.is-on { background: var(--fg); color: var(--bg); font-weight: 700; }
-.dc-seg__ctl button.is-on .tone-muted { color: inherit; }
+/* The phone's bar over the list (filters, or the Live status) and over the map or a chat (‹ list back). */
+.dc-mbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 8px; min-height: 44px; min-width: 0; white-space: nowrap; }
+.dc-mbar--end { justify-content: flex-end; }
+.dc-mbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dc-mbar__title { color: var(--accent); text-transform: uppercase; }
 html.is-mobile .dc-srcs { gap: 4px; }
 html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); }
 .dc-mpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -284,7 +284,7 @@ html.is-touch .mr-soc__actions { gap: 8px; }
   html.is-mobile .mr-pbar__vol, html.is-mobile .mr-pbar__live, html.is-mobile .mr-pbar__eqbtn { display: none; }
   html.is-mobile .mr-pbar { grid-template-areas: 'main ctl'; grid-template-columns: minmax(0, 1fr) auto; }
   html.is-mobile .mr-header, html.is-mobile .dc-query__echo { display: none; }
-  html.is-mobile .dc-seg__ctl button, html.is-mobile .dc-src { min-height: 38px; }
+  html.is-mobile .dc-mbar .mr-btn, html.is-mobile .dc-src { min-height: 38px; }
   .mr-toast { top: 8px; }
 }
 

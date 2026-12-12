@@ -6,7 +6,7 @@ import { activeTab, eq, favoriteUuids, favorites, isFavorite, nowPlaying, setSta
 import type { KeyInput, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
 import { vote } from '../api'
-import { EqView, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, togglePause, toggleRecording } from '../audio'
+import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, togglePause, toggleRecording } from '../audio'
 import { CoverArt, CoverView } from '../extras'
 import { openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
@@ -163,6 +163,7 @@ function StationHead(props: { station: Station; preview: boolean }) {
           {!props.preview && <AccessBadge access={np.access} />}
           {busy && <span class="tone-warn"> {np.state}…</span>}
           {!props.preview && np.state === 'error' && <span class="tone-error"> {np.error ?? 'stream error'}</span>}
+          {!props.preview && <OpenStream station={st} />}
           {!props.preview && np.state === 'paused' && <span class="tone-muted"> paused</span>}
         </div>
         {props.preview && (
@@ -172,6 +173,20 @@ function StationHead(props: { station: Station; preview: boolean }) {
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * A page served over https may not play an http stream: browsers block it, and no page can get round that. Its way out is the
+ * browser itself: the stream opens in a new tab (or Safari), where it plays. Shown with that error only.
+ */
+function OpenStream(props: { station: Station }) {
+  const np = nowPlaying.value
+  if (np.state !== 'error' || !np.error?.includes(HTTP_ONLY_TEXT) || !/^http:/i.test(props.station.url)) return null
+  return (
+    <a class="st-openstream" href={props.station.url} target="_blank" rel="noopener noreferrer" title="Play it in a new browser tab: this page cannot">
+      open stream ↗
+    </a>
   )
 }
 
@@ -528,7 +543,10 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           {props.preview ? (
             <div class="tone-muted">Shared with you. Press play to listen.</div>
           ) : np.state === 'error' ? (
-            <div class="tone-error">{np.error ?? 'stream error'}</div>
+            <>
+              <div class="tone-error">{np.error ?? 'stream error'}</div>
+              <OpenStream station={st} />
+            </>
           ) : np.state === 'loading' || np.state === 'reconnecting' ? (
             <div class="tone-warn">{np.state === 'loading' ? 'tuning…' : 'reconnecting…'}</div>
           ) : (

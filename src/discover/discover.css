@@ -159,10 +159,6 @@ html.is-touch .dc-live__head .c-namecell { flex: 1 1 calc(100% - 4ch); }
 html.is-touch .dc-live__head .mr-act { flex: none; margin-left: auto; }
 html.is-touch .dc-live__who { padding-left: 0; }
 html.is-touch .dc-off { padding: 16px 12px; }
-.dc-seg__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.dc-seg .dc-seg__ctl { flex: none; }
-.dc-seg__row { flex: 1 1 auto; justify-content: space-between; }
-.dc-seg__row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Live: our own group, the header with the refresh control, the notes. */
 .dc-live__you { font-weight: 700; }

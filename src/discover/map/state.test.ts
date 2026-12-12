@@ -1,6 +1,6 @@
 // Zoom, pan and fly-to move the map at once: no easing (spec §18.7).
 import { describe, expect, it } from 'vitest'
-import { mapView, moveTo, panFraction, resetView, setMapSize, setView, WORLD_VIEW, zoomBy } from './state'
+import { backToList, mapView, mobilePane, moveTo, panFraction, resetView, selectedUuid, setMapSize, setView, showOnMap, WORLD_VIEW, zoomBy } from './state'
 
 describe('map view changes', () => {
   it('zoomBy changes the view synchronously, with no animation frames', () => {
@@ -25,5 +25,25 @@ describe('map view changes', () => {
     expect(mapView.value.lat).toBeCloseTo(52.5, 6)
     resetView()
     expect(mapView.value).toEqual(expect.objectContaining({ zoom: WORLD_VIEW.zoom }))
+  })
+})
+
+describe('phone: a Station on the map and back', () => {
+  it('showOnMap selects the Station, zooms to its region and shows the map; backToList brings the world view and the list back', () => {
+    setMapSize(400, 600)
+    resetView()
+    showOnMap({ uuid: 'kyiv', geo: { lat: 50.45, lon: 30.52 } })
+    expect(mobilePane.value).toBe('map')
+    expect(selectedUuid.value).toBe('kyiv')
+    expect(mapView.value.zoom).toBeGreaterThanOrEqual(6)
+    backToList()
+    expect(mobilePane.value).toBe('list')
+    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom) // the list is the results again, not the Stations in view
+  })
+
+  it('a Station without coordinates does not open the map', () => {
+    mobilePane.value = 'list'
+    showOnMap({ uuid: 'nowhere' })
+    expect(mobilePane.value).toBe('list')
   })
 })

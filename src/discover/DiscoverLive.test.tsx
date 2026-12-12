@@ -284,18 +284,18 @@ describe('Discover Live: the map and the chat side by side (spec §25, §29)', (
     expect(peekStation.value).toBeNull()
   })
 
-  it('phone: tabs List, Map and Chat; the Chat tab shows the Station chat', () => {
+  it('phone: no List | Map | Chat switch; the chat button of a live Station opens its chat, ‹ list goes back', () => {
     act(() => void (viewport.value = { w: 400, h: 800, coarse: true }))
-    const seg = [...root.querySelectorAll('.dc-seg__ctl [role=tab]')] as HTMLButtonElement[]
-    expect(seg.map((b) => (b.textContent ?? '').trim().replace(/\s+\d+$/, ''))).toEqual(['List', 'Map', 'Chat'])
-    expect(seg.some((b) => b.hasAttribute('data-key'))).toBe(false) // phones: touch only
-    act(() => seg[2]!.click())
+    expect(root.querySelector('.dc-seg')).toBeNull()
+    const chat = root.querySelector('.dc-live__chat') as HTMLButtonElement
+    expect(chat.textContent).toMatch(/^chat/)
+    act(() => chat.click())
     expect(mobilePane.value).toBe('chat')
     expect(root.querySelector('.dc-chat')).not.toBeNull()
-    expect(root.querySelector('.mr-soc__room-title')?.textContent).toBe('Live ' + U1)
-    act(() => setDiscoverView('search'))
+    expect(root.querySelector('.dc-mbar__title')?.textContent).toBe('chat · Live ' + U1)
+    act(() => (root.querySelector('.dc-mbar__back') as HTMLButtonElement).click())
     expect(mobilePane.value).toBe('list')
-    expect([...root.querySelectorAll('.dc-seg__ctl [role=tab]')].length).toBe(2)
+    expect(root.querySelector('.dc-chat')).toBeNull()
   })
 })
 
@@ -353,10 +353,11 @@ describe('Discover with Social mode off: no Live, no chat', () => {
     expect(discoverTab.onKey!(key('i'))).toBe(false)
   })
 
-  it('phone: the tabs are List and Map, with no Chat', () => {
+  it('phone: the list only, with a filters button and no chat', () => {
     act(() => void (viewport.value = { w: 400, h: 800, coarse: true }))
-    const seg = [...root.querySelectorAll('.dc-seg__ctl [role=tab]')].map((b) => (b.textContent ?? '').trim().replace(/\s+\d+$/, ''))
-    expect(seg).toEqual(['List', 'Map'])
+    expect(root.querySelector('.dc-seg')).toBeNull()
+    expect(root.querySelector('.dc-mbar .dc-filtertoggle')).not.toBeNull()
+    expect(root.querySelector('.dc-live__chat')).toBeNull()
     expect(root.querySelector('.mr-soc__off')).toBeNull()
   })
 

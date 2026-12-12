@@ -9,6 +9,7 @@ import { initMediaSession } from './mediasession'
 export { EqView, eqOnKey, eqLabel } from './EqView'
 export { EqSheet, eqSheetOpen } from './EqSheet'
 export { noAudioData } from './silence'
+export { HTTP_ONLY_TEXT } from './ladder'
 
 export { playStation, togglePause, pause, resume, stop, next, prev, setVolume, toggleMute } from './engine'
 export { playFailures, failureFor, failureTitle, markPlayFailure, clearPlayFailure, type PlayFailure } from './failures'

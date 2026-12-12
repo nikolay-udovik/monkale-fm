@@ -143,7 +143,7 @@ export function stationFacts(st: Station): Fact[] {
 const noFocus = (e: MouseEvent) => e.preventDefault()
 
 /** The inline details of the selected Station: facts, tags, and every action as a visible button. */
-export function StationDetail(props: { st: Station; fav: boolean; live: boolean; onPlay: () => void }) {
+export function StationDetail(props: { st: Station; fav: boolean; live: boolean; onPlay: () => void; onMap?: (st: Station) => void }) {
   const { st } = props
   const hp = homepageUrl(st)
   const stop = (f: () => void) => (e: MouseEvent) => {
@@ -194,6 +194,11 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
         >
           ⌂<span class="mr-act__l"> homepage</span>
         </button>
+        {props.onMap && st.geo && (
+          <button class="mr-act mr-act--icon" tabIndex={-1} onMouseDown={noFocus} aria-label="Show on the map" title="show on the map" onClick={stop(() => props.onMap!(st))}>
+            ◎<span class="mr-act__l"> map</span>
+          </button>
+        )}
       </div>
     </div>
   )
@@ -217,6 +222,8 @@ export function StationList(props: {
   extra?: (i: number) => string
   /** The list nears its end: Discover fetches the next page of the search. */
   onNearEnd?: () => void
+  /** A "map" button in the selected Station's drawer (the phone's Discover: the map is not on screen beside the list). */
+  onMap?: (st: Station) => void
 }) {
   const { tab, stations } = props
   const n = stations.length
@@ -257,7 +264,7 @@ export function StationList(props: {
           const playing = st.uuid === playingId
           const live = playing && (npState === 'playing' || npState === 'loading' || npState === 'reconnecting')
           const detail =
-            i === exp ? <StationDetail st={st} fav={favs.has(st.uuid)} live={live} onPlay={() => playOrToggle(tab, stations, i)} /> : null
+            i === exp ? <StationDetail st={st} fav={favs.has(st.uuid)} live={live} onPlay={() => playOrToggle(tab, stations, i)} onMap={props.onMap} /> : null
           if (touch) {
             return (
               <>

@@ -130,3 +130,5 @@ html.kb-open .pp-dots, html.kb-open .pp-title, html.kb-open .pp-ctl, html.kb-ope
 /* The one solid accent button of the player. */
 .pp-btn--play { min-width: 72px; min-height: 64px; background: var(--accent); color: var(--on-accent, var(--bg)); }
 .pp-vol { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.st-openstream { display: inline-block; margin-top: 4px; padding: 0 1ch; color: var(--accent); border: 1px solid var(--accent); text-decoration: none; white-space: nowrap; }
+html.is-touch .st-openstream { min-height: 40px; line-height: 38px; padding: 0 14px; }

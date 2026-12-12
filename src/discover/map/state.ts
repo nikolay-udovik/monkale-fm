@@ -59,6 +59,21 @@ export const filtersOpen = signal(false)
 export const mapOpen = computed(() => !searching.value)
 /** Phone layout: which of the two Discover views is showing (List | Map). */
 export const mobilePane = signal<'list' | 'map' | 'chat'>('list')
+
+/** Phone: the map shows this Station (selected, zoomed to its region). The list is the page; the map is one tap away. */
+export function showOnMap(st: { uuid: string; geo?: { lat: number; lon: number } | null }): void {
+  if (!st.geo) return
+  selectedUuid.value = st.uuid
+  const v = mapView.peek()
+  moveTo({ ...v, zoom: Math.max(v.zoom, 6), lat: st.geo.lat, lon: st.geo.lon })
+  mobilePane.value = 'map'
+}
+
+/** Phone: back from the map or a chat to the list. From the map, the world view comes back, so the list is the results again. */
+export function backToList(): void {
+  if (mobilePane.peek() === 'map') resetView()
+  mobilePane.value = 'list'
+}
 export type Region = 'query' | 'list' | 'map' | 'filters' | 'chat'
 /** True while the query input has the keyboard. Otherwise the shell's `searchFocus` says which pane does. */
 export const queryFocus = signal(false)

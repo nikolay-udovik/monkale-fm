@@ -21,6 +21,8 @@ import { SearchBar } from './SearchBar'
 import { listHeader } from './map/inview'
 import {
   toggleFilters,
+  showOnMap,
+  backToList,
   discoverList,
   discoverRegion,
   discoverView,
@@ -307,6 +309,21 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
         </span>
         {meta && <span class="dc-live__meta tone-muted">{meta}</span>}
         <span class="dc-live__count tone-accent2">◆ {g.listeners.length} listening</span>
+        {mobile.value && chatPanelsOn.value && (
+          // Phone: this Station's chat over the whole page (a back button returns to the list).
+          <button
+            class="mr-act dc-live__chat"
+            tabIndex={-1}
+            onMouseDown={noFocus}
+            onClick={(e) => {
+              e.stopPropagation()
+              setCursor('discover', props.i)
+              mobilePane.value = 'chat'
+            }}
+          >
+            chat{chatUnread(g.stationUuid) > 0 ? ` ${chatUnread(g.stationUuid)}` : ''}
+          </button>
+        )}
         {g.mine ? (
           <span class="dc-live__now tone-accent2" title="You are playing this Station">
             playing
@@ -408,7 +425,6 @@ function LiveChat() {
   const room = { uuid: g.stationUuid, name: g.stationName }
   return (
     <div class="dc-chat" onFocusIn={() => setRegion('chat')} onMouseDown={() => setRegion('chat')}>
-      {mobile.value && <div class="mr-soc__room-title">{room.name.trim() || 'Station'}</div>}
       <WhoIsHerePanel station={room} />
       <StationRoomPanel station={room} />
     </div>
@@ -427,36 +443,30 @@ function useLivePeek(): void {
   useEffect(() => () => peekRoom(null), [])
 }
 
-function Segmented() {
+/**
+ * Phone: the list is the page, with no List | Map | Chat switch. Over the list: the filters button (search) or the Live status.
+ * Over the map or a chat (opened from a Station's map button or a live Station's chat button): a way back to the list.
+ */
+function MobileBar() {
   const pane = mobilePane.value
   const live = liveNowOn.value
-  const chat = live && chatPanelsOn.value
-  const unread = chatUnread(selectedLiveGroup.value?.stationUuid)
+  if (pane !== 'list') {
+    const g = selectedLiveGroup.value
+    return (
+      <div class="dc-mbar">
+        <button class="mr-btn dc-mbar__back" onClick={backToList}>
+          ‹ list
+        </button>
+        <span class="dc-mbar__title">{pane === 'chat' ? `chat · ${g?.stationName.trim() || 'Station'}` : 'map'}</span>
+      </div>
+    )
+  }
+  if (live) return settings.value.socialEnabled ? <div class="dc-mbar">{<LiveStatus />}</div> : null
   return (
-    <div class="dc-seg">
-      <div class="dc-seg__ctl" role="tablist" aria-label="Discover pane">
-        <button role="tab" aria-selected={pane === 'list'} class={pane === 'list' ? 'is-on' : ''} onClick={() => (mobilePane.value = 'list')}>
-          List
-        </button>
-        <button role="tab" aria-selected={pane === 'map'} class={pane === 'map' ? 'is-on' : ''} onClick={() => (mobilePane.value = 'map')}>
-          Map
-        </button>
-        {chat && (
-          <button role="tab" aria-selected={pane === 'chat'} class={pane === 'chat' ? 'is-on' : ''} onClick={() => (mobilePane.value = 'chat')}>
-            Chat {unread > 0 && <span class="tone-warn">{unread}</span>}
-          </button>
-        )}
-      </div>
-      <div class="dc-seg__row">
-        {/* No list header on a phone: the count, "in view · 6×" and the rest read as noise beside List | Map (close matches show
-            in the search line). */}
-        {pane === 'list' && live && settings.value.socialEnabled && <LiveStatus />}
-        {!live && pane === 'list' && (
-          <button class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
-            filters
-          </button>
-        )}
-      </div>
+    <div class="dc-mbar dc-mbar--end">
+      <button class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
+        filters
+      </button>
     </div>
   )
 }
@@ -504,7 +514,7 @@ function MobileDiscover() {
     <div class="dc dc--m">
       <DiscoverSubTabs />
       {!live && <SearchBar />}
-      <Segmented />
+      <MobileBar />
       <div class="dc-mpane">
         {chat && pane === 'chat' ? (
           <LiveChat />
@@ -520,6 +530,7 @@ function MobileDiscover() {
             stations={list}
             empty={inview ? 'No Stations in view. Open the Map, zoom in on a city, or pan.' : 'No Stations. Type a search above, e.g. jazz or near:Berlin.'}
             onNearEnd={inview ? undefined : nextPage}
+            onMap={showOnMap}
           />
         )}
       </div>

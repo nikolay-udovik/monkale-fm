@@ -183,7 +183,7 @@ describe('liveGroups with ourselves (pure)', () => {
   })
 
   it('the note for a Listener with no group of theirs', () => {
-    expect(liveSelfNote(me(null), false)).toBe('you · not playing · play a Station to appear here')
+    expect(liveSelfNote(me(null), false)).toBeNull() // not playing: no line
     expect(liveSelfNote(me(null), true)).toContain('private Station')
     expect(liveSelfNote(me('jazz'), false)).toBeNull()
     expect(liveSelfNote(null, false)).toBeNull()

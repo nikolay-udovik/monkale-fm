@@ -44,10 +44,13 @@ export function liveGroups(list: readonly ListenerPresence[], muted: ReadonlySet
   return [mine, ...groups.filter((_, j) => j !== i)]
 }
 
-/** The line of the Live list for us when we are not in a group: nothing plays, or the Station is private. Null when we are in one. */
+/**
+ * The line of the Live list for us when we are not in a group: only while the Station we play is private (so it is not
+ * announced). Nothing playing gets no line (user, 2026-12-12: it read as noise). Null when we are in a group.
+ */
 export function liveSelfNote(me: LiveSelf | null, privateStation: boolean): string | null {
   if (!me || me.station) return null
-  return privateStation ? 'you · playing a private Station · it is not announced' : 'you · not playing · play a Station to appear here'
+  return privateStation ? 'you · playing a private Station · it is not announced' : null
 }
 
 /** `only you here right now · share this Station` for a group that holds nobody else. */

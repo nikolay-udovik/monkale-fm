@@ -123,17 +123,17 @@ describe('Discover Live: you are in it', () => {
     expect(root.querySelector('.dc-chatbox .mr-soc__who')!.textContent).toContain('(you)')
   })
 
-  it('nobody else, not playing: `you · not playing · play a Station to appear here`', () => {
+  it('nobody else, not playing: no line about us, only the empty list', () => {
     open()
     expect(rows().length).toBe(0)
-    expect(root.querySelector('.dc-live__note')!.textContent).toBe('you · not playing · play a Station to appear here')
+    expect(root.querySelector('.dc-live__note')).toBeNull()
   })
 
-  it('not playing with others on: the note sits above their groups', () => {
+  it('not playing with others on: their groups, no line about us', () => {
     listeners.value = [pres('aa', U2, 5)]
     open()
     expect(rows().length).toBe(1)
-    expect(root.querySelector('.dc-livelist .dc-live__note')!.textContent).toContain('not playing')
+    expect(root.querySelector('.dc-livelist .dc-live__note')).toBeNull()
   })
 
   it('a paused Station still counts; a stopped one does not', () => {
