@@ -16,6 +16,7 @@ import { toggleFavorite } from '../ui/actions'
 import { feelLucky, luckyBusy } from '../discover'
 import { LiveStrip } from '../ui/PbarLive'
 import { VolumeBar } from '../ui/VolumeControl'
+import { GLYPH } from '../ui/glyphs'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, stationFacts, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import './station.css'
@@ -538,13 +539,13 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
         </div>
         <div class="pp-ctl">
           <button class="pp-btn" aria-label="Previous Station" disabled={props.preview} onClick={prev}>
-            ⏮
+            {GLYPH.prev}
           </button>
           <button class="pp-btn pp-btn--play" aria-label={playing ? 'Pause' : 'Play'} onClick={() => void play()}>
-            {playing ? '❚❚' : '▶'}
+            {playing ? GLYPH.pause : GLYPH.play}
           </button>
           <button class="pp-btn" aria-label="Next Station" disabled={props.preview} onClick={next}>
-            ⏭
+            {GLYPH.next}
           </button>
         </div>
         <div class="pp-vol">

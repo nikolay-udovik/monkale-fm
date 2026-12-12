@@ -14,6 +14,7 @@ import { gotoTab, toggleFavorite } from './actions'
 import { mobile, touch } from './mobile'
 import { CoverArt, trackSeed } from '../extras'
 import { LiveStrip, Marquee } from './PbarLive'
+import { GLYPH } from './glyphs'
 import { reducedMotion } from './pbarMotion'
 
 /** "Artist — Track", else the raw stream title, else ''. */
@@ -111,13 +112,13 @@ export function PlayerBar() {
     <div class="mr-pbar" role="region" aria-label="Player">
       <span class="mr-pbar__ctl">
         <Btn label={playing ? 'Pause' : 'Play'} title={playing ? 'pause' : 'play'} hint="Space" disabled={!st} onClick={togglePause} class={`mr-pb--play${np.state === 'loading' ? ' is-busy' : ''}`}>
-          {playing ? '❚❚' : '▶'}
+          {playing ? GLYPH.pause : GLYPH.play}
         </Btn>
         <Btn label="Previous Station" title="previous Station" hint="p" disabled={!st} onClick={prev}>
-          ⏮
+          {GLYPH.prev}
         </Btn>
         <Btn label="Next Station" title="next Station" hint="n" disabled={!st} onClick={next}>
-          ⏭
+          {GLYPH.next}
         </Btn>
       </span>
       <button class="mr-pbar__main" tabIndex={-1} onMouseDown={noFocus} aria-label="Open the Station page" title="open the Station page" onClick={() => gotoTab('station')}>

@@ -22,6 +22,9 @@ button:not(:disabled):focus-visible * { color: inherit; }
 }
 button, input, select, textarea { font: inherit; border-radius: 0; }
 input, textarea { caret-color: var(--accent); caret-shape: block; } /* block cursor, like a terminal */
+/* Player and list control glyphs (▶ ♥ ⤴ ✖ ⚠ …) as text, not colour emoji, where the browser supports it (iOS drew them as
+   emoji). Only these controls: the chat's emoji picker and messages keep their emoji. */
+.mr-pb, .pp-btn, .pp-act, .mr-act, .mr-row__play, .mr-row__fav, .c-play, .c-fav, .c-warn { font-variant-emoji: text; }
 img, canvas, svg { border-radius: 0; }
 
 .tone-muted { color: var(--muted); } .tone-accent { color: var(--accent); } .tone-accent2 { color: var(--accent2); }

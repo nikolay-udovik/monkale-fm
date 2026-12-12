@@ -12,6 +12,7 @@ import { compact, kbps } from './format'
 import { homepageUrl, openHomepageOf, queueSourceFor, toggleFavorite } from './actions'
 import { touch as touchUi } from './mobile'
 import { viewRows } from './state'
+import { GLYPH } from './glyphs'
 
 /** The marker in the play column. Only the Station that is actually being played gets one; selection is drawn separately. */
 export const PLAY_MARK: Record<PlayState, string> = { idle: '', loading: '…', playing: '▶', paused: '❚', reconnecting: '↻', error: '✖' }
@@ -85,7 +86,7 @@ function TouchRow(props: {
           props.onPlay()
         }}
       >
-        {live ? '❚❚' : '▶'}
+        {live ? GLYPH.pause : GLYPH.play}
       </button>
       <span class="mr-row__text">
         <NameCell st={st} />

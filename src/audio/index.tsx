@@ -4,9 +4,11 @@ import { activeTab, eq, nowPlaying, settings, vizFullscreen } from '../core/stor
 import { applyVolume, refreshTitles, syncPath } from './engine'
 import { applyEqToGraph } from './eq'
 import { ensureGraph, getGraph, type StereoTap } from './graph'
+import { startSilenceWatch } from './silence'
 import { initMediaSession } from './mediasession'
 export { EqView, eqOnKey, eqLabel } from './EqView'
 export { EqSheet, eqSheetOpen } from './EqSheet'
+export { noAudioData } from './silence'
 
 export { playStation, togglePause, pause, resume, stop, next, prev, setVolume, toggleMute } from './engine'
 export { playFailures, failureFor, failureTitle, markPlayFailure, clearPlayFailure, type PlayFailure } from './failures'
@@ -58,6 +60,7 @@ let inited = false
 
 /** Boot hook: wire store effects (volume, eq, media session). Call once. */
 export function initAudio(): void {
+  startSilenceWatch()
   if (inited) return
   inited = true
   effect(() => {
