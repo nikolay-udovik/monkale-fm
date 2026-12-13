@@ -604,9 +604,16 @@ export function initSocial(): void {
     })
   })
   effect(() => {
-    const pk = account.value?.pubkey
+    const a = account.value
     untracked(() => {
-      if (current && pk && pk !== current.signer.pubkey) void restartSession()
+      if (!current || !a) return
+      if (a.pubkey !== current.signer.pubkey) return void restartSession()
+      // A new name (same key): the session signs with the new one from now on, and says so at once, so the others see it
+      // without waiting for the next Presence refresh (the session had kept the name it started with).
+      if ((a.nick ?? '') !== (current.signer.nick ?? '')) {
+        current.signer = getSigner()
+        if (current.announced) scheduleAnnounce(true)
+      }
     })
   })
 }

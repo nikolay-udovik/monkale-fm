@@ -309,30 +309,32 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
         </span>
         {meta && <span class="dc-live__meta tone-muted">{meta}</span>}
         <span class="dc-live__count tone-accent2">◆ {g.listeners.length} listening</span>
-        {mobile.value && chatPanelsOn.value && (
-          // Phone: this Station's chat over the whole page (a back button returns to the list).
-          <button
-            class="mr-act dc-live__chat"
-            tabIndex={-1}
-            onMouseDown={noFocus}
-            onClick={(e) => {
-              e.stopPropagation()
-              setCursor('discover', props.i)
-              mobilePane.value = 'chat'
-            }}
-          >
-            chat{chatUnread(g.stationUuid) > 0 ? ` ${chatUnread(g.stationUuid)}` : ''}
-          </button>
-        )}
-        {g.mine ? (
-          <span class="dc-live__now tone-accent2" title="You are playing this Station">
-            playing
-          </span>
-        ) : (
-          <button class="mr-act is-primary" tabIndex={-1} onMouseDown={noFocus} data-key={props.sel ? 'Enter' : undefined} title="Join: tune to this Station" onClick={(e) => (e.stopPropagation(), join(g))}>
-            ▶ Join
-          </button>
-        )}
+        <span class="dc-live__acts">
+          {mobile.value && chatPanelsOn.value && (
+            // Phone: this Station's chat over the whole page (a back button returns to the list).
+            <button
+              class="mr-act dc-live__chat"
+              tabIndex={-1}
+              onMouseDown={noFocus}
+              onClick={(e) => {
+                e.stopPropagation()
+                setCursor('discover', props.i)
+                mobilePane.value = 'chat'
+              }}
+            >
+              chat{chatUnread(g.stationUuid) > 0 ? ` ${chatUnread(g.stationUuid)}` : ''}
+            </button>
+          )}
+          {g.mine ? (
+            <span class="dc-live__now tone-accent2" title="You are playing this Station">
+              playing
+            </span>
+          ) : (
+            <button class="mr-act is-primary" tabIndex={-1} onMouseDown={noFocus} data-key={props.sel ? 'Enter' : undefined} title="Join: tune to this Station" onClick={(e) => (e.stopPropagation(), join(g))}>
+              ▶ Join
+            </button>
+          )}
+        </span>
       </span>
       <span class="dc-live__who">
         {shown.map((l) =>

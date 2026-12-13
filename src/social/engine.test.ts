@@ -28,7 +28,7 @@ vi.mock('../api', () => ({ stationsByUuid: vi.fn(async () => []) }))
 import { DEFAULT_SETTINGS, account, listeners, mutes, nowPlaying, roomMessages, settings, socialState } from '../core/store'
 import type { Station } from '../core/types'
 import { logEntries } from '../core/log'
-import { initAccount } from './account'
+import { initAccount, setNick } from './account'
 import { CONSENT_KEY, initSocial, mutePubkey, roomStats, sendRoomMessage, setSocialEnabled } from './engine'
 import { consentRequest } from './modals'
 import { roomUrl } from './nostr-events'
@@ -191,6 +191,16 @@ describe('Social mode lifecycle', () => {
     expect(h.fake.publishRoom).toHaveBeenLastCalledWith(UUID, '', 'bonjour', 'FR')
     await vi.advanceTimersByTimeAsync(2100)
     settings.value = { ...settings.value, listenerCountry: 'auto' }
+  })
+
+  it('a new name is announced at once, and the session signs with it from then on', async () => {
+    h.fake.publishPresence.mockClear()
+    setNick('NewName')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(h.fake.publishPresence).toHaveBeenCalledTimes(1)
+    expect(h.fake.publishPresence.mock.calls[0]).toMatchObject([{ stationUuid: UUID }, { pubkey: account.value!.pubkey, nick: 'NewName' }])
+    setNick('')
+    await vi.advanceTimersByTimeAsync(10)
   })
 
   it('sends with a 2 s limit and refuses empty or long text', async () => {

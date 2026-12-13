@@ -116,6 +116,8 @@ export class PbarBars implements Job {
     if (this.src.frozen()) {
       if (this.frozenGen === this.gen) return
       this.frozenGen = this.gen
+      // Paused: the bars lie flat (one low step each), not a frozen picture of the last moment.
+      this.lv.fill(1)
       this.paint(true)
       return
     }
