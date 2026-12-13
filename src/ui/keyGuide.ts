@@ -50,7 +50,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'search'), g('Tab', 'complete'), g('↑/↓', 'history'), g('Esc', 'map')],
   // Library
-  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('m', 'map')],
+  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map')],
   // Station
   'station:panel': [g('a', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
   'station:eq': [g('h/l', 'band'), g('j/k', 'gain'), g('0', 'reset'), g('P', 'preset'), g('s', 'save as'), g('r/d', 'rename/delete'), g('x', 'export'), g('e', 'close')],

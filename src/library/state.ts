@@ -34,5 +34,27 @@ export function filterStations(filter: LibraryFilter, favs: readonly FavoriteEnt
   return filter === 'favorites' ? favs.map((f) => f.station) : hist.map((h) => h.station)
 }
 
-/** The Stations of the current filter, in row order. The shell's cursor keys walk this list. */
-export const libraryList = computed<Station[]>(() => filterStations(libraryFilter.value, favorites.value, history.value))
+/** Desktop: the text typed after `/` in the Library. It narrows the list shown; empty shows all. */
+export const libraryQuery = signal('')
+/** Desktop: the Library's filter box is open (after `/`, or while it holds text). */
+export const libraryFindOpen = signal(false)
+
+/**
+ * The Stations whose name, tags, country (name or code) or language contain every word of `q`, case and accents aside, in
+ * their order. Empty `q`: all of them. Pure.
+ */
+export function matchStations(list: readonly Station[], q: string): Station[] {
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const words = fold(q).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return list.slice()
+  return list.filter((st) => {
+    const hay = fold([st.name, st.tags.join(' '), st.country ?? '', st.countrycode ?? '', st.language ?? ''].join(' '))
+    return words.every((w) => hay.includes(w))
+  })
+}
+
+/** All the Stations of the current filter, unnarrowed (for the "n of m" count). */
+export const libraryAll = computed<Station[]>(() => filterStations(libraryFilter.value, favorites.value, history.value))
+
+/** The Stations of the current filter, narrowed by the typed text, in row order. The shell's cursor keys walk this list. */
+export const libraryList = computed<Station[]>(() => matchStations(libraryAll.value, libraryQuery.value))

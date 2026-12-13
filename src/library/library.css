@@ -13,3 +13,8 @@ html.is-touch .lib__box > .mr-box__head { display: none; }
 .lib__backup-btn:hover, .lib__backup-btn:focus-visible { background: var(--fg); color: var(--bg); text-decoration: none; }
 html.is-touch .lib__backup { padding: 6px 14px; }
 html.is-touch .lib__backup-btn { min-height: 44px; padding: 0 1ch; }
+/* Desktop: the filter box over the list after `/`, like the query line on Discover. */
+.lib__find { flex: none; display: flex; align-items: center; gap: 1ch; padding: 0.15em 1ch; margin: 0 0 0.3em; border: 1px solid var(--accent); }
+.lib__find input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; padding: 0; caret-color: var(--accent); }
+.lib__find input::placeholder { color: var(--muted); }
+.lib__find input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }

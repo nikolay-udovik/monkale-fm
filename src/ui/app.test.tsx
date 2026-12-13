@@ -168,8 +168,8 @@ describe('App shell', () => {
     expect(activeTab.value).toBe('settings')
   })
 
-  it('/ jumps to Discover and bumps focusQuery', () => {
-    activeTab.value = 'library'
+  it('/ jumps to Discover and bumps focusQuery (from any page but the Library, where it filters the list)', () => {
+    activeTab.value = 'station'
     mount()
     const n = focusQuery.value
     press('/')
@@ -523,7 +523,7 @@ describe('App shell', () => {
   })
 
   it('one / from another page opens Discover and focuses the search input (bug: it took two)', () => {
-    activeTab.value = 'library'
+    activeTab.value = 'station'
     mount()
     press('/')
     expect(activeTab.value).toBe('discover')

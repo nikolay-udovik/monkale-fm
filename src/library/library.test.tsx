@@ -4,7 +4,8 @@ import { act } from 'preact/test-utils'
 import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, history, listeners, nowPlaying, results, settings } from '../core/store'
 import type { Station } from '../core/types'
 
-import { LIBRARY_FILTERS, defaultFilter, defaultPage, filterStations, libraryFilter, libraryList, stepFilter } from './state'
+import { LIBRARY_FILTERS, defaultFilter, defaultPage, filterStations, libraryFilter, libraryFindOpen, libraryList, libraryQuery, matchStations, stepFilter } from './state'
+import { libraryTab } from '.'
 import { LibraryView } from './LibraryView'
 import { dispatchKey } from '../ui/keymap'
 
@@ -110,5 +111,35 @@ describe('Library page', () => {
     favorites.value = []
     act(() => render(<LibraryView />, root))
     expect(root.textContent).toContain('No Favorites yet')
+  })
+})
+
+describe('filtering the Library (/ on desktop)', () => {
+  it('matchStations: every word in the name, tags, country or language, case and accents aside', () => {
+    const a = { uuid: 'a', name: 'Café Jazz', url: 'https://a', tags: ['lounge'], country: 'France', countrycode: 'FR', language: 'french' } as Station
+    const b = { uuid: 'b', name: 'Rock Antenne', url: 'https://b', tags: ['rock'], country: 'Germany', countrycode: 'DE' } as Station
+    expect(matchStations([a, b], 'cafe').map((s) => s.uuid)).toEqual(['a'])
+    expect(matchStations([a, b], 'lounge fr').map((s) => s.uuid)).toEqual(['a'])
+    expect(matchStations([a, b], 'germany rock').map((s) => s.uuid)).toEqual(['b'])
+    expect(matchStations([a, b], '  ').map((s) => s.uuid)).toEqual(['a', 'b'])
+    expect(matchStations([a, b], 'nothing')).toEqual([])
+  })
+
+  it('/ in the Library opens its filter (it does not jump to Discover), and the list narrows', () => {
+    activeTab.value = 'library'
+    libraryQuery.value = ''
+    libraryFindOpen.value = false
+    favorites.value = [
+      { station: { uuid: 'x1', name: 'Jazz One', url: 'https://x1', tags: [] } as Station, addedAt: 1 },
+      { station: { uuid: 'x2', name: 'Metal Two', url: 'https://x2', tags: [] } as Station, addedAt: 2 },
+    ]
+    libraryFilter.value = 'favorites'
+    expect(libraryTab.onKey!({ key: '/', ctrl: false, shift: false, alt: false, meta: false, count: 1 })).toBe(true)
+    expect(activeTab.value).toBe('library')
+    expect(libraryFindOpen.value).toBe(true)
+    libraryQuery.value = 'metal'
+    expect(libraryList.value.map((s) => s.uuid)).toEqual(['x2'])
+    libraryQuery.value = ''
+    libraryFindOpen.value = false
   })
 })
