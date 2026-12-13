@@ -72,13 +72,10 @@ describe('full screen: saving the Visualizer as the default', () => {
 
 describe('full-screen Visualizer', () => {
   const title = () => root.querySelector('.mr-box__title')!
-  it('names the mode in the title as one control line, [v] first, and lists every mode, panel first', () => {
+  it('names the mode in the title as one control line, [v] first; no separate mode list (the title picks the mode)', () => {
     expect(title().textContent).toBe('[v] Visualizer · ‹ panel › · ★ default · ⟳ auto off')
     expect(title().querySelector('[data-winkey]')!.getAttribute('data-winkey')).toBe('v')
-    const modes = [...root.querySelectorAll('.viz-mode[aria-pressed]')].map((b) => b.textContent!.replace('▶', '').trim())
-    expect(modes).toEqual([...VIZ_IDS]) // label = id for every mode
-    expect(modes[0]).toBe('panel')
-    expect(root.querySelector('.viz-mode.is-current')!.textContent).toContain('panel')
+    expect(root.querySelector('.viz-modes, .viz-mode')).toBeNull()
     expect(root.querySelector('.viz-canvas')).not.toBeNull() // the panel is one canvas, like any mode
   })
 
@@ -119,11 +116,14 @@ describe('full-screen Visualizer', () => {
     expect(root.textContent).not.toMatch(/show: /)
   })
 
-  it('picking a mode in the list sets it', () => {
-    const pick = [...root.querySelectorAll('.viz-mode[aria-pressed]')].find((b) => b.textContent!.includes('scope')) as HTMLButtonElement
-    act(() => pick.click())
-    expect(settings.value.vizMode).toBe('scope')
-    expect(root.querySelectorAll('.viz-fs__side .mr-box').length).toBe(3) // Social off: a show mode adds the Level meter to the card and the list, no Room
+  it('the side column: the Now Playing card, and the waveform and Level meter for a show mode; no Room with Social off', () => {
+    expect(root.querySelector('.viz-fs__wave')).toBeNull() // the Panel already draws both
+    act(() => void (settings.value = { ...settings.value, vizMode: 'scope' }))
+    expect(root.querySelectorAll('.viz-fs__side .mr-box').length).toBe(3)
+    expect(root.querySelector('.viz-fs__side .viz-fs__wave canvas')).not.toBeNull()
+    act(() => void (settings.value = { ...settings.value, vizMode: 'oscillo' }))
+    expect(root.querySelector('.viz-fs__wave')).toBeNull() // the big box is the waveform already
+    expect(root.querySelector('.viz-fs__side')!.classList.contains('has-room')).toBe(false)
   })
 })
 

@@ -1,6 +1,7 @@
 // Full-screen Visualizer (key `f`, or the player-bar button): the big Visualizer and, beside it, a side column with the
-// now-playing card (cover, Station, track, actions), the Station Room and the mode list, over the whole app. `h` hides the
-// column to leave the Visualizer alone. The active wallpaper shows behind it (spec §22). Uses the browser Fullscreen API when allowed.
+// now-playing card (cover, Station, track, actions), the Level meter and, with Social mode on, a wide Station Room, over the
+// whole app. The mode is picked in the title (‹ › v/V). `h` hides the column to leave the Visualizer alone. The active
+// wallpaper shows behind it (spec §22). Uses the browser Fullscreen API when allowed.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AccessBadge, Box, WinKey } from '../ui/kit'
 import { CoverView } from '../extras'
@@ -18,7 +19,7 @@ import { isTap, swipeDir } from '../ui/gestures'
 import { Icon } from '../ui/Icon'
 import { isRecording, next, prev, togglePause, toggleRecording } from '../audio'
 import { favorites, isFavorite, nowPlaying, setStatus, settings, vizFullscreen } from '../core/store'
-import type { KeyInput, Station, VizMode } from '../core/types'
+import type { KeyInput, Station } from '../core/types'
 import { PANEL_ID, VIZ } from './modes'
 import { formatElapsed } from '../core/util'
 import './viz.css'
@@ -200,31 +201,8 @@ export function fsOnKey(k: KeyInput): boolean {
   return roomOnKey(k)
 }
 
-function ModeList() {
-  const cur = settings.value.vizMode
-  const auto = settings.value.vizAutoCycle
-  const pick = (m: VizMode) => {
-    settings.value = { ...settings.peek(), vizMode: m }
-  }
-  return (
-    <Box title="Mode">
-      <div class="viz-modes" data-key="v/V">
-        {VIZ.map(({ id: m, label, description }) => (
-          <button key={m} class={`viz-mode${m === cur ? ' is-current' : ''}`} onClick={() => pick(m)} aria-pressed={m === cur} title={description}>
-            <span>{m === cur ? '▶' : ' '}</span>
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-      <div class="viz-modes__foot">
-        <button class="viz-mode" data-key="c" onClick={toggleAutoCycle} title="toggle auto-cycle">
-          <span>auto-cycle</span>
-          <span class={auto ? 'tone-accent2' : 'tone-muted'}>{auto ? 'ON · 20s' : 'OFF'}</span>
-        </button>
-      </div>
-    </Box>
-  )
-}
+/** The side column's waveform: the oscilloscope, one column per text cell. */
+const WAVE_MODE = 'oscillo'
 
 const CONTROLS_MS = 5000
 
@@ -350,15 +328,20 @@ export function VizFullscreen() {
         </Box>
       </div>
       {side && (
-        <div class="viz-fs__side">
+        <div class={`viz-fs__side${chatPanelsOn.value ? ' has-room' : ''}`}>
           <NowPlayingCard />
           {chatPanelsOn.value && <RoomCard />}
+          {/* A show mode in the big box: the side adds the waveform and the level, so the column reads like the Panel. */}
+          {!panel && mode !== WAVE_MODE && (
+            <Box title="Waveform">
+              <VizCanvas class="viz-fs__wave" mode={WAVE_MODE} mini hint={false} />
+            </Box>
+          )}
           {!panel && (
             <Box title="Level" right="RMS / peak">
               <VuCanvas />
             </Box>
           )}
-          <ModeList />
         </div>
       )}
     </div>

@@ -108,7 +108,7 @@ html:not(.is-touch) ::-webkit-scrollbar-corner { background: var(--bg); }
 .dc-sug.is-sel, .dc-fcol__toggle.is-sel, .dc-frow.is-sel, .dc-live.is-sel, html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on,
 .mr-soc__row.is-sel, html.is-touch .mr-soc__row.is-sel, .mr-soc__msg.is-sel, .mr-soc__sugg-row.is-sel, .mr-emo__tab.is-sel, .mr-emo__cell.is-sel,
 .mr-cpick__item.is-sel, .mr-row.is-sel, .mr-facet.is-sel, .mr-settings__nav.is-focused .mr-snav.is-sel, .mr-set.is-sel, .mr-mode.mode-insert,
-.mr-pal.is-sel, .mr-subtab.is-on, .mr-bnav__btn.is-active, .viz-mode.is-current {
+.mr-pal.is-sel, .mr-subtab.is-on, .mr-bnav__btn.is-active {
   --accent: var(--bg); --accent2: var(--bg); --muted: var(--bg); --warn: var(--bg); --error: var(--bg); --border: var(--bg);
 }
 /* Where a touch layout drops the fill of a selection, its children take the page's colours again. */

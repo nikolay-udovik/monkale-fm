@@ -12,6 +12,10 @@
 .viz-fs__side > .mr-box { flex: none; }
 /* The room takes the spare height but never less than 29em: its log scrolls inside, the column scrolls on a short window. */
 .viz-fs__side > .viz-roombox { flex: 1 0 29em; min-height: 29em; }
+/* Social mode on: the side column is mostly the chat, so it is wider (the mode is picked in the title: ‹ › v/V). */
+/* The side waveform: four text rows. */
+.viz-fs__side .viz-fs__wave { height: calc(var(--fs) * var(--lh) * 4); flex: none; }
+.viz-fs__side.has-room { flex-basis: 62ch; width: 62ch; max-width: 45%; }
 .viz-roombox .mr-box__body { gap: 0.6em; }
 .viz-roombox .mr-soc__here { max-height: 9em; overflow-y: auto; }
 .viz-roombox .mr-soc__room { min-height: 15em; }
@@ -42,10 +46,6 @@
 .viz-np__act.is-on.tone-error { border-color: var(--error); color: var(--error); }
 .viz-np__time { color: var(--fg); font-variant-numeric: tabular-nums; }
 
-.viz-modes { display: flex; flex-direction: column; }
-.viz-mode { font: inherit; text-align: left; background: transparent; border: 0; padding: 0 1ch; color: var(--muted); cursor: pointer; display: flex; gap: 1ch; }
-.viz-mode.is-current { background: var(--fg); color: var(--bg); }
-.viz-modes__foot { margin-top: 0.4em; color: var(--muted); display: flex; justify-content: space-between; gap: 1ch; }
 
 /* ---------- Visualizer panel (Station page, full screen) ---------- */
 .viz-panel { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; height: 100%; }

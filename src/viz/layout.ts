@@ -1,9 +1,9 @@
-// Full-screen layout state: whether the side column (now playing, Station Room, mode list) is shown. `panel` is an ordinary
+// Full-screen layout state: whether the side column (now playing, Station Room, Level meter) is shown. `panel` is an ordinary
 // Visualizer mode (first in the registry and the default), so there is no panel/show split any more. Spec §29.
 import { signal } from '@preact/signals'
 import { kv } from '../core/storage'
 
-/** Full screen: is the side column (now playing, Station Room, mode list) shown? Remembered across reloads; shown by default. */
+/** Full screen: is the side column (now playing, Station Room, Level meter) shown? Remembered across reloads; shown by default. */
 export const FS_SIDE_KEY = 'mr:v1:fs-side'
 
 function loadSide(): boolean {
