@@ -113,6 +113,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['x'], 'remove a relay or mute'],
       [['Esc'], 'back to the section list'],
       [['w', 'G'], 'Diagnostics (Log): follow on or off, jump to the end'],
+      [['y'], 'Diagnostics (Log): copy the whole log, to paste into a message ([ copy log ])'],
     ],
   },
   {

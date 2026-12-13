@@ -59,7 +59,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   // Settings
   'settings:nav': [g('j/k', 'section'), g('Enter', 'open')],
   'settings:section': [g('j/k', 'row'), g('h/l', 'change'), g('Enter', 'toggle'), g('x', 'remove'), g('Esc', 'close')],
-  'settings:log': [g('j/k', 'scroll'), g('w', 'follow'), g('G', 'end'), g('Esc', 'close')],
+  'settings:log': [g('j/k', 'scroll'), g('w', 'follow'), g('y', 'copy'), g('G', 'end'), g('Esc', 'close')],
   'settings:edit': [g('Enter', 'save'), g('Esc', 'leave')],
   // everywhere
   command: [g('Enter', 'run'), g('Tab', 'complete'), g('↑/↓', 'history'), g('Esc', 'cancel')],

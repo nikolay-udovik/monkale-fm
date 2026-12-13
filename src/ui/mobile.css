@@ -158,6 +158,10 @@ html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
 .dc-mbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 8px; min-height: 44px; min-width: 0; white-space: nowrap; }
 .dc-mbar--end { justify-content: flex-end; }
 .dc-mbar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The Live status in the bar: the text gives way (ellipsis), the refresh button stays whole. */
+.dc-mbar .dc-livestat { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: visible; }
+.dc-mbar .dc-livestat__t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-mbar .dc-livestat__b { flex: none; }
 .dc-mbar__title { color: var(--accent); text-transform: uppercase; }
 html.is-mobile .dc-srcs { gap: 4px; }
 html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); }

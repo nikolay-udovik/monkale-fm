@@ -422,10 +422,10 @@ function Presets() {
                 {cur && modified ? '*' : ''}
               </span>
             </button>
-            <button class="eq-mini" onClick={() => (renaming.value = p.name)} title={`rename ${p.name} (r)`} aria-label={`rename ${p.name}`}>
+            <button class="eq-mini" data-key={cur ? 'r' : undefined} onClick={() => (renaming.value = p.name)} title={`rename ${p.name} (r)`} aria-label={`rename ${p.name}`}>
               [r]
             </button>
-            <button class="eq-mini" onClick={() => removeProfile(p.name)} title={`delete ${p.name} (d)`} aria-label={`delete ${p.name}`}>
+            <button class="eq-mini" data-key={cur ? 'd' : undefined} onClick={() => removeProfile(p.name)} title={`delete ${p.name} (d)`} aria-label={`delete ${p.name}`}>
               [d]
             </button>
             <button class="eq-mini" onClick={() => exportProfiles(p.name)} title={`export ${p.name} as a file`} aria-label={`export ${p.name}`}>
@@ -449,11 +449,11 @@ function Presets() {
             }
           }}
         />
-        <button class="eq-link" onClick={save}>
+        <button class="eq-link" data-key="s" onClick={save}>
           [ save ]
         </button>
       </div>
-      <button class="eq-link eq-export" onClick={() => exportProfiles()} disabled={profiles.length === 0} title="export every profile as one file (x)">
+      <button class="eq-link eq-export" data-key="x" onClick={() => exportProfiles()} disabled={profiles.length === 0} title="export every profile as one file (x)">
         <WinKey k="x" />
         export{profiles.length ? ` ${profiles.length}` : ''}
       </button>

@@ -264,6 +264,9 @@ export function dispatchKey(k: KeyInput): boolean {
 }
 
 /** `?`: show or hide the key labels (spec §28). Touch screens have no keys, so no labels. */
+/** Keys that only modify another (Shift for `?` among them): pressing one keeps the key labels on. */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'])
+
 export function toggleKeys(): void {
   keysShown.value = touch.value ? false : !keysShown.value
 }
@@ -505,6 +508,9 @@ function onKeyDown(e: KeyboardEvent): void {
     e.preventDefault()
     return
   }
+
+  // Any other key turns the key labels off and still does its job, so the status line and its messages come back at once.
+  if (keysShown.value && e.key !== '?' && !MODIFIER_KEYS.has(e.key)) keysShown.value = false
 
   const vd = altVolumeDelta({ key: e.key, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey })
   if (vd) {

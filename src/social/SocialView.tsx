@@ -146,7 +146,7 @@ export function WhoIsHerePanel(props: { station?: RoomRef }) {
                     setStatus(`muted ${p.label} (undo in Settings)`, 'ok')
                   }}
                 >
-                  mute
+                  [mute]
                 </button>
               )}
             </li>

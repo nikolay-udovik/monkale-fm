@@ -2,7 +2,8 @@
 import { signal } from '@preact/signals'
 import type { KeyInput, LogLevel } from '../core/types'
 import { logCounters, logEntries } from '../core/log'
-import { socialState } from '../core/store'
+import { setStatus, socialState } from '../core/store'
+import { copyText } from './actions'
 import { VirtualList, type VirtualHandle } from './VirtualList'
 import { hms } from './format'
 import { mobile } from './mobile'
@@ -15,6 +16,20 @@ const LEVEL_TONE: Record<LogLevel, string> = {
   info: 'tone-fg',
   warn: 'tone-warn',
   error: 'tone-error',
+}
+
+/** The whole log as plain text, one line per entry: what a Listener pastes into a bug report. */
+export function logText(): string {
+  return logEntries
+    .peek()
+    .map((e) => `${hms(e.at)} ${e.level.toUpperCase().padEnd(5)} ${e.source} ${e.text}${e.ms != null ? ` ${e.ms} ms` : ''}`)
+    .join('\n')
+}
+
+/** `y`: copy the log (yank, as in vim). */
+export function copyLog(): void {
+  const n = logEntries.peek().length
+  void copyText(logText()).then((ok) => setStatus(ok ? `log copied · ${n} lines` : 'could not copy the log', ok ? 'ok' : 'error'))
 }
 
 function Counters() {
@@ -36,6 +51,9 @@ function Counters() {
         relays <b>{s.connected}</b>/{s.total}
       </span>
       <span class="tone-muted">{logEntries.value.length} lines</span>
+      <button class="mr-btn tone-accent" data-key="y" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={copyLog} title="copy the whole log, to paste into a message">
+        copy log
+      </button>
       {!mobile.value && (
         <button class="mr-btn tone-muted" data-key="w" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => (follow.value = !follow.value)} title="keep the newest line in view">
           follow {follow.value ? 'on' : 'off'}
@@ -102,6 +120,9 @@ export function logOnKey(k: KeyInput): boolean {
     case 'w':
       follow.value = !follow.value
       if (follow.value) api.current?.toEnd()
+      return true
+    case 'y':
+      copyLog()
       return true
   }
   return false

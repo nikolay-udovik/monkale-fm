@@ -54,8 +54,9 @@
 .mr-soc__who-item { display: inline-flex; align-items: center; gap: 0.6ch; min-width: 0; }
 .mr-soc__btn { font: inherit; color: var(--accent); background: none; border: 1px solid var(--accent); padding: 0.3em 1.5ch; cursor: pointer; }
 .mr-soc__btn--wide { padding: 0.6em 2.5ch; }
-.mr-soc__mute { padding: 0 0.8ch; border-color: var(--border); color: var(--muted); visibility: hidden; }
-.mr-soc__who-item:hover .mr-soc__mute, .mr-soc__mute:focus-visible { visibility: visible; }
+/* [mute] beside each other Listener: always there, as terminal text (no box), dim until pointed at. */
+.mr-soc__btn.mr-soc__mute { padding: 0 0.3ch; border: 0; background: none; color: var(--muted); }
+@media (hover: hover) { .mr-soc__btn.mr-soc__mute:hover { color: var(--accent); background: none; text-decoration: underline; } }
 .mr-soc__send { font: inherit; background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 0 1.5ch; cursor: pointer; }
 .mr-soc__send:disabled { color: var(--muted); border-color: var(--border); cursor: default; }
 html.is-touch .mr-soc__mute { visibility: visible; min-height: 32px; }
