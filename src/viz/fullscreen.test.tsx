@@ -176,7 +176,7 @@ describe('full screen: now-playing card', () => {
 })
 
 describe('full screen: Station Room', () => {
-  it('Social on: who is here plus the Room under the card, titled [i] Station Room', () => {
+  it('Social on: who is here plus the Room, last in the column (under the card, the waveform and the level), titled [i] Station Room', () => {
     play()
     settings.value = { ...DEFAULT_SETTINGS, socialEnabled: true }
     redraw()
@@ -187,7 +187,7 @@ describe('full screen: Station Room', () => {
     expect(box.querySelector('.mr-soc__off')).toBeNull()
     const order = [...root.querySelectorAll('.viz-fs__side > .mr-box')].map((b) => b.className)
     expect(order[0]).toContain('viz-npbox')
-    expect(order[1]).toContain('viz-roombox')
+    expect(order[order.length - 1]).toContain('viz-roombox')
   })
 
   it('Social off: no Room box and no off card at all', () => {

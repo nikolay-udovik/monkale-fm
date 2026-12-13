@@ -1,7 +1,7 @@
 // Full-screen Visualizer (key `f`, or the player-bar button): the big Visualizer and, beside it, a side column with the
-// now-playing card (cover, Station, track, actions), the Level meter and, with Social mode on, a wide Station Room, over the
-// whole app. The mode is picked in the title (‹ › v/V). `h` hides the column to leave the Visualizer alone. The active
-// wallpaper shows behind it (spec §22). Uses the browser Fullscreen API when allowed.
+// now-playing card (cover, Station, track, actions), the waveform and Level meter, and with Social mode on a wide Station
+// Room below them, over the whole app. The mode is picked in the title (‹ › v/V). `h` hides the column to leave the
+// Visualizer alone. The active wallpaper shows behind it (spec §22). Uses the browser Fullscreen API when allowed.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AccessBadge, Box, WinKey } from '../ui/kit'
 import { CoverView } from '../extras'
@@ -330,7 +330,6 @@ export function VizFullscreen() {
       {side && (
         <div class={`viz-fs__side${chatPanelsOn.value ? ' has-room' : ''}`}>
           <NowPlayingCard />
-          {chatPanelsOn.value && <RoomCard />}
           {/* A show mode in the big box: the side adds the waveform and the level, so the column reads like the Panel. */}
           {!panel && mode !== WAVE_MODE && (
             <Box title="Waveform">
@@ -342,6 +341,8 @@ export function VizFullscreen() {
               <VuCanvas />
             </Box>
           )}
+          {/* Last: the chat takes the rest of the column's height. */}
+          {chatPanelsOn.value && <RoomCard />}
         </div>
       )}
     </div>

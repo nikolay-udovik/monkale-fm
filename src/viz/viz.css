@@ -8,7 +8,9 @@
 .viz-fs { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; gap: 1.5ch; padding: 1.2em 1.5ch 0.8em; }
 .viz-fs__main { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; }
 .viz-fs__main > .mr-box { flex: 1; }
-.viz-fs__side { flex: 0 0 46ch; width: 46ch; max-width: 40%; padding-top: 0.9em; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.2em; overflow-y: auto; overflow-x: hidden; }
+/* The column scrolls, so it leaves room above its first box for the title on the border (0.7em, as .mr-box__head), and is
+   pulled up by the same amount: its first frame lines up with the Visualizer's. */
+.viz-fs__side { flex: 0 0 46ch; width: 46ch; max-width: 40%; margin-top: -0.7em; padding-top: 0.7em; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 1.2em; overflow-y: auto; overflow-x: hidden; }
 .viz-fs__side > .mr-box { flex: none; }
 /* The room takes the spare height but never less than 29em: its log scrolls inside, the column scrolls on a short window. */
 .viz-fs__side > .viz-roombox { flex: 1 0 29em; min-height: 29em; }
@@ -25,7 +27,7 @@
 @media (max-width: 760px) {
   .viz-fs { flex-direction: column; overflow-y: auto; }
   .viz-fs__main { flex: 1 0 16em; }
-  .viz-fs__side { flex: 0 0 auto; width: auto; max-width: none; overflow: visible; }
+  .viz-fs__side { flex: 0 0 auto; width: auto; max-width: none; overflow: visible; margin-top: 0; }
 }
 
 .viz-fs .mr-box__right { text-transform: none; }
