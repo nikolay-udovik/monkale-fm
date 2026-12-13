@@ -42,6 +42,11 @@ export function AboutText() {
         .
       </p>
       <p>
+        <b>Browser limits.</b> monkale-fm is a PWA, a page served over https, so the browser's rules apply. Stations that stream only over http can't play inside the page: the ↗ open stream button plays them in a
+        new tab. The Visualizer, the EQ and recording need the Station's server to allow it (CORS); when it doesn't, the Station still plays, without them. On an iPhone, Safari gives no audio data for live
+        streams, so the Visualizer stays flat. Most Stations work fully.
+      </p>
+      <p>
         <b>Sources.</b> Album covers come from <Ext href={ITUNES_URL}>iTunes</Ext>, <Ext href={MUSICBRAINZ_URL}>MusicBrainz</Ext>, the <Ext href={COVER_ART_ARCHIVE_URL}>Cover Art Archive</Ext> and{' '}
         <Ext href={WIKIPEDIA_URL}>Wikipedia</Ext>. Switch them off in{' '}
         <button class="mr-readme__link" onClick={() => openSettingsSection('appearance')}>

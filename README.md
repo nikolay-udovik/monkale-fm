@@ -88,6 +88,16 @@ Same app, phone layout, bottom navigation. Install it from the browser menu (Add
 
 ![monkale-fm on a phone](docs/media/mobile.png)
 
+### Browser limits
+
+monkale-fm is a PWA: a web page served over https. That's what lets it open anywhere, even on a phone, but the browser brings its own rules too. My old CLI client didn't have these problems.
+
+- **http-only streams.** An https page isn't allowed to play an http stream (mixed content). For those stations the app shows an **↗ open stream** button that plays the stream in a new browser tab.
+- **CORS.** Visualizers, the EQ and recording need to read the audio itself, and the browser allows that only when the station's server says so. When it doesn't, the station still plays, just without them (`[AUDIO ONLY]`).
+- **iPhone.** Safari gives no audio data for live streams, so on an iPhone the visualizers stay flat even when the station allows it.
+
+I use the app every day and honestly it doesn't bother me much. The vast majority of stations work well. For the rare http one there's the button. Visualization and EQ are a bonus, not the point.
+
 ---
 
 ## Social (optional, off by default)
