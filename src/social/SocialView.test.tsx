@@ -6,7 +6,7 @@ vi.mock('../audio', () => ({ playStation: vi.fn(async () => {}) }))
 vi.mock('../api', () => ({ stationsByUuid: vi.fn(async () => []), stationsNear: vi.fn(async () => []) }))
 vi.mock('./nostr', () => ({ createNostrTransport: vi.fn() }))
 
-import { DEFAULT_SETTINGS, account, listeners, mutes, roomMessages, settings, socialState } from '../core/store'
+import { DEFAULT_SETTINGS, IDLE_NOW_PLAYING, account, listeners, mutes, nowPlaying, roomMessages, settings, socialState } from '../core/store'
 import { consentRequest } from './modals'
 import { peekRoom, roomStation, roomStats } from './engine'
 import { SocialModals } from './SocialModals'
@@ -173,7 +173,9 @@ describe('Station Room panels', () => {
     expect(exp.textContent).not.toContain('playing room line')
     expect(exp.textContent).toContain('No messages yet')
     expect(exp.querySelector('.mr-soc__here')?.textContent).toContain('2 Listeners')
-    expect(exp.querySelector<HTMLInputElement>('.mr-soc__input input')!.disabled).toBe(false)
+    // a peeked Room is read-only: Join in place of the input
+    expect(exp.querySelector('.mr-soc__input input')).toBeNull()
+    expect(exp.querySelector('.mr-soc__join button')?.textContent).toContain('Join')
     // the explicit Station is the playing one: it shows the playing Room
     render(null, exp)
     const same = mount(<StationRoomPanel station={{ uuid: PLAYING }} />)
@@ -181,6 +183,38 @@ describe('Station Room panels', () => {
     peekRoom(null)
     roomStation.value = null
     roomMessages.value = []
+    listeners.value = []
+  })
+
+  it('you: first in who is here and able to write only when listening to the Station (joined); no "you:" line', () => {
+    const PLAYING = '96062a7b-0601-11e8-ae97-52543be04c81'
+    const ME = 'a'.repeat(64)
+    settings.value = { ...DEFAULT_SETTINGS, socialEnabled: true }
+    socialState.value = { conn: 'online', connected: 4, total: 4 }
+    account.value = { pubkey: ME, label: 'NeonOtter' }
+    const st = { uuid: PLAYING, name: 'Jazz FM', url: 'https://x/s', tags: [] }
+    const at = Math.floor(Date.now() / 1000)
+    const base = { stationName: 'Jazz FM', stationUrl: 'u', at, expiresAt: at + 900, stationUuid: PLAYING }
+    listeners.value = [
+      { ...base, pubkey: PK, label: 'bob' },
+      { ...base, pubkey: ME, label: 'NeonOtter' },
+    ]
+    roomStation.value = { uuid: PLAYING, name: 'Jazz FM' }
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
+    const room = { uuid: PLAYING, name: 'Jazz FM' }
+    const on = mount(<><WhoIsHerePanel station={room} /><StationRoomPanel station={room} /></>)
+    expect(on.querySelector('.mr-soc__who-item')!.textContent).toContain('(you)')
+    expect(on.querySelector('.mr-soc__input input')).not.toBeNull()
+    expect(on.querySelector('.mr-soc__bar')!.textContent).not.toContain('you:')
+    render(null, on)
+    // Idle (not playing it): not joined. The Room reads, Join stands in for the input.
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'idle' }
+    const off = mount(<StationRoomPanel station={room} />)
+    expect(off.querySelector('.mr-soc__input input')).toBeNull()
+    expect(off.querySelector('.mr-soc__join')).not.toBeNull()
+    render(null, off)
+    nowPlaying.value = { ...IDLE_NOW_PLAYING }
+    roomStation.value = null
     listeners.value = []
   })
 

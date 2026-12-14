@@ -690,8 +690,11 @@ export async function setSocialEnabled(on: boolean): Promise<void> {
 export async function sendRoomMessage(text: string, uuid?: string): Promise<boolean> {
   const s = current
   const target = uuid ?? play.uuid
-  if (!s || !target || (target !== play.uuid && target !== peek.uuid)) {
-    setStatus('play a Station to open its Room', 'warn')
+  // Only the Room of the Station you are listening to takes your messages: a peeked Room (Discover's Live chat) is read-only.
+  const np = nowPlaying.peek()
+  const joined = !!target && target === play.uuid && np.station?.uuid === target && LISTENING_STATES.has(np.state)
+  if (!s || !joined) {
+    setStatus(target && target === peek.uuid ? 'join this Station to write in its Room' : 'play a Station to open its Room', 'warn')
     return false
   }
   const out = prepareOutgoing(text)

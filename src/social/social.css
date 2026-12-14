@@ -106,3 +106,7 @@ html.is-touch .mr-emo__tab, html.is-touch .mr-emo__x { min-height: 32px; }
 .mr-cpick__item { flex: none; font: inherit; text-align: left; background: transparent; border: 0; color: var(--fg); padding: 0 1ch; cursor: pointer; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .mr-cpick__item:hover, .mr-cpick__item.is-sel { background: var(--fg); color: var(--bg); }
 .mr-cpick__item.is-sel .tone-muted, .mr-cpick__item:hover .tone-muted { color: inherit; }
+/* A Room you have not joined: read-only, with Join in place of the input. */
+.mr-soc__join { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1ch; padding: 0.3em 0; border-top: 1px solid var(--border); }
+html.is-touch .mr-soc__join { padding: 8px 0; }
+html.is-touch .mr-soc__join .mr-act { min-height: 44px; padding: 0 14px; }

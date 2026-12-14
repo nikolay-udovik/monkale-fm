@@ -14,7 +14,7 @@ import { toggleMapFocus } from '../ui/actions'
 import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
-import { CcFlag, PersonaAvatar, chatPanelsOn, StationRoomPanel, Who, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
+import { chatPanelsOn, StationRoomPanel, Who, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
 import { openShare } from '../share'
 import { MapCanvas } from './map/MapCanvas'
 import { SearchBar } from './SearchBar'
@@ -342,14 +342,9 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
             <span class="dc-live__p dc-live__you tone-accent" key={l.pubkey}>
               <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} /> (you)
             </span>
-          ) : props.sel ? (
+          ) : (
             <span class="dc-live__p" key={l.pubkey}>
               <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} />
-            </span>
-          ) : (
-            <span class="dc-live__p" key={l.pubkey} title={l.label}>
-              <PersonaAvatar pubkey={l.pubkey} size={16} />
-              <CcFlag cc={l.cc} />
             </span>
           ),
         )}

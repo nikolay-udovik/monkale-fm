@@ -33,7 +33,8 @@ function Main() {
   const i = TABS.indexOf(tab)
   const meta = TAB_META.find((m) => m.id === id)
   return (
-    <Box class="mr-main" title={`${i + 1} ${meta?.name ?? tab.label}`} right={<PaneCount />}>
+    // Only list pages have a count; on the others no right label at all (an empty one leaves a gap in the frame's top line).
+    <Box class="mr-main" title={`${i + 1} ${meta?.name ?? tab.label}`} right={isListTab(id) ? <PaneCount /> : undefined}>
       <tab.View key={tab.id} />
     </Box>
   )

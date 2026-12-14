@@ -99,12 +99,13 @@ describe('peekRoom', () => {
     expect(roomMessagesFor(OTHER).map((m) => m.text)).not.toContain('wrong room')
   })
 
-  it('posting goes to the peeked Station; with no Station given it goes to the playing one', async () => {
-    expect(await sendRoomMessage('to the peeked room', OTHER)).toBe(true)
-    expect(h.fake.publishRoom).toHaveBeenLastCalledWith(OTHER, '', 'to the peeked room', expect.anything())
-    await vi.advanceTimersByTimeAsync(2100)
+  it('a peeked Room is read-only: posting goes only to the playing Station (joined)', async () => {
+    expect(await sendRoomMessage('to the peeked room', OTHER)).toBe(false)
+    expect(h.fake.publishRoom).not.toHaveBeenCalled()
     expect(await sendRoomMessage('to the playing room')).toBe(true)
     expect(h.fake.publishRoom).toHaveBeenLastCalledWith(PLAY, '', 'to the playing room', expect.anything())
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(await sendRoomMessage('also the playing room', PLAY)).toBe(true)
     await vi.advanceTimersByTimeAsync(2100)
     expect(await sendRoomMessage('nowhere', 'not-subscribed')).toBe(false)
     expect(h.fake.publishRoom).toHaveBeenCalledTimes(2)

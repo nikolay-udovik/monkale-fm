@@ -7,7 +7,7 @@ import { Empty } from '../ui/kit'
 import { minute } from '../ui/clock'
 import { relTime } from '../ui/format'
 import { clamp } from '../core/util'
-import { chatUnread, markChatRead, mutePubkey, roomMessagesFor, roomStation, roomStats, roomStatsFor, sendRoomMessage, type RoomStats } from './engine'
+import { chatUnread, joinStation, markChatRead, mutePubkey, roomMessagesFor, roomStation, roomStats, roomStatsFor, sendRoomMessage, type RoomStats } from './engine'
 import { ChatInput } from './ChatInput'
 import { emojiOnlyCount, splitEmoji } from './emoji'
 import { Who } from './PersonaAvatar'
@@ -121,6 +121,9 @@ export function WhoIsHerePanel(props: { station?: RoomRef }) {
     const at = Math.floor(t / 1000)
     here.unshift({ pubkey: acc.pubkey, label: acc.label, stationUuid: uuid, stationName: np.station.name, stationUrl: np.station.url, at, expiresAt: at + PRESENCE_TTL_S, cc: myCountry.value ?? undefined })
   }
+  // You, when you are here (listening to this Station), come first.
+  const mine = here.findIndex((p) => p.pubkey === self)
+  if (mine > 0) here.unshift(...here.splice(mine, 1))
   void minute.value
   return (
     <div class="mr-soc__here">
@@ -183,7 +186,9 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
   const explicit = !!props.station
   const sel = selectedMessageIndex(msgs)
   const st = socialState.value
-  const acc = account.value
+  const np = nowPlaying.value
+  // Joined: listening to this Station. Only then may you write in its Room.
+  const joined = !!room && np.station?.uuid === room.uuid && LISTENING_STATES.has(np.state)
   const connTone = st.conn === 'online' ? 'tone-accent2' : st.conn === 'error' ? 'tone-error' : 'tone-warn'
   const ref = useRef<HTMLDivElement>(null)
   // An explicit Station's chat is on screen here: what it holds counts as read.
@@ -199,10 +204,6 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
   return (
     <div class="mr-soc__room">
       <div class="mr-soc__bar">
-        <span>
-          you:{' '}
-          <span class="tone-accent2">{acc ? <Who pubkey={acc.pubkey} label={acc.label} size={16} cc={myCountry.value} /> : '…'}</span>
-        </span>
         <span class={connTone}>
           {st.conn} · relays {st.connected}/{st.total}
         </span>
@@ -213,7 +214,7 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
         ) : msgs.length === 0 && stats.muted > 0 ? (
           <Empty>No visible messages.</Empty>
         ) : msgs.length === 0 ? (
-          <Empty>No messages yet. Say something below.</Empty>
+          <Empty>{joined ? 'No messages yet. Say something below.' : 'No messages yet.'}</Empty>
         ) : (
           msgs.map((m, i) => (
             <div key={m.id} class={`mr-soc__msg${i === sel && selMsg.value !== null ? ' is-sel' : ''}`} title={`${m.pubkey.slice(0, 12)}… · ${m.pow} bit PoW`} onClick={() => (selMsg.value = m.id)}>
@@ -229,14 +230,24 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
         )}
       </div>
       <HiddenLine st={stats} />
-      <ChatInput
-        enabled={!!room}
-        placeholder={room ? 'say something' : 'play a Station first'}
-        send={(t) => sendRoomMessage(t, room?.uuid)}
-        inputRef={(el) => {
-          chatInput = el
-        }}
-      />
+      {room && !joined ? (
+        // Not listening to this Station: its Room is read-only until you join.
+        <div class="mr-soc__join">
+          <span class="dim">Join this Station to write here.</span>
+          <button class="mr-act is-primary" onClick={() => void joinStation(room.uuid, room.name)}>
+            ▶ Join
+          </button>
+        </div>
+      ) : (
+        <ChatInput
+          enabled={!!room}
+          placeholder={room ? 'say something' : 'play a Station first'}
+          send={(t) => sendRoomMessage(t, room?.uuid)}
+          inputRef={(el) => {
+            chatInput = el
+          }}
+        />
+      )}
     </div>
   )
 }

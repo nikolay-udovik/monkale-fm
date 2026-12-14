@@ -188,7 +188,9 @@ describe('Discover Live: the map and the chat side by side (spec §25, §29)', (
     expect([...side.children].map((c) => c.className.split(' ').filter((x) => x.startsWith('dc-') && x !== 'dc-mapbox--small')[0])).toEqual(['dc-mapbox', 'dc-chatbox'])
     expect(side.querySelector('.dc-mapbox .dc-map__canvas')).not.toBeNull()
     expect(side.querySelector('.dc-chatbox .dc-chat')).not.toBeNull()
-    expect(side.querySelector('.dc-chatbox .mr-soc__input input')).not.toBeNull()
+    // Not joined (not listening to it): the Room is read-only, Join in place of the input.
+    expect(side.querySelector('.dc-chatbox .mr-soc__input input')).toBeNull()
+    expect(side.querySelector('.dc-chatbox .mr-soc__join button')?.textContent).toContain('Join')
     expect(root.querySelector('.dc-pane')).toBeNull()
     expect(root.querySelector('.dc-vbtn')).toBeNull()
     expect(root.textContent).not.toContain('[ map ]')
@@ -221,11 +223,12 @@ describe('Discover Live: the map and the chat side by side (spec §25, §29)', (
     expect(root.querySelector('.dc-map__bl')!.textContent).toContain('◆ Listeners')
   })
 
-  it('shows the selected Station: who is here, messages, input; selecting another row switches the Room', () => {
+  it('shows the selected Station: who is here, messages, and Join (read-only until joined); selecting another row switches the Room', () => {
     expect(peekStation.value?.uuid).toBe(U1)
     expect(root.querySelector('.dc-chatbox .mr-box__title')?.textContent).toBe('[i] Chat · Live ' + U1)
     expect(root.querySelector('.mr-soc__here')?.textContent).toContain('2 Listeners')
-    expect(root.querySelector('.mr-soc__input input')).not.toBeNull()
+    expect(root.querySelector('.mr-soc__input input')).toBeNull()
+    expect(root.querySelector('.mr-soc__join')).not.toBeNull()
     act(() => rowEls()[1]!.click())
     expect(peekStation.value?.uuid).toBe(U2)
     expect(root.querySelector('.mr-soc__here')?.textContent).toContain('1 Listener')
@@ -249,7 +252,7 @@ describe('Discover Live: the map and the chat side by side (spec §25, §29)', (
     expect(root.querySelector('.dc-map__canvas')).not.toBeNull()
   })
 
-  it('Tab walks list, map, chat; j and k stay in the chat; i from the map or the list writes', () => {
+  it('Tab walks list, map, chat; j and k stay in the chat; i writes nothing in a Room not joined', () => {
     setRegion('list')
     discoverTab.onKey!(key('Tab'))
     expect(discoverRegion.value).toBe('map')
@@ -260,8 +263,9 @@ describe('Discover Live: the map and the chat side by side (spec §25, §29)', (
     discoverTab.onKey!(key('Tab'))
     expect(discoverRegion.value).toBe('list')
     setRegion('map')
-    expect(discoverTab.onKey!(key('i'))).toBe(true)
-    expect(document.activeElement).toBe(root.querySelector('.mr-soc__input input'))
+    discoverTab.onKey!(key('i'))
+    expect(root.querySelector('.mr-soc__input input')).toBeNull()
+    expect(document.activeElement?.tagName).not.toBe('INPUT')
   })
 
   it('leaving the Live view closes the Room', () => {
