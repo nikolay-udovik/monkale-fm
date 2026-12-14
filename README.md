@@ -1,8 +1,8 @@
 # monkale-fm
 
-**Open it: [fm.monkale.eth.limo](https://fm.monkale.eth.limo)**
+**Open it: [fm.monkale.eth.limo](https://fm.monkale.eth.limo)** or [fm.monkale.io](https://fm.monkale.io)
 
-It lives on IPFS behind an ENS name (`fm.monkale.eth`), so it is available over different IPFS gateways too. eth.limo is just the easiest door.
+It lives on IPFS behind an ENS name (`fm.monkale.eth`), so it is available over different IPFS gateways too. eth.limo is just the easiest door. [fm.monkale.io](https://fm.monkale.io) is the same page as plain static files on Cloudflare, for browsers and networks that don't do ENS or IPFS.
 
 A console-style web radio. Vim-like keys, visualizers, a world map of stations, and an optional anonymous chat with other listeners. One html page on IPFS. No backend. No account.
 
@@ -139,7 +139,7 @@ No telemetry. No analytics. No tracking. No server of mine. Here is everybody wh
 
 | Who | When | Opt out |
 | --- | --- | --- |
-| The gateway you open the app through (eth.limo, dweb.link...) | when the page loads | run your own IPFS node |
+| The gateway you open the app through (fm.monkale.io on Cloudflare, eth.limo, dweb.link...) | when the page loads | run your own IPFS node |
 | [Radio Browser](https://www.radio-browser.info) servers | when you search | no, it's the directory |
 | The radio station's server | when you play it | no, that's how radio works |
 | iTunes, MusicBrainz, Cover Art Archive, Wikipedia | cover art lookups | Settings → Appearance |
@@ -181,7 +181,7 @@ task test     # tests
 task build    # typecheck, test, build into dist/
 ```
 
-`task` lists everything, including the IPFS release loop (`task release`: build, pin, open on gateways, point ENS). Kubo runs in a container.
+`task` lists everything, including the IPFS release loop (`task release`: build, pin, deploy to fm.monkale.io, open on gateways, point ENS). Kubo runs in a container.
 
 ## Contributing
 

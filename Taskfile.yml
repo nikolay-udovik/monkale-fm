@@ -479,11 +479,26 @@ tasks:
           podman exec monkale-kubo ipfs repo gc >/dev/null 2>&1 && echo "local repo gc done"
         fi
 
+  cf:deploy:
+    silent: true
+    desc: Deploy dist/ to fm.monkale.io on Cloudflare (wrangler.jsonc; needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in .env). Skips with a note when they are not set
+    cmds:
+      - |
+        set -e
+        if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+          echo "cloudflare: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set in .env, skipping fm.monkale.io"
+          exit 0
+        fi
+        test -f '{{.ROOT_DIR}}/dist/index.html' || { echo "dist/index.html missing: build first" >&2; exit 1; }
+        # Uploads whatever dist/ holds right now, so it serves the same files as the pinned Release.
+        npx --yes wrangler deploy
+
   release:
-    desc: Build, pin locally, upload to Pinata (does not wait), open public links if already announced, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it
+    desc: Build, pin locally, deploy to fm.monkale.io (Cloudflare), upload to Pinata (does not wait), open public links if already announced, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it
     interactive: true
     cmds:
       - task: ipfs:pin
+      - task: cf:deploy
       - task: ipfs:remote-pin
       - task: ipfs:open:public
       - task: ens:contenthash
