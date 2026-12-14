@@ -34,6 +34,8 @@ export interface PresenceEvent extends ListenerPresence {
 export interface SocialTransport {
   connect(): Promise<void>
   disconnect(): void
+  /** Forget which relays failed, so the next connect tries the whole list again (back online, woken from sleep). */
+  resetFailures?(): void
   /** Announce the Station, or `null` to leave. Signs with `signer`, default the active Account. */
   publishPresence(p: PresencePayload | null, signer?: Signer): Promise<void>
   subscribePresence(cb: (p: ListenerPresence) => void): Unsubscribe

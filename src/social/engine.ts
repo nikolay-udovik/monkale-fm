@@ -37,6 +37,9 @@ import { LISTENING_STATES, applyPresence, livePresence, pruneExpired } from './p
 export const CONSENT_KEY = 'mr:v1:social-consent'
 const MAX_MESSAGES = 300
 const TICK_MS = 15_000
+/** Reconnect waits after a failed round: from one tick, doubling, up to 5 minutes. */
+const RETRY_MIN_MS = TICK_MS
+const RETRY_MAX_MS = 5 * 60_000
 const ANNOUNCE_DEBOUNCE_MS = 1200
 const REFRESH_MS = 2 * 60_000
 
@@ -109,6 +112,12 @@ interface Session {
   timers: ReturnType<typeof setInterval>[]
   announced: boolean
   connectedBefore: number
+  /** No relay connected: when the next reconnect may start (ms), how long the one after waits, and the try count. */
+  retryAt: number
+  retryMs: number
+  retries: number
+  /** A reconnect round is running. */
+  reconnecting: boolean
 }
 
 let current: Session | null = null
@@ -379,9 +388,48 @@ export function refreshPresence(): boolean {
   return true
 }
 
-const onBackOnline = () => void refreshPresence()
+/**
+ * Reconnect when no relay is connected, at most once per wait; a failed round doubles the wait (RETRY_MIN_MS..RETRY_MAX_MS)
+ * and a connected one resets it. `now` skips the wait and forgets the failed relays: the network is back, or the machine woke up.
+ */
+function reconnect(s: Session, now = false): void {
+  if (s.reconnecting || s.t.status().connected > 0) return
+  const t = Date.now()
+  if (now) {
+    s.t.resetFailures?.()
+    s.retryMs = RETRY_MIN_MS
+  } else if (t < s.retryAt) return
+  s.retries++
+  s.retryAt = t + s.retryMs
+  log('social', `no relay connected: reconnecting (try ${s.retries}${now ? ', back online' : ''})`, 'warn')
+  s.reconnecting = true
+  void s.t.connect().then(
+    () => {
+      s.reconnecting = false
+      if (current !== s) return
+      s.retries = 0
+      s.retryMs = RETRY_MIN_MS
+      s.retryAt = 0
+      setConn(s)
+    },
+    () => {
+      s.reconnecting = false
+      if (current !== s) return
+      s.retryMs = Math.min(RETRY_MAX_MS, s.retryMs * 2)
+      s.retryAt = Date.now() + s.retryMs
+      setConn(s)
+    },
+  )
+}
+
+const onBackOnline = () => {
+  if (current) reconnect(current, true)
+  void refreshPresence()
+}
 const onVisible = () => {
-  if (document.visibilityState === 'visible') void refreshPresence()
+  if (document.visibilityState !== 'visible') return
+  if (current) reconnect(current, true)
+  void refreshPresence()
 }
 
 /** Re-open the Room subscription without clearing what is already shown (ids dedupe the repeats). */
@@ -446,6 +494,10 @@ async function startSession(): Promise<void> {
     timers: [],
     announced: false,
     connectedBefore: 0,
+    retryAt: 0,
+    retryMs: RETRY_MIN_MS,
+    retries: 0,
+    reconnecting: false,
   }
   current = s
   socialState.value = { conn: 'connecting', connected: 0, total: Math.min(ACTIVE_RELAYS, relayUrls().length) }
@@ -498,7 +550,7 @@ async function startSession(): Promise<void> {
     setInterval(() => {
       pruneExpired(rawPresence, nowS())
       const st = t.status()
-      if (st.connected === 0) void t.connect().catch(() => {})
+      if (st.connected === 0) reconnect(s)
       else if (s.connectedBefore === 0) resubscribe(s)
       s.connectedBefore = st.connected
       setConn(s)

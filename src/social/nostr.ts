@@ -57,6 +57,12 @@ export class NostrTransport implements SocialTransport {
       this.pool = pool
     }
     const pool = this.pool
+    // Every relay struck out (a sleep or a network drop fails them all at once): start over with the whole list. Without
+    // this the list stays empty and nothing is ever tried again ("relays 0/0").
+    if (this.active().length === 0 && this.failures.size > 0) {
+      log('social', 'every relay failed before: trying the whole list again', 'warn')
+      this.failures.clear()
+    }
     for (let round = 0; round < 2; round++) {
       const urls = this.active()
       const res = await Promise.allSettled(urls.map((u) => pool.ensureRelay(u, { connectionTimeout: CONNECT_TIMEOUT_MS })))
@@ -78,6 +84,10 @@ export class NostrTransport implements SocialTransport {
   disconnect(): void {
     this.pool?.destroy()
     this.pool = null
+  }
+
+  resetFailures(): void {
+    this.failures.clear()
   }
 
   status(): TransportStatus {
