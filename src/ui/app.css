@@ -154,6 +154,9 @@ a.mr-act { text-decoration: none; display: inline-flex; align-items: center; jus
 .mr-set__label { color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-set__value { display: inline-flex; align-items: center; gap: 1ch; white-space: nowrap; }
 .mr-set__hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A text setting: the field, and on a touch screen a save button beside it while it is edited. */
+.mr-set-text { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.mr-set-save { flex: none; }
 .mr-set-input { font: inherit; color: var(--fg); background: transparent; border: 0; border-bottom: 1px dashed var(--border); padding: 0; width: 100%; min-width: 0; caret-color: var(--accent); }
 .mr-set-input::placeholder { color: var(--muted); opacity: 0.7; }
 .mr-set-input:focus { border-bottom-color: var(--accent); }

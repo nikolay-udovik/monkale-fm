@@ -2,7 +2,7 @@
 // j/k pick a section; Enter or l enters it (rows or the Log take the keys); Esc goes back.
 import { signal } from '@preact/signals'
 import { Fragment } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { getCursor, setCursor } from '../core/store'
 import type { KeyInput, TabModule } from '../core/types'
 import { loadApiServers } from '../api'
@@ -24,6 +24,61 @@ function focusInput(row: SettingsRow): void {
   const el = document.getElementById(inputId(row.key)) as HTMLInputElement | null
   el?.focus()
   el?.select()
+}
+
+/**
+ * A text setting: Enter saves, leaving the field drops the edit. On a touch screen a `save` button shows while the field is
+ * being edited (a phone keyboard's Enter key is easy to miss); it keeps the field's focus on press, so the text is not lost.
+ */
+function TextField(props: { row: SettingsRow }) {
+  const t = props.row.text!
+  const ref = useRef<HTMLInputElement>(null)
+  const [editing, setEditing] = useState(false)
+  const save = () => {
+    const i = ref.current
+    if (!i) return
+    t.commit(i.value)
+    i.blur()
+  }
+  return (
+    <span class="mr-set-text">
+      <input
+        ref={ref}
+        id={inputId(props.row.key)}
+        class="mr-set-input"
+        key={t.value}
+        defaultValue={t.value}
+        placeholder={t.placeholder}
+        enterkeyhint="done"
+        spellcheck={false}
+        autocomplete="off"
+        onFocus={() => setEditing(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            save()
+          }
+        }}
+        onBlur={(e) => {
+          e.currentTarget.value = t.value
+          setEditing(false)
+        }}
+      />
+      {touch.value && editing && (
+        <button
+          type="button"
+          class="mr-btn mr-set-save"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation()
+            save()
+          }}
+        >
+          save
+        </button>
+      )}
+    </span>
+  )
 }
 
 function Value(props: { row: SettingsRow; sel: boolean }) {
@@ -54,30 +109,7 @@ function Value(props: { row: SettingsRow; sel: boolean }) {
       </span>
     )
   }
-  if (row.kind === 'text' && row.text) {
-    const t = row.text
-    return (
-      <input
-        id={inputId(row.key)}
-        class="mr-set-input"
-        key={t.value}
-        defaultValue={t.value}
-        placeholder={t.placeholder}
-        spellcheck={false}
-        autocomplete="off"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            t.commit(e.currentTarget.value)
-            e.currentTarget.blur()
-          }
-        }}
-        onBlur={(e) => {
-          e.currentTarget.value = t.value
-        }}
-      />
-    )
-  }
+  if (row.kind === 'text' && row.text) return <TextField row={row} />
   if (row.kind === 'toggle') {
     const on = row.value === 'on'
     return (

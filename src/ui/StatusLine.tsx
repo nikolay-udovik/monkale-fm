@@ -2,6 +2,7 @@
 // palette above the prompt: every command, filtered as you type.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { installPrompt, mode, status, updateReady } from '../core/store'
+import { applyUpdate } from './pwa'
 import type { InputMode, StatusLevel } from '../core/types'
 import { executeCommand } from './commands'
 import { copyBuild } from './actions'
@@ -123,7 +124,7 @@ export function StatusLine() {
       <Message />
       <span class="mr-status__right">
         {updateReady.value && (
-          <button class="mr-status__btn tone-warn" onClick={() => location.reload()} title="reload to use the new Release">
+          <button class="mr-status__btn tone-warn" onClick={() => void applyUpdate()} title="reload to use the new Release">
             new Release ready · :reload
           </button>
         )}

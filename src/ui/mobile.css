@@ -146,6 +146,7 @@ html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; min-width: 40px;
 html.is-mobile .dc-query:not(:has(.dc-query__clear)) .dc-query__input { grid-column: 2 / 4; border-right-width: 1px; }
 html.is-mobile .dc-query.is-focused .dc-query__glyph, html.is-mobile .dc-query.is-focused .dc-query__input, html.is-mobile .dc-query.is-focused .dc-query__clear { border-color: var(--accent); }
 html.is-mobile .dc-query .dc-query__lucky { grid-column: 4; justify-self: end; width: 44px; height: 44px; min-width: 0; padding: 0; border: 1px solid var(--border); font-size: 1.25em; }
+html.is-mobile .dc-query .dc-query__run { font-size: 1em; color: var(--accent); border-color: var(--accent); }
 html.is-mobile .dc-query__echo { grid-column: 1 / -1; max-width: 100%; padding: 4px 2px 0; }
 html.is-mobile .dc-query__echo.is-plain { display: none; }
 html.is-mobile .dc-chips { padding: 0 8px; }
@@ -219,6 +220,7 @@ html.is-mobile .mr-set__hint { display: block; grid-column: 1 / -1; white-space:
 html.is-mobile .mr-set__x { min-width: 44px; min-height: 44px; }
 html.is-mobile .mr-set.k-text { grid-template-columns: minmax(0, 1fr); }
 html.is-mobile .mr-set.k-text .mr-set__value { display: block; text-align: left; }
+html.is-mobile .mr-set-save { min-height: 44px; padding: 0 14px; }
 html.is-mobile .mr-set.k-text .mr-set-input { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface); }
 html.is-mobile .mr-set.k-info { cursor: default; }
 html.is-mobile .mr-set.k-info .mr-set__value { text-align: left; grid-column: 1 / -1; }

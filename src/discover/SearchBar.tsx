@@ -235,17 +235,25 @@ export function SearchBar() {
             {small ? '×' : '[ × ]'}
           </button>
         )}
-        <button
-          type="button"
-          class="dc-query__lucky"
-          data-key="L"
-          title="I'm feeling lucky: play a random music Station with a map location (L)"
-          aria-label="I'm feeling lucky"
-          disabled={luckyBusy.value}
-          onClick={() => void feelLucky()}
-        >
-          {small ? '⚄' : '[ ⚄ lucky ]'}
-        </button>
+        {small && region === 'query' ? (
+          // Phone, while typing: the lucky slot runs the search (the keyboard's own Enter key is easy to miss). It keeps the
+          // input's focus on press, so the typed text is what runs.
+          <button type="button" class="dc-query__lucky dc-query__run" aria-label="Search" onMouseDown={(e) => e.preventDefault()} onClick={() => (listOpen && sel >= 0 ? accept(sel) : run())}>
+            go
+          </button>
+        ) : (
+          <button
+            type="button"
+            class="dc-query__lucky"
+            data-key="L"
+            title="I'm feeling lucky: play a random music Station with a map location (L)"
+            aria-label="I'm feeling lucky"
+            disabled={luckyBusy.value}
+            onClick={() => void feelLucky()}
+          >
+            {small ? '⚄' : '[ ⚄ lucky ]'}
+          </button>
+        )}
         {small && (
           // Phone: the filters open from the search row itself (no row of their own).
           <button type="button" class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">

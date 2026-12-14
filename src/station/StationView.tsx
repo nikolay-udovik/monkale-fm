@@ -435,23 +435,33 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   const canRec = np.access === 'cors'
   const live = !props.preview && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting')
 
+  // The pages go round: a stand-in of the last page sits before the first and one of the first after the last. A swipe that
+  // settles on a stand-in jumps, without a visible scroll, to the page it stands for. Real page i sits at slot i + 1.
+  const n = STAGES.length
   // Open on the remembered page, without a visible scroll.
   useLayoutEffect(() => {
     const el = pager.current
-    if (el && el.clientWidth) el.scrollLeft = at * el.clientWidth
+    if (el && el.clientWidth) el.scrollLeft = (at + 1) * el.clientWidth
   }, [])
   const go = (i: number) => {
     const el = pager.current
-    if (el) el.scrollTo({ left: i * el.clientWidth })
+    if (el) el.scrollTo({ left: (i + 1) * el.clientWidth })
   }
   const onScroll = () => {
     const el = pager.current
     if (!el || !el.clientWidth) return
-    const i = Math.round(el.scrollLeft / el.clientWidth)
-    const settled = Math.abs(el.scrollLeft - i * el.clientWidth) < 2
+    const w = el.clientWidth
+    const slot = Math.round(el.scrollLeft / w)
+    const settled = Math.abs(el.scrollLeft - slot * w) < 2
     setMoving(!settled)
-    if (settled && STAGES[i] && STAGES[i] !== stageView.peek()) {
-      setStageView(STAGES[i]!)
+    if (!settled) return
+    if (slot === 0 || slot === n + 1) {
+      el.scrollTo({ left: (slot === 0 ? n : 1) * w, behavior: 'instant' })
+      return
+    }
+    const s = STAGES[slot - 1]
+    if (s && s !== stageView.peek()) {
+      setStageView(s)
       swipeHintDone()
     }
   }
@@ -461,6 +471,12 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
     <div class="st-page">
       <div class={`pp${STAGES[at] === 'chat' ? ' pp--chat' : ''}`}>
         <div class="pp-pager" ref={pager} onScroll={onScroll} aria-label="Player pages">
+          {/* Stand-in for the last page (Station), seen only while a swipe goes round from the first. */}
+          <div class="pp-ghost" aria-hidden="true" inert>
+            <div class="pp-info">
+              <DetailsBox station={st} />
+            </div>
+          </div>
           <section class="pp-page pp-page--cover" aria-label="Cover">
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
             {!props.preview && (
@@ -524,6 +540,18 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
               <Actions station={st} preview={props.preview} />
             </div>
           </section>
+          {/* Stand-in for the first page (Cover), seen only while a swipe goes round from the last. */}
+          <div class="pp-ghost pp-ghost--cover" aria-hidden="true" inert>
+            <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
+            {!props.preview && (
+              // The same row as the Cover page's, so the cover keeps its size as the swipe lands.
+              <div class="pp-acts">
+                <span class="pp-act">{fav ? '♥ saved' : '♡ save'}</span>
+                <span class="pp-act">⤴ share</span>
+                <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>
+              </div>
+            )}
+          </div>
         </div>
         {!props.preview && (
           <div class="pp-dots">

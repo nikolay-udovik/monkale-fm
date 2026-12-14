@@ -293,6 +293,12 @@ describe('Station page', () => {
       const r = mount(<StationView />)
       const pages = [...r.querySelectorAll('.pp-pager > .pp-page')].map((p) => p.getAttribute('aria-label'))
       expect(pages).toEqual(['Cover', 'Visualizer', 'Station'])
+      // The pages go round: an inert stand-in of the last page before the first, and of the first after the last.
+      const slots = [...r.querySelector('.pp-pager')!.children]
+      expect(slots[0]!.classList.contains('pp-ghost')).toBe(true)
+      expect(slots[0]!.querySelector('.st-details')).not.toBeNull()
+      expect(slots[slots.length - 1]!.classList.contains('pp-ghost--cover')).toBe(true)
+      expect(slots.filter((e) => e.classList.contains('pp-ghost')).every((e) => e.hasAttribute('inert') && e.getAttribute('aria-hidden') === 'true')).toBe(true)
       expect(r.querySelector('.pp-page--cover .pp-acts')?.textContent).toMatch(/save.*share.*rec/)
       expect(r.querySelector('.pp-page--viz .pp-viz')?.children.length).toBe(0) // not drawn while another page shows
       expect(r.querySelectorAll('.pp-dots button')).toHaveLength(3)

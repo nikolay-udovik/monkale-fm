@@ -28,6 +28,35 @@ export function mayRegisterServiceWorker(hostname: string, controllerScriptUrl: 
   return true
 }
 
+/** Milliseconds to wait for the new worker to take over before reloading anyway. */
+const TAKEOVER_MS = 3000
+
+/**
+ * `:reload` and the "new Release ready" button. A new worker installs and then waits; a plain reload of an open window keeps
+ * the old one in charge (it serves the old Release until every window of the app is closed). So: tell the waiting worker
+ * to take over (`SKIP_WAITING`), and reload once it has (controllerchange), or after TAKEOVER_MS whatever happens.
+ * With no worker waiting it is a plain reload.
+ */
+export async function applyUpdate(): Promise<void> {
+  const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null
+  const reg = sw ? await sw.getRegistration().catch(() => undefined) : undefined
+  const waiting = reg?.waiting
+  if (!sw || !waiting) {
+    location.reload()
+    return
+  }
+  log('pwa', 'activating the new Release')
+  let done = false
+  const reload = () => {
+    if (done) return
+    done = true
+    location.reload()
+  }
+  sw.addEventListener('controllerchange', reload, { once: true })
+  setTimeout(reload, TAKEOVER_MS)
+  waiting.postMessage({ type: 'SKIP_WAITING' })
+}
+
 export function initPwa(): void {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault()
