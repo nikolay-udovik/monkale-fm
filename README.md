@@ -21,7 +21,7 @@ Also, I don't want to waste time on maintaining servers, integrations and so on.
 - **The app is a plain html page on [IPFS](https://ipfs.tech)**, a peer-to-peer storage network, kinda torrent for websites. Each release also goes to Cloudflare as plain static files ([fm.monkale.io](https://fm.monkale.io)). No backend: no server of mine, no database, no accounts.
 - **It is just an html wrapper around browser APIs.** All logic and all calls happen in your browser.
 - **It's a PWA.** You can install it. Even on your phone.
-- **Social features, powered by [Nostr](https://nostr.com).** Off by default. You don't have to turn them on.
+- **Social features, powered by [Nostr](https://nostr.com)**: an open network of independent relay servers that pass messages around. Anyone can run a relay, nobody owns the network. Off by default. You don't have to turn them on.
 - **All your settings and favorites are kept in your browser.** Back up your config if it's important to you (Settings → Data).
 
 ### What is monkale?
