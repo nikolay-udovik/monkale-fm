@@ -69,7 +69,7 @@ describe('SearchBar', () => {
     it('a plain word: the filters it may be, and the search in Station names; the exact one on top', () => {
       focus()
       type('germ')
-      expect(sugs()).toEqual(['⌕ name“germ”in Station names↵', '⚑ country🇩🇪 Germany6,642', '¶ languagegerman5,000'])
+      expect(sugs()).toEqual(['⌕ name“germ”in Station names↵', '⚑ country🇩🇪 Germany6,642', '¶ languagegerman · deutsch5,000'])
       type('jazz')
       expect(sugs()[0]).toBe('♪ genrejazz1,423↵')
       expect(sugs()[1]).toBe('⌕ name“jazz”in Station names')

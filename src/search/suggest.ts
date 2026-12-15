@@ -5,6 +5,7 @@ import { MAX_SAVED_SEARCHES } from '../core/sanitize'
 import { flagEmoji } from '../core/flags'
 import { defaultDir, parseQuery, SORT_KEYS } from './query'
 import { genreKey, genresOf } from './genres'
+import { nativeLanguageName } from './languages'
 
 // ---------- vocabulary ----------
 
@@ -163,6 +164,8 @@ export interface FoundFilter {
   label: string
   /** Stations in the directory with it. */
   count: number
+  /** A language's own name ("русский" for russian): it is found by it too, and the list shows it. */
+  native?: string
 }
 
 /**
@@ -186,7 +189,15 @@ export function findFilters(q: string, vocab: Vocab, limit = MAX_SUGGESTIONS, lo
     }
   }
   add('countries', 0, vocab.countries, (e) => (needle.length <= 2 ? [e.value, e.label] : [e.label]), (e) => e.label)
-  add('languages', 1, vocab.languages, (e) => [e.value], (e) => e.value)
+  // A language is found by its own name too: "русский" finds russian (1,461 Stations), not only the stray "язык: русский" (67).
+  add('languages', 1, vocab.languages, (e) => {
+    const n = nativeLanguageName(e.value)
+    return n ? [e.value, n] : [e.value]
+  }, (e) => e.value)
+  for (const x of out) if (x.f.kind === 'languages') {
+    const n = nativeLanguageName(x.f.value)
+    if (n) x.f.native = n
+  }
   const g = genresOf(vocab.tags)
   add('tags', 2, g.entries, (e) => [...(g.spellings.get(genreKey(e.value)) ?? [e.value])], (e) => e.value)
   out.sort((a, b) => a.rank - b.rank || a.order - b.order || b.f.count - a.f.count)
@@ -280,7 +291,17 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
       return { token, items: items.slice(0, limit) }
     }
     if (key === 'lang' || key === 'language') {
-      const items = listItems(prefix, vocab.languages, 'lang', value, (e) => [e.value], (e) => ({ insert: quoteIfSpaced(e.value), label: e.value, detail: fmtCount(e.count) }))
+      const items = listItems(
+        prefix,
+        vocab.languages,
+        'lang',
+        value,
+        (e) => [e.value, nativeLanguageName(e.value) ?? ''].filter(Boolean),
+        (e) => {
+          const n = nativeLanguageName(e.value)
+          return { insert: quoteIfSpaced(e.value), label: n ? `${e.value} · ${n}` : e.value, detail: fmtCount(e.count) }
+        },
+      )
       return { token, items: items.slice(0, limit) }
     }
     if (key === 'codec') {
@@ -346,14 +367,14 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
 
 function filterSuggestion(f: FoundFilter): Suggestion {
   if (f.kind === 'countries') return { kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: fmtCount(f.count), insert: `cc:${f.value}`, done: true }
-  if (f.kind === 'languages') return { kind: 'lang', label: f.value, detail: fmtCount(f.count), insert: `lang:${quoteIfSpaced(f.value)}`, done: true }
+  if (f.kind === 'languages') return { kind: 'lang', label: f.native ? `${f.value} · ${f.native}` : f.value, detail: fmtCount(f.count), insert: `lang:${quoteIfSpaced(f.value)}`, done: true }
   return { kind: 'tag', label: f.value, detail: fmtCount(f.count), insert: `#${quoteIfSpaced(f.value)}`, done: true }
 }
 
 /** The words name this filter exactly (case, spaces and dashes aside): "hip-hop" is the genre hip hop, "france" is France. */
 function exactFilter(f: FoundFilter, words: string): boolean {
   const w = genreKey(words)
-  return !!w && (genreKey(f.label) === w || genreKey(f.value) === w)
+  return !!w && (genreKey(f.label) === w || genreKey(f.value) === w || (!!f.native && genreKey(f.native) === w))
 }
 
 /**

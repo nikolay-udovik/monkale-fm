@@ -289,3 +289,24 @@ describe('a word that is also a genre, inside a Station name', () => {
     expect(suggest('cc:DE jazz', 10, V).items[0]!.kind).toBe('tag')
   })
 })
+
+describe('languages by their own name', () => {
+  const V = {
+    tags: [{ value: 'рок', label: 'рок', count: 26 }],
+    countries: [],
+    languages: [
+      { value: 'russian', label: 'russian', count: 1461 },
+      { value: 'язык: русский', label: 'язык: русский', count: 67 },
+      { value: 'german', label: 'german', count: 5571 },
+    ],
+    codecs: [],
+  }
+  it('"русский" finds russian first (its own name), the stray value only after; alone it is on top', () => {
+    const s = suggest('русский', 7, V)
+    expect(s.items.map((i) => `${i.kind}:${i.label}`)).toEqual(['lang:russian · русский', 'name:русский', 'lang:язык: русский'])
+    expect(s.items[0]!.insert).toBe('lang:russian')
+  })
+  it('lang: completes by the own name too', () => {
+    expect(suggest('lang:deu', 8, V).items[0]).toMatchObject({ insert: 'lang:german', label: 'german · deutsch' })
+  })
+})
