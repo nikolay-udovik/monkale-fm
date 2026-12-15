@@ -22,10 +22,13 @@ describe('filters', () => {
     expect(ids('JAZZ fm')).toEqual(['a'])
     expect(ids('"swiss jazz"')).toEqual(['b'])
   })
-  it('tags: all must match (AND), exact element', () => {
+  it('genres (#tags): any of them (OR, like countries), whatever the spelling, never a part of a word', () => {
     expect(ids('#jazz')).toEqual(['a', 'b'])
-    expect(ids('#jazz #lounge')).toEqual(['a'])
+    expect(ids('#jazz #lounge')).toEqual(['a', 'b', 'c'])
     expect(ids('#jaz')).toEqual([])
+    const hh = [mk({ uuid: 'x', tags: ['hiphop'] }), mk({ uuid: 'y', tags: ['Hip-Hop'] }), mk({ uuid: 'z', tags: ['hip hop', 'rnb'] }), mk({ uuid: 'w', tags: ['chiptune'] })]
+    expect(ids('#"hip hop"', hh)).toEqual(['x', 'y', 'z'])
+    expect(ids('#hiphop', hh)).toEqual(['x', 'y', 'z'])
   })
   it('cc: OR across the list', () => {
     expect(ids('cc:DE')).toEqual(['c', 'e'])

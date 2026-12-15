@@ -1,4 +1,5 @@
 // Pure helpers for the Discover page: focus cycle and filter activity.
+import { genreKey } from '../search/genres'
 import type { FacetKind } from '../core/types'
 import { BITRATE_BUCKETS, type GeoQuery } from '../search'
 import type { Region } from './map/state'
@@ -19,7 +20,7 @@ export function activeFacet(q: GeoQuery, kind: FacetKind, value: string): boolea
     case 'countries':
       return q.countrycodes.includes(value.toUpperCase())
     case 'tags':
-      return q.tags.includes(value.toLowerCase())
+      return q.tags.some((t) => genreKey(t) === genreKey(value))
     case 'codecs':
       return q.codecs.includes(value.toLowerCase())
     case 'languages':

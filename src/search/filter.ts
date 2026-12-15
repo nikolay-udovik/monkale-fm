@@ -1,5 +1,6 @@
 // Pure client-side filtering and stable multi-key sort. Every filter is strict.
 import type { ParsedQuery, SortSpec, Station } from '../core/types'
+import { genreKey } from './genres'
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 
@@ -16,7 +17,8 @@ function hasLang(s: Station, set: Set<string>): boolean {
  */
 export function compileFilter(q: ParsedQuery): (s: Station) => boolean {
   const name = q.name.toLowerCase()
-  const tags = q.tags.map((t) => t.toLowerCase())
+  // Genres: any of them (an OR list, like countries), whatever the spelling ("hiphop" = "hip hop" = "hip-hop").
+  const genres = q.tags.length ? new Set(q.tags.map(genreKey)) : null
   const ccs = q.countrycodes.length ? new Set(q.countrycodes.map((c) => c.toUpperCase())) : null
   const country = q.country?.toLowerCase()
   const langs = q.languages.length ? new Set(q.languages.map((l) => l.toLowerCase())) : null
@@ -26,7 +28,7 @@ export function compileFilter(q: ParsedQuery): (s: Station) => boolean {
 
   return (s) => {
     if (name && !s.name.toLowerCase().includes(name)) return false
-    for (const t of tags) if (!s.tags.includes(t)) return false
+    if (genres && !s.tags.some((t) => genres.has(genreKey(t)))) return false
     if (ccs && !(s.countrycode && ccs.has(s.countrycode.toUpperCase()))) return false
     if (country && s.country?.toLowerCase() !== country) return false
     if (langs && !hasLang(s, langs)) return false

@@ -4,6 +4,7 @@ import type { SavedSearch, SortKey } from '../core/types'
 import { MAX_SAVED_SEARCHES } from '../core/sanitize'
 import { flagEmoji } from '../core/flags'
 import { defaultDir, parseQuery, SORT_KEYS } from './query'
+import { genreKey, genresOf } from './genres'
 
 // ---------- vocabulary ----------
 
@@ -185,7 +186,8 @@ export function findFilters(q: string, vocab: Vocab, limit = MAX_SUGGESTIONS, lo
   }
   add('countries', 0, vocab.countries, (e) => (needle.length <= 2 ? [e.value, e.label] : [e.label]), (e) => e.label)
   add('languages', 1, vocab.languages, (e) => [e.value], (e) => e.value)
-  add('tags', 2, vocab.tags, (e) => [e.value], (e) => e.value)
+  const g = genresOf(vocab.tags)
+  add('tags', 2, g.entries, (e) => [...(g.spellings.get(genreKey(e.value)) ?? [e.value])], (e) => e.value)
   out.sort((a, b) => a.rank - b.rank || a.order - b.order || b.f.count - a.f.count)
   return out.slice(0, limit).map((x) => x.f)
 }
@@ -242,7 +244,8 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
   if (!typed || typed.startsWith('"')) return none
 
   if (low.startsWith('#')) {
-    const items = rankEntries(vocab.tags, typed.slice(1).replace(/^"/, ''), (e) => [e.value]).map<Suggestion>((e) => ({
+    const g = genresOf(vocab.tags) // one row per genre, its spellings merged: "#hip" offers "hip hop 771" once
+    const items = rankEntries(g.entries, typed.slice(1).replace(/^"/, ''), (e) => [...(g.spellings.get(genreKey(e.value)) ?? [e.value])]).map<Suggestion>((e) => ({
       kind: 'tag',
       label: `#${e.value}`,
       detail: fmtCount(e.count),
@@ -318,8 +321,11 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
   // A token being started: offer keyword names (not for plain words that merely share a letter with one).
   const items = KEYWORDS.filter((k) => k.word.startsWith(low) && k.word !== low).map<Suggestion>((k) => ({ kind: 'keyword', label: k.word, detail: k.detail, insert: k.word, done: k.done }))
   // A plain word of 3+ letters may be a country, a language or a genre: `ukr` offers Ukraine (cc:UA). The word itself, run as is,
-  // still searches Station names.
+  // still searches Station names. Plain words just before it count too, when together they name one ("hip hop", "new zealand"):
+  // then the whole phrase is what a pick replaces, not only its last word.
   if (/^[\p{L}][\p{L}\s-]{2,}$/u.test(typed)) {
+    const phrase = phraseAt(text, token, caret, vocab, limit)
+    if (phrase) return { token: phrase.token, items: phrase.items }
     for (const f of findFilters(typed, vocab, limit, false)) {
       if (f.kind === 'countries') items.push({ kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: `country · ${fmtCount(f.count)}`, insert: `cc:${f.value}`, done: true })
       else if (f.kind === 'languages') items.push({ kind: 'lang', label: f.value, detail: `language · ${fmtCount(f.count)}`, insert: `lang:${quoteIfSpaced(f.value)}`, done: true })
@@ -327,6 +333,33 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
     }
   }
   return { token, items: items.slice(0, limit) }
+}
+
+function filterSuggestion(f: FoundFilter): Suggestion {
+  if (f.kind === 'countries') return { kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: `country · ${fmtCount(f.count)}`, insert: `cc:${f.value}`, done: true }
+  if (f.kind === 'languages') return { kind: 'lang', label: f.value, detail: `language · ${fmtCount(f.count)}`, insert: `lang:${quoteIfSpaced(f.value)}`, done: true }
+  return { kind: 'tag', label: `#${f.value}`, detail: `genre · ${fmtCount(f.count)}`, insert: `#${quoteIfSpaced(f.value)}`, done: true }
+}
+
+/**
+ * The longest run of 2 or 3 plain words ending at the caret's word that names a country, a language or a genre (its name starts
+ * with them), with the suggestions for it. Null when the words before do not join into one.
+ */
+function phraseAt(text: string, token: TokenRange, caret: number, vocab: Vocab, limit: number): { token: TokenRange; items: Suggestion[] } | null {
+  const toks = tokenRanges(text)
+  const i = toks.findIndex((t) => t.start === token.start)
+  if (i < 1) return null
+  const plain = (t: TokenRange) => /^[\p{L}][\p{L}-]*$/u.test(t.raw)
+  for (let n = Math.min(3, i + 1); n >= 2; n--) {
+    const run = toks.slice(i - n + 1, i + 1)
+    if (!run.every(plain)) continue
+    const start = run[0]!.start
+    const words = text.slice(start, Math.min(caret, token.end))
+    const found = findFilters(words, vocab, limit, false)
+    if (found.length === 0) continue
+    return { token: { start, end: token.end, raw: text.slice(start, token.end) }, items: found.map(filterSuggestion) }
+  }
+  return null
 }
 
 /** The text with the token replaced by the suggestion, and where the caret goes (after the token, and a space when it is finished). */

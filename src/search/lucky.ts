@@ -87,13 +87,15 @@ const choose = <T>(list: readonly T[], rand: () => number): T | undefined => lis
  * The API request for a press. Always: random order, working Stations, with coordinates, `minKbps` or more. From the query
  * (the search on screen, plus what `:lucky` was given): tags, a country or country code, a language, a bitrate floor above
  * ours and https only. Free words with no `#tag` are taken as a genre tag (`:lucky jazz`), matching tags that contain them.
- * A list (`cc:DE,AT`) gives one value at random. Tokens that do not narrow a random pick (`near:`, sort, limit) are ignored.
+ * A list (`cc:DE,AT`, `#jazz #blues`) gives one value at random. Tokens that do not narrow a random pick (`near:`, sort, limit) are ignored.
  */
 export function luckyParams(query: string, minKbps = LUCKY_MIN_KBPS, rand: () => number = Math.random): RBSearchParams {
   const pq: GeoQuery = parseQuery(query)
   const q = emptyQuery()
   const wordsAreTag = pq.tags.length === 0 && pq.name.trim() !== ''
-  q.tags = wordsAreTag ? [pq.name.trim().toLowerCase()] : pq.tags
+  // Several genres mean any of them: one is drawn, like one country of a list.
+  const genre = choose(pq.tags, rand)
+  q.tags = wordsAreTag ? [pq.name.trim().toLowerCase()] : genre ? [genre] : []
   q.name = wordsAreTag ? '' : pq.name
   q.country = pq.country
   const cc = choose(pq.countrycodes, rand)

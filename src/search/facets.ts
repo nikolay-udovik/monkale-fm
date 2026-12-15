@@ -1,6 +1,7 @@
 // Facets: counts per value within the current results, and the query-string toggle.
 import type { FacetBucket, FacetKind, Facets, Station } from '../core/types'
 import { parseQuery, tokenize, type Token } from './query'
+import { genreKey } from './genres'
 
 export const FACET_CAP = 30
 
@@ -91,7 +92,9 @@ export function applyFacet(query: string, kind: FacetKind, value: string): strin
   if (kind === 'tags') {
     const tag = value.trim().toLowerCase()
     if (!tag) return join(toks)
-    const has = (t: Token) => isKeyed(t) && t.text.toLowerCase() === `#${tag}`
+    // The same genre in any spelling is the same token: picking "hiphop" removes a typed #"hip hop".
+    const key = genreKey(tag)
+    const has = (t: Token) => isKeyed(t) && t.text.startsWith('#') && genreKey(t.text.slice(1)) === key
     if (toks.some(has)) return join(toks.filter((t) => !has(t)))
     return join([...toks, { raw: `#${quoteIfSpaced(tag)}`, text: `#${tag}` }])
   }

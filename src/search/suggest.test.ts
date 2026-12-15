@@ -238,3 +238,33 @@ describe('vocabulary cache', () => {
     expect(fmtCount(1234567)).toBe('1,234,567')
   })
 })
+
+describe('genres in suggestions: merged spellings, whole phrases', () => {
+  const V = {
+    tags: [
+      { value: 'hiphop', label: 'hiphop', count: 279 },
+      { value: 'hip hop', label: 'hip hop', count: 246 },
+      { value: 'hip-hop', label: 'hip-hop', count: 246 },
+    ],
+    countries: [{ value: 'NZ', label: 'New Zealand', count: 300 }],
+    languages: [],
+    codecs: [],
+  }
+  const tab = (text: string) => {
+    const s = suggest(text, text.length, V)
+    return { items: s.items.map((i) => `${i.label} ${i.detail}`), after: applySuggestion(text, s.token, s.items[0]!).text }
+  }
+
+  it('#hip offers the genre once, every spelling counted', () => {
+    expect(tab('#hip')).toEqual({ items: ['#hip hop 771'], after: '#"hip hop" ' })
+  })
+
+  it('typing "hip hop" and picking the genre replaces both words (it used to leave "hip" as a name word)', () => {
+    expect(tab('hip hop')).toEqual({ items: ['#hip hop genre · 771'], after: '#"hip hop" ' })
+    expect(tab('jazz hip hop').after).toBe('jazz #"hip hop" ')
+  })
+
+  it('a country of two words too', () => {
+    expect(tab('new zea').after).toBe('cc:NZ ')
+  })
+})

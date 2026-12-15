@@ -1,4 +1,5 @@
 // Facet rows for the current results (pure helpers). Discover renders them in the filter column while searching (spec §27).
+import { genreKey, genresOf } from '../search/genres'
 import { signal } from '@preact/signals'
 import { results, search } from '../core/store'
 import type { FacetKind, Facets } from '../core/types'
@@ -115,11 +116,16 @@ export function filterRowsOf(
       continue
     }
     if (s.kind === 'tags' && tagDirectory.length > 0) {
-      const sel = new Set(selectedTags.map((t) => t.toLowerCase()))
-      const byTag = new Map(tagDirectory.map((t) => [t.value.toLowerCase(), t]))
-      for (const t of sel) out.push({ kind: 'tags', value: t, label: byTag.get(t)?.label ?? t, count: byTag.get(t)?.count })
-      const rest = tagDirectory.filter((t) => !sel.has(t.value.toLowerCase())).sort((a, b) => b.count - a.count)
-      for (const t of rest.slice(0, DIRECTORY_TAGS)) out.push({ kind: 'tags', value: t.value, label: t.label, count: t.count })
+      // One row per genre (its spellings merged, the counts summed): "hip hop 771", not three rows of a third each.
+      const genres = genresOf(tagDirectory).entries
+      const byKey = new Map(genres.map((g) => [genreKey(g.value), g]))
+      const sel = new Map<string, string>()
+      for (const t of selectedTags) if (!sel.has(genreKey(t))) sel.set(genreKey(t), t)
+      for (const [k, t] of sel) {
+        const g = byKey.get(k)
+        out.push({ kind: 'tags', value: g?.value ?? t, label: g?.label ?? t, count: g?.count })
+      }
+      for (const g of genres.filter((g) => !sel.has(genreKey(g.value))).slice(0, DIRECTORY_TAGS)) out.push({ kind: 'tags', value: g.value, label: g.label, count: g.count })
       continue
     }
     for (const b of f[s.kind] ?? []) out.push({ kind: s.kind, value: b.value, label: b.label, count: b.count })

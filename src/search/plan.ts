@@ -3,6 +3,7 @@ import type { SortKey, SortSpec } from '../core/types'
 import type { RBSearchParams } from '../api'
 import { DEFAULT_RADIUS_KM, type GeoQuery } from './query'
 import type { LatLon } from './geo'
+import { genreKey, guessSpellings } from './genres'
 
 /** Upper bound on requests one search may fan out to (concurrency is capped separately). */
 export const MAX_REQUESTS = 12
@@ -25,10 +26,32 @@ const API_ORDER: Record<SortKey, NonNullable<RBSearchParams['order']>> = {
 export type Plan = { kind: 'top'; limit: number } | { kind: 'search'; requests: RBSearchParams[] }
 
 /**
- * OR lists (cc, lang, codec) become one request per value. The product is capped at MAX_REQUESTS:
- * a list that would exceed it is left to the strict client filter instead.
+ * The tag spellings to ask for: each picked genre's spellings (`spell`), taken round-robin so every genre's main spelling comes
+ * first, at most MAX_REQUESTS. Pure.
  */
-export function planRequests(q: GeoQuery, origin?: LatLon): Plan {
+export function tagRequestValues(tags: readonly string[], spell: (t: string) => string[]): string[] {
+  const lists = tags.map((t) => spell(t))
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (let i = 0; out.length < MAX_REQUESTS && lists.some((l) => i < l.length); i++) {
+    for (const l of lists) {
+      const v = l[i]
+      if (v == null || seen.has(v.toLowerCase())) continue
+      seen.add(v.toLowerCase())
+      out.push(v)
+      if (out.length >= MAX_REQUESTS) break
+    }
+  }
+  return out
+}
+
+/**
+ * OR lists (genres, cc, lang, codec) become one request per value. A genre asks for each of its spellings (`spell`: the
+ * directory's, else guessed), and several genres mean any of them, like several countries. The product is capped at
+ * MAX_REQUESTS: a country, language or codec list that would exceed it is left to the strict client filter instead (genres
+ * never are: the client filter cannot add Stations a request did not fetch).
+ */
+export function planRequests(q: GeoQuery, origin?: LatLon, spell: (t: string) => string[] = guessSpellings): Plan {
   const geo = !!q.near && !!origin
   const hasFilters =
     geo ||
@@ -47,10 +70,6 @@ export function planRequests(q: GeoQuery, origin?: LatLon): Plan {
   const first = q.sort[0] ?? DEFAULT_SORT[0]!
   const base: RBSearchParams = { order: API_ORDER[first.key], reverse: first.dir === 'desc', limit: q.limit }
   if (q.name) base.name = q.name
-  if (q.tags.length) {
-    base.tagList = q.tags
-    base.tagExact = true
-  }
   if (q.country) {
     base.country = q.country
     base.countryExact = true
@@ -67,6 +86,13 @@ export function planRequests(q: GeoQuery, origin?: LatLon): Plan {
 
   let combos: RBSearchParams[] = [base]
   const dims: Array<[values: string[], apply: (p: RBSearchParams, v: string) => void]> = [
+    [
+      tagRequestValues(q.tags, spell),
+      (p, v) => {
+        p.tagList = [v]
+        p.tagExact = true
+      },
+    ],
     [q.countrycodes, (p, v) => void (p.countrycode = v)],
     [
       q.languages,
@@ -114,7 +140,8 @@ export function isNarrowing(old: GeoQuery, nw: GeoQuery): boolean {
     if ((nw.radiusKm ?? DEFAULT_RADIUS_KM) > (old.radiusKm ?? DEFAULT_RADIUS_KM)) return false
   }
   if (!lc(nw.name).includes(lc(old.name))) return false
-  if (!subset(old.tags, nw.tags)) return false
+  // Genres are an OR list too (spelling aside): fewer genres narrow, more widen.
+  if (old.tags.length && !(nw.tags.length && subset(nw.tags.map(genreKey), old.tags.map(genreKey)))) return false
   if (old.countrycodes.length && !(nw.countrycodes.length && subset(nw.countrycodes, old.countrycodes))) return false
   if (old.country && lc(old.country) !== lc(nw.country ?? '')) return false
   if (old.languages.length && !(nw.languages.length && subset(nw.languages, old.languages))) return false

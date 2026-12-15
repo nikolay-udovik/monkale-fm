@@ -84,7 +84,8 @@ describe('isNarrowing', () => {
   it('accepts added constraints', () => {
     expect(n('jazz', 'jazz #lounge')).toBe(true)
     expect(n('jazz', 'jazz fm')).toBe(true)
-    expect(n('#jazz', '#jazz #lounge')).toBe(true)
+    expect(n('#jazz #lounge', '#jazz')).toBe(true) // genres are an OR list: fewer narrow
+    expect(n('#hiphop', '#"hip hop"')).toBe(true) // the same genre, another spelling
     expect(n('cc:DE,AT', 'cc:DE')).toBe(true)
     expect(n('#jazz', '#jazz cc:DE')).toBe(true)
     expect(n('br>=64', 'br>=128')).toBe(true)
@@ -96,7 +97,7 @@ describe('isNarrowing', () => {
   })
   it('rejects widening or changed constraints', () => {
     expect(n('jazz fm', 'jazz')).toBe(false)
-    expect(n('#jazz #lounge', '#jazz')).toBe(false)
+    expect(n('#jazz', '#jazz #lounge')).toBe(false) // a second genre widens
     expect(n('cc:DE', 'cc:DE,AT')).toBe(false)
     expect(n('cc:DE', 'jazz')).toBe(false)
     expect(n('br>=128', 'br>=64')).toBe(false)

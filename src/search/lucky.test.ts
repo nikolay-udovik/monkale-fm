@@ -133,10 +133,10 @@ describe('request built from a query', () => {
     expect(p.name).toBeUndefined()
   })
 
-  it('applies #tags, exactly', () => {
-    const p = luckyParams('#jazz #lounge')
-    expect(p.tagList).toEqual(['jazz', 'lounge'])
-    expect(p.tagExact).toBe(true)
+  it('applies a #genre exactly; several genres mean any of them, so one is drawn', () => {
+    expect(luckyParams('#jazz')).toMatchObject({ tagList: ['jazz'], tagExact: true })
+    expect(luckyParams('#jazz #lounge', undefined, () => 0).tagList).toEqual(['jazz'])
+    expect(luckyParams('#jazz #lounge', undefined, () => 0.99).tagList).toEqual(['lounge'])
   })
 
   it('takes free words as a genre tag: :lucky jazz', () => {

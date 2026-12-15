@@ -10,7 +10,12 @@ import { parseLatLon, resolvePlace } from './places'
 import { filterAndSort } from './filter'
 import { DEFAULT_SORT, MAX_PARALLEL, isNarrowing, planRequests } from './plan'
 import { fuzzyRank, fuzzyRequests } from './fuzzy'
+import { genresOf, spellingsFor } from './genres'
+import { vocab } from './vocab'
 import type { RBSearchParams } from '../api'
+
+/** A picked genre's spellings: the directory's own once the vocabulary is loaded, guessed before. */
+const spell = (t: string): string[] => spellingsFor(t, genresOf(vocab.peek().tags))
 
 export const CACHE_TTL_MS = 10 * 60 * 1000
 const CACHE_MAX = 12
@@ -149,7 +154,7 @@ async function fetchRequests(requests: RBSearchParams[], signal: AbortSignal): P
 }
 
 async function fetchNetwork(pq: GeoQuery, signal: AbortSignal, origin?: LatLon): Promise<Fetched> {
-  const plan = planRequests(pq, origin)
+  const plan = planRequests(pq, origin, spell)
   if (plan.kind === 'top') {
     const stations = await topVoted(plan.limit, signal)
     return { stations, truncated: stations.length >= plan.limit, partial: false }
@@ -203,7 +208,7 @@ export async function loadMore(): Promise<void> {
 
 /** Candidate pool for the fuzzy fallback: the query's other filters stay, the name becomes words and fragments of it. */
 async function fetchFuzzy(pq: GeoQuery, signal: AbortSignal, origin?: LatLon): Promise<Fetched | null> {
-  const plan = planRequests({ ...pq, name: '' }, origin)
+  const plan = planRequests({ ...pq, name: '' }, origin, spell)
   const bases: RBSearchParams[] = plan.kind === 'top' ? [{}] : plan.requests
   const requests = fuzzyRequests(pq.name, bases)
   if (requests.length === 0) return null
@@ -251,7 +256,7 @@ function exactRowsOf(stations: Station[], pq: GeoQuery, origin: LatLon | null | 
 
 /** The requests of a plan; the top-voted list is one request like any other, so it pages the same way. */
 function planList(pq: GeoQuery, origin?: LatLon): RBSearchParams[] {
-  const plan = planRequests(pq, origin)
+  const plan = planRequests(pq, origin, spell)
   return plan.kind === 'top' ? [{ order: 'votes', reverse: true, limit: plan.limit }] : plan.requests
 }
 
