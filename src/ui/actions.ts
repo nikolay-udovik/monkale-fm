@@ -101,6 +101,24 @@ export function openSearchGuide(part?: GuidePart): void {
   setTimeout(() => document.getElementById(GUIDE_PARTS[part])?.scrollIntoView?.({ block: 'start' }), 60)
 }
 
+/** The link that opens the search guide in the app (the README points to it). */
+export const SEARCH_GUIDE_HASH = '#search-guide'
+
+/** Boot hook: a `#search-guide` link opens Settings → Search guide, at boot and when the hash changes later. */
+export function initGuideLink(): void {
+  const take = () => {
+    if (location.hash !== SEARCH_GUIDE_HASH) return
+    try {
+      history.replaceState(history.state, '', `${location.pathname}${location.search}`)
+    } catch {
+      /* ignore */
+    }
+    openSearchGuide()
+  }
+  take()
+  window.addEventListener('hashchange', take)
+}
+
 /** Open Settings on one section and enter it (`:log`). */
 export function openSettingsSection(id: SettingsSectionId | string): void {
   settingsSection.value = normalizeSettingsSection(id)

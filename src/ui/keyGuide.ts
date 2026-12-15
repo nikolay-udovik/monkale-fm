@@ -24,6 +24,7 @@ export type GuideFocus =
   | 'nav'
   | 'section'
   | 'log'
+  | 'guide'
   | 'edit'
   | 'command'
   | 'help'
@@ -48,7 +49,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:chat': [g('Enter', 'send'), g('Ctrl-e', 'emoji'), g('Esc', 'leave')],
   'discover:map': [g('←↑↓→', 'pan'), g('+/-', 'zoom'), g('j/k', 'step'), g('Enter', 'play'), g('0', 'reset'), g('L', 'lucky'), g('s', 'list'), g('f', 'filters')],
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
-  'discover:query': [g('Enter', 'search'), g('Tab', 'complete'), g('↑/↓', 'history'), g('Esc', 'map')],
+  'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
   // Library
   'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map')],
   // Station
@@ -60,6 +61,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'settings:nav': [g('j/k', 'section'), g('Enter', 'open')],
   'settings:section': [g('j/k', 'row'), g('h/l', 'change'), g('Enter', 'toggle'), g('x', 'remove'), g('Esc', 'close')],
   'settings:log': [g('j/k', 'scroll'), g('w', 'follow'), g('y', 'copy'), g('G', 'end'), g('Esc', 'close')],
+  'settings:guide': [g('j/k', 'scroll'), g('PgDn/PgUp', 'page'), g('g/G', 'top/end'), g('Esc', 'close')],
   'settings:edit': [g('Enter', 'save'), g('Esc', 'leave')],
   // everywhere
   command: [g('Enter', 'run'), g('Tab', 'complete'), g('↑/↓', 'history'), g('Esc', 'cancel')],
@@ -104,7 +106,7 @@ export function guideFocus(): { page: TabId; focus: GuideFocus } {
     focus = liveChatOn.value && m === 'insert' ? 'chat' : r === 'chat' ? 'room' : r === 'list' && liveNowOn.value ? 'live' : r === 'list' && searching.value ? 'search' : r
   } else if (page === 'station') focus = m === 'insert' ? (eqDrawerOpen.value ? 'edit' : 'chat') : eqDrawerOpen.value ? 'eq' : 'panel'
   else if (page === 'settings') {
-    focus = m === 'insert' ? 'edit' : settingsFocus.value === 'nav' ? 'nav' : settingsSection.value === 'log' ? 'log' : 'section'
+    focus = m === 'insert' ? 'edit' : settingsFocus.value === 'nav' ? 'nav' : settingsSection.value === 'log' ? 'log' : settingsSection.value === 'search' ? 'guide' : 'section'
   } else focus = 'list'
   return { page, focus }
 }

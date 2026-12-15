@@ -186,3 +186,6 @@ html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on, html.is-touch .dc-shee
 .dc-sug--guide { color: var(--muted); border-top: 1px solid var(--border); }
 .dc-guidelink { font: inherit; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 .dc-guidelink:hover, .dc-guidelink:focus-visible { background: var(--accent); color: var(--bg); outline: 0; text-decoration: none; }
+.dc-guidehint { display: block; font: inherit; color: var(--muted); background: transparent; border: 0; padding: 0.1em 1ch; cursor: pointer; text-align: left; }
+.dc-guidehint:hover, .dc-guidehint:focus-visible { color: var(--accent); }
+html.is-touch .dc-guidehint { min-height: 36px; padding: 0 12px; }

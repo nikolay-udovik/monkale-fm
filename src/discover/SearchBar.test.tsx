@@ -108,6 +108,36 @@ describe('SearchBar', () => {
       activeTab.value = 'discover'
     })
 
+    it('the guide row is a row like the others: ↓ reaches it, Enter opens the guide; Tab never takes it', () => {
+      focus()
+      type('germ')
+      const n = root.querySelectorAll('.dc-sug').length
+      for (let i = 0; i < n; i++) key('ArrowDown')
+      expect(root.querySelector('.dc-sug.is-sel')!.classList.contains('dc-sug--guide')).toBe(true)
+      key('Tab')
+      expect(activeTab.value).not.toBe('settings') // Tab adds filters, it does not open the guide
+      focus()
+      type('germ')
+      for (let i = 0; i < n; i++) key('ArrowDown')
+      key('Enter')
+      expect(activeTab.value).toBe('settings')
+      expect(settingsSection.value).toBe('search')
+      activeTab.value = 'discover'
+    })
+
+    it('typing ? offers the guide alone, and Enter opens it; an empty box says so', () => {
+      focus()
+      expect(root.querySelector('.dc-guidehint')!.textContent).toBe('type ? for the search guide')
+      type('?')
+      expect(root.querySelector('.dc-guidehint')).toBeNull()
+      expect([...root.querySelectorAll('.dc-sug')].map((b) => b.textContent)).toEqual(['? guidehow to search↵'])
+      key('Enter')
+      expect(activeTab.value).toBe('settings')
+      expect(settingsSection.value).toBe('search')
+      expect(runSearch).not.toHaveBeenCalled()
+      activeTab.value = 'discover'
+    })
+
     it('words the search ignores come with a link to the guide', () => {
       act(() => void (search.value = { query: 'jazz r:abc', status: 'done' }))
       const link = root.querySelector('.dc-query__echo .dc-guidelink') as HTMLButtonElement

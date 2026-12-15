@@ -4,6 +4,7 @@ import { render } from 'preact'
 import { activeTab } from '../core/store'
 import { settingsFocus, settingsSection } from './state'
 import { executeCommand } from './commands'
+import { SEARCH_GUIDE_HASH, initGuideLink } from './actions'
 import { GUIDE_PARTS, SearchGuide, guidePartFor } from './SearchGuide'
 
 describe('search guide', () => {
@@ -33,5 +34,43 @@ describe('search guide', () => {
     expect(activeTab.value).toBe('settings')
     expect(settingsSection.value).toBe('search')
     expect(settingsFocus.value).toBe('section')
+  })
+
+  it('a #search-guide link (the README links to it) opens the guide, and the hash goes away', () => {
+    activeTab.value = 'discover'
+    history.replaceState(null, '', SEARCH_GUIDE_HASH)
+    initGuideLink()
+    expect(activeTab.value).toBe('settings')
+    expect(settingsSection.value).toBe('search')
+    expect(location.hash).toBe('')
+  })
+
+  it('in the guide the arrows scroll the text (it is one long text, not rows to pick); Space still pauses', async () => {
+    const { settingsTab } = await import('./Settings')
+    activeTab.value = 'settings'
+    settingsSection.value = 'search'
+    settingsFocus.value = 'section'
+    const body = document.createElement('div')
+    body.className = 'mr-settings__body'
+    let top = 0
+    Object.defineProperty(body, 'clientHeight', { value: 400 })
+    Object.defineProperty(body, 'scrollHeight', { value: 4000 })
+    Object.defineProperty(body, 'scrollTop', { get: () => top, set: (v: number) => void (top = v) })
+    body.scrollBy = ((o: ScrollToOptions) => void (top += o.top ?? 0)) as typeof body.scrollBy
+    document.body.appendChild(body)
+    const key = (k: string, ctrl = false) => settingsTab.onKey!({ key: k, ctrl, shift: false, alt: false, meta: false, count: 1 })
+    expect(key('ArrowDown')).toBe(true)
+    expect(key('j')).toBe(true)
+    expect(top).toBe(96)
+    expect(key('ArrowUp')).toBe(true)
+    expect(top).toBe(48)
+    key('PageDown')
+    expect(top).toBe(48 + 340)
+    key('G')
+    expect(top).toBe(4000)
+    key('g')
+    expect(top).toBe(0)
+    expect(key(' ')).toBe(false) // left to the global keys: Space pauses
+    body.remove()
   })
 })

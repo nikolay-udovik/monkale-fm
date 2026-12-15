@@ -401,7 +401,45 @@ function rowsOnKey(id: SettingsSectionId, k: KeyInput): boolean {
   return false
 }
 
+/**
+ * The search guide is one long text, not rows to pick: the keys scroll it. j/k and ↓/↑ a few lines, PgDn/PgUp (and Ctrl-d/u)
+ * a screen, g/G (Home/End) to the top or the end. Space still pauses.
+ */
+function guideOnKey(k: KeyInput): boolean {
+  const el = document.querySelector<HTMLElement>('.mr-settings__body') ?? document.querySelector<HTMLElement>('.mr-acc')
+  if (!el) return false
+  const line = 48
+  const page = Math.max(line, el.clientHeight * 0.85)
+  const by = (dy: number) => {
+    if (typeof el.scrollBy === 'function') el.scrollBy({ top: dy })
+    else el.scrollTop += dy
+  }
+  if (k.ctrl && k.key === 'd') return by(page), true
+  if (k.ctrl && k.key === 'u') return by(-page), true
+  if (k.ctrl || k.alt || k.meta) return false
+  switch (k.key) {
+    case 'j':
+    case 'ArrowDown':
+      return by(line), true
+    case 'k':
+    case 'ArrowUp':
+      return by(-line), true
+    case 'PageDown':
+      return by(page), true
+    case 'PageUp':
+      return by(-page), true
+    case 'g':
+    case 'Home':
+      return (el.scrollTop = 0), true
+    case 'G':
+    case 'End':
+      return (el.scrollTop = el.scrollHeight), true
+  }
+  return false
+}
+
 function settingsOnKey(k: KeyInput): boolean {
+  if (settingsFocus.value === 'section' && normalizeSettingsSection(settingsSection.value) === 'search' && guideOnKey(k)) return true
   if (k.ctrl || k.alt || k.meta) return false
   const id = normalizeSettingsSection(settingsSection.value)
   const inSection = settingsFocus.value === 'section'

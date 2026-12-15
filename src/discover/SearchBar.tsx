@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { lastQuery, results, savedSearches, search } from '../core/store'
 import { parseQuery, type GeoQuery } from '../search'
-import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type SuggestKind, type TokenRange } from '../search/suggest'
+import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type SuggestKind, type Suggestion, type TokenRange } from '../search/suggest'
 import { ensureVocab, vocab } from '../search/vocab'
 import { WinKey } from '../ui/kit'
 import { mobile, touch } from '../ui/mobile'
@@ -29,6 +29,7 @@ const SUG_KIND: Record<SuggestKind, string> = {
   sort: 'sort',
   keyword: 'keyword',
   name: '⌕ name',
+  guide: '? guide',
 }
 
 /** The chips under the input: the filters of what is typed; with an empty input, the filters of the query that is showing. */
@@ -112,7 +113,14 @@ export function SearchBar() {
   // ----- autocomplete -----
   const open = region === 'query' && !closed
   const sug = open ? suggest(text, caret, vocab.value) : { token: { start: 0, end: 0, raw: '' }, items: [] }
-  const items = sug.items
+  // The last row is always the search guide, a row like the others (↓ reaches it, Enter opens it). Where a syntax word is
+  // offered (r:, br>=…), it opens at the part that explains it.
+  const syntax = sug.items.find((x) => x.kind === 'keyword' || x.kind === 'bitrate' || x.kind === 'sort')
+  const guidePart = syntax ? guidePartFor(syntax.insert) : null
+  const guideRow: Suggestion = { kind: 'guide', label: guidePart ? 'what these mean · how to search' : 'how to search', insert: '\u0000guide', done: true }
+  // A lone `?` asks for help: the guide is the one row, and Enter opens it.
+  const askGuide = open && text.trim() === '?'
+  const items: Suggestion[] = askGuide ? [guideRow] : sug.items.length > 0 ? [...sug.items, guideRow] : []
   const listOpen = items.length > 0
   const accept = (i: number) => {
     const it = items[i]
@@ -124,6 +132,7 @@ export function SearchBar() {
   /** Enter: the row picked, else the top one (it is on screen, so nothing is guessed): a filter is put in and run, a name search runs the words. */
   const enter = (input: HTMLInputElement) => {
     const it = listOpen ? items[sel >= 0 ? sel : 0] : undefined
+    if (it?.kind === 'guide') return openSearchGuide(guidePart ?? undefined)
     if (!it || it.kind === 'name') return run(input.value)
     if (!it.done) return accept(sel >= 0 ? sel : 0) // a keyword like cc: wants its value next
     const r = applySuggestion(input.value, sug.token, it)
@@ -163,8 +172,8 @@ export function SearchBar() {
       case 'Tab': {
         e.preventDefault()
         // Tab puts the filter in and stays, to add another (a second country, a genre): the first filter row when none is picked.
-        const i = sel >= 0 ? sel : items.findIndex((x) => x.kind !== 'name')
-        if (listOpen && i >= 0 && items[i]!.kind !== 'name') accept(i)
+        const i = sel >= 0 ? sel : items.findIndex((x) => x.kind !== 'name' && x.kind !== 'guide')
+        if (listOpen && i >= 0 && items[i]!.kind !== 'name' && items[i]!.kind !== 'guide') accept(i)
         else if (listOpen) setClosed(true)
         else setRegion(nextRegion('query', e.shiftKey, false, searching.value))
         return
@@ -219,7 +228,7 @@ export function SearchBar() {
           autocomplete="off"
           autocapitalize="off"
           aria-autocomplete="list"
-          placeholder={small ? 'jazz near:Berlin' : phone ? 'jazz #lounge cc:DE near:Berlin' : 'jazz #lounge cc:DE near:Makhachkala r:100  (empty: top voted)'}
+          placeholder={small ? 'jazz, netherlands, near:Amsterdam' : phone ? 'a station, genre or country · near:Amsterdam' : 'a station, genre, country or language: jazz · netherlands · near:Amsterdam   (empty: top voted)'}
           defaultValue={lastQuery.value}
           onFocus={() => {
             queryFocus.value = true
@@ -319,6 +328,13 @@ export function SearchBar() {
         </span>
       </div>
 
+      {region === 'query' && !text.trim() && (
+        // An empty box: one quiet line says where help is (not a row: ↑/↓ here walk the last searches).
+        <button class="dc-guidehint" tabIndex={-1} onMouseDown={noFocus} onClick={() => openSearchGuide()}>
+          type ? for the search guide
+        </button>
+      )}
+
       {listOpen && (
         <div class="dc-suggest" role="listbox" aria-label="Suggestions">
           {items.map((it, i) => (
@@ -326,10 +342,10 @@ export function SearchBar() {
               key={it.insert}
               role="option"
               aria-selected={i === sel}
-              class={`dc-sug${i === sel ? ' is-sel' : ''}`}
+              class={`dc-sug${it.kind === 'guide' ? ' dc-sug--guide' : ''}${i === sel ? ' is-sel' : ''}`}
               tabIndex={-1}
               onMouseDown={noFocus}
-              onClick={() => (it.kind === 'name' ? run(text) : accept(i))}
+              onClick={() => (it.kind === 'guide' ? openSearchGuide(guidePart ?? undefined) : it.kind === 'name' ? run(text) : accept(i))}
             >
               <span class={`dc-sug__kind dc-sug__kind--${it.kind}`}>{SUG_KIND[it.kind]}</span>
               <span class="dc-sug__label">
@@ -340,17 +356,6 @@ export function SearchBar() {
               {i === (sel >= 0 ? sel : 0) && !touch.value && <span class="dc-sug__enter" aria-hidden="true">↵</span>}
             </button>
           ))}
-          {(() => {
-            // Last row: the guide. Where a syntax word is offered (r:, br>=…), it opens at the part that explains it.
-            const kw = items.find((x) => x.kind === 'keyword' || x.kind === 'bitrate' || x.kind === 'sort')
-            const part = kw ? guidePartFor(kw.insert) : null
-            return (
-              <button class="dc-sug dc-sug--guide" tabIndex={-1} onMouseDown={noFocus} onClick={() => openSearchGuide(part ?? undefined)}>
-                <span class="dc-sug__kind">? guide</span>
-                <span class="dc-sug__label">{part ? 'what these mean · how to search' : 'how to search'}</span>
-              </button>
-            )
-          })()}
         </div>
       )}
 

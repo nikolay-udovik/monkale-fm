@@ -9,6 +9,7 @@ import { initData } from './data'
 import { runSearch } from './search'
 import { defaultFilter, defaultPage, libraryFilter } from './library'
 import { initBackNav } from './ui/backNav'
+import { initGuideLink } from './ui/actions'
 import { registerBackSteps } from './ui/backSteps'
 import { initShare } from './share'
 import { App } from './ui/App'
@@ -58,6 +59,8 @@ async function boot(): Promise<void> {
 
   // A #station=<uuid> link opens the Station page with a Play button.
   initShare()
+  // A #search-guide link (from the README) opens the search guide.
+  initGuideLink()
   // Phone: back steps back inside the app (closes a sheet, returns to the page before) instead of leaving it.
   registerBackSteps()
   initBackNav()

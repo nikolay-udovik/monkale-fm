@@ -107,7 +107,7 @@ export function tokenAt(text: string, caret: number): TokenRange {
 // ---------- suggestions ----------
 
 /** `name`: run the words as typed, a search of Station names (the row that says so beside the filters a word may be). */
-export type SuggestKind = 'tag' | 'country' | 'lang' | 'codec' | 'bitrate' | 'sort' | 'keyword' | 'name'
+export type SuggestKind = 'tag' | 'country' | 'lang' | 'codec' | 'bitrate' | 'sort' | 'keyword' | 'name' | 'guide'
 
 export interface Suggestion {
   kind: SuggestKind
