@@ -267,7 +267,8 @@ function Panel() {
 }
 
 /** Phone layout: the Settings sections as an accordion in one column. */
-const settingsOpen = signal<SettingsSectionId | null>(null)
+/** Phone: the open Settings section (accordion), or none. */
+export const settingsOpen = signal<SettingsSectionId | null>(null)
 
 function SectionBody(props: { id: SettingsSectionId }) {
   return props.id === 'log' ? <LogView /> : <Rows id={props.id} focused={false} />

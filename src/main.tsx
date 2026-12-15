@@ -8,6 +8,8 @@ import { initAccount, initSocial } from './social'
 import { initData } from './data'
 import { runSearch } from './search'
 import { defaultFilter, defaultPage, libraryFilter } from './library'
+import { initBackNav } from './ui/backNav'
+import { registerBackSteps } from './ui/backSteps'
 import { initShare } from './share'
 import { App } from './ui/App'
 import { ErrorBoundary, Recovery } from './ui/ErrorBoundary'
@@ -56,6 +58,9 @@ async function boot(): Promise<void> {
 
   // A #station=<uuid> link opens the Station page with a Play button.
   initShare()
+  // Phone: back steps back inside the app (closes a sheet, returns to the page before) instead of leaving it.
+  registerBackSteps()
+  initBackNav()
 
   // The key-label tip comes once: after the disclaimer is accepted, or now for someone who accepted it earlier.
   if (needsDisclaimer(readJSON<unknown>(DISCLAIMER_KEY, 0))) disclaimerOpen.value = true
