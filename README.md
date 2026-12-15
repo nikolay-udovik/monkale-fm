@@ -39,10 +39,12 @@ Search the whole [Radio Browser](https://www.radio-browser.info) directory (50k+
 
 ![Discover: search and map](docs/media/discover.png)
 
-- Just type: `hip hop`, `ukraine`, `french`. As you type, the box offers the genres, countries and languages your words match (with station counts), next to a plain search of station names. Enter takes the top row, Tab adds a filter and lets you add another: Ukraine, then Poland, then jazz.
-- A genre covers every spelling of it (`hiphop`, `hip hop`, `hip-hop`). Several countries or several genres mean any of them.
-- Power users can type the filters directly: `#lounge cc:DE`, `lang:french br>=192`, `codec:aac sort:votes`, `near:Lisbon`.
-- Filters column: sort, country and genre, with counts; codec, language and bitrate under More.
+- Just type: a station, a genre, a country or a language. The box suggests what your words may be, and you can pick several: Ukraine and Poland, jazz.
+
+![Search suggestions: what a word may be](docs/media/search.png)
+
+- There's also an advanced query language (stations near a city, sound quality, order and more): see the [search guide](https://fm.monkale.eth.limo/#search-guide) in the app.
+- A filters column too: sort, country, genre and more.
 - The map zooms down to cities. Zoomed in, the list shows only the stations in view.
 - **I'm feeling lucky**: plays a random music station with 192 kbps or more and flies the map to it. It follows your search, so `#jazz` + lucky gives you random jazz. Dangerous button.
 
@@ -56,11 +58,10 @@ What's playing, big.
 
 - Cover art for the current track (iTunes, MusicBrainz, Cover Art Archive, Wikipedia), dithered to fit the console look.
 - Track titles from the stream, with fallbacks for stations whose browser stream hides them.
-- **22 visualizers**: an accurate spectrum + waveform + stereo meters panel, and show modes like flame, kaleido, warp, terrain, starfield, rain, lightning..., full screen too.
+- **Visualizers**: an accurate spectrum + waveform + stereo meters panel, and show modes like flame, kaleido, warp, terrain, starfield, rain, lightning... Full screen too.
 - **10-band EQ** with presets, preamp, a live response curve, and your own named profiles. Export them as files and share.
 - **Record** what you hear. But be cautious with your local laws: recording radio could be illegal in your country. Check it. Your call.
 - Vote for the station, open its homepage, share it (link, QR code, or your phone's share sheet).
-- If a station's stream dies, it quietly tries other listings of the same station.
 
 ![Equalizer](docs/media/eq.png)
 
@@ -72,7 +73,7 @@ Your ♥ Favorites and ⟲ Recent stations. Stored in this browser only. Export 
 
 ### Themes
 
-12 themes. Some of them are "wallpaper" themes with their own little pixel scene behind the panels: sakura, neon alley, vaporwave, lofi, natsu, winter.
+Some of them are "wallpaper" themes with their own little pixel scene behind the panels: sakura, neon alley, vaporwave, lofi, natsu, winter, matrix, and daylight, a bright one whose sky follows your clock.
 
 ![Themes](docs/media/themes.webp)
 
@@ -86,7 +87,7 @@ For less power users: use the mouse :) Or touch. Everything works that way too.
 
 ### On your phone
 
-Same app, phone layout, bottom navigation. Install it from the browser menu (Add to Home Screen on iPhone) and it opens full screen like a native app. Media keys and the lock screen controls work.
+Same app, phone layout, bottom navigation. Install it from the browser menu (Add to Home Screen on iPhone) and it opens full screen like a native app. Media keys and the lock screen controls work. Swipe the player for the cover, the visualizer, the chat and the station's details.
 
 ![monkale-fm on a phone](docs/media/mobile.png)
 
@@ -96,7 +97,7 @@ monkale-fm is a PWA: a web page served over https. That's what lets it open anyw
 
 - **http-only streams.** An https page isn't allowed to play an http stream (mixed content). For those stations the app shows an **↗ open stream** button that plays the stream in a new browser tab.
 - **CORS.** Visualizers, the EQ and recording need to read the audio itself, and the browser allows that only when the station's server says so. When it doesn't, the station still plays, just without them (`[AUDIO ONLY]`).
-- **iPhone.** Safari gives no audio data for live streams, so on an iPhone the visualizers stay flat even when the station allows it.
+- **iPhone and iPad.** They have extra limits, so there the app hides what can't work (the visualizers, the EQ, recording, the volume slider) rather than show it empty. It's a plain player there.
 
 I use the app every day and honestly it doesn't bother me much. The vast majority of stations work well. For the rare http one there's the button. Visualization and EQ are a bonus, not the point.
 
@@ -108,7 +109,7 @@ If you turn it on (Settings → Social), you will get:
 
 - **See what others are listening to.** Discover → Live shows the stations other monkale-fm listeners play right now, with how many are listening.
 - **Jump into the same radio.** One click (Join) and you tune in. No host, no sync, you just play the same station.
-- **Chat with other listeners** in the station's room. Gimmick, but funny :D Totally anonymous by the way. Be polite. Follow the [code of conduct](#code-of-conduct).
+- **Chat with other listeners** in the station's room. You can read any station's chat; to write, join it. Gimmick, but funny :D Totally anonymous by the way. Be polite. Follow the [code of conduct](#code-of-conduct).
 - **Optional chat notifications** when the tab is in the background. Off by default too.
 
 ![Live listeners and the station chat](docs/media/live.png)
