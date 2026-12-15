@@ -10,7 +10,7 @@ import { Box, Empty, WinKey } from '../ui/kit'
 import { FILTER_SECTIONS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isSectionHead, openFilterSections, type FilterRow } from '../ui/facetItems'
 import { SubTabs, type SubTabItem } from '../ui/SubTabs'
 import { facetCursor } from '../ui/state'
-import { toggleMapFocus } from '../ui/actions'
+import { focusMap } from '../ui/actions'
 import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
@@ -20,7 +20,7 @@ import { MapCanvas } from './map/MapCanvas'
 import { SearchBar } from './SearchBar'
 import { listHeader } from './map/inview'
 import {
-  toggleFilters,
+  showFilters,
   showOnMap,
   backToList,
   discoverList,
@@ -545,7 +545,7 @@ function PaneTabs(props: { active: 'map' | 'filters' }) {
       <span class="dc-panetabs__sep" aria-hidden="true">
         {' │ '}
       </span>
-      <button class={`dc-maptitle${props.active === 'filters' ? ' is-on' : ''}`} tabIndex={-1} onMouseDown={noFocus} onClick={toggleFilters} title="Sort and filter the results (f)" data-key="Tab">
+      <button class={`dc-maptitle${props.active === 'filters' ? ' is-on' : ''}`} tabIndex={-1} onMouseDown={noFocus} onClick={showFilters} title="Sort and filter the results (f)" data-key="Tab">
         <WinKey k="f" />
         Filters
       </button>
@@ -560,7 +560,7 @@ function MapTitle() {
       class="dc-maptitle"
       tabIndex={-1}
       onMouseDown={noFocus}
-      onClick={toggleMapFocus} title="Give the map the keys (m again: back)">
+      onClick={focusMap} title="Give the map the keys (m)">
       <WinKey k="m" />
       Map
       {liveNowOn.value && selectedLiveUnknown.value && <span class="tone-warn"> · location unknown</span>}

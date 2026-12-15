@@ -14,7 +14,7 @@ import { stripUrlSecrets } from '../core/sanitize'
 import { buildCopyText } from '../core/build'
 import { TAB_IDS } from '../core/types'
 import { playStation, setVolume } from '../audio'
-import { discoverList, discoverRegion, leaveSearching, searching, setDiscoverView, setRegion, type Region } from '../discover/map/state'
+import { discoverList, leaveSearching, searching, setDiscoverView, setRegion } from '../discover/map/state'
 import { libraryFilter, libraryList } from '../library/state'
 import { stepVolumeValue } from '../audio/volume'
 import { clampIndex } from './virtual'
@@ -99,24 +99,11 @@ export function openSettingsSection(id: SettingsSectionId | string): void {
   gotoTab('settings')
 }
 
-/** Where `m` came from, so pressing it again goes back there. */
-let mapReturn: { page: TabId; region: Region } | null = null
-
 /**
- * `m`: from any page, go to Discover and give the map the keys (Search or Live view alike). With the map already
- * focused it goes back: to the pane it came from, or to the page it came from.
+ * `m`: from any page, go to Discover and give the map the keys (Search or Live view alike; the filters, if shown, give way to
+ * the map). It goes to the map only: pressing it again stays there (`s` is the list, `f` the filters; only `v` and `t` cycle).
  */
-export function toggleMapFocus(): void {
-  if (activeTab.peek() === 'discover' && discoverRegion.peek() === 'map') {
-    const back = mapReturn
-    mapReturn = null
-    if (back && back.page !== 'discover') gotoTab(back.page)
-    setRegion(back && back.page === 'discover' ? back.region : 'list')
-    return
-  }
-  const from = activeTab.peek()
-  const region = discoverRegion.peek()
-  mapReturn = { page: from, region: from === 'discover' && region !== 'query' ? region : 'list' }
+export function focusMap(): void {
   gotoTab('discover')
   setRegion('map')
 }

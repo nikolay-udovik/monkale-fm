@@ -26,6 +26,7 @@ import {
   listIsInView,
   leaveSearching,
   mapOpen,
+  mapSize,
   mapView,
   nearStations,
   onUserSearch,
@@ -39,6 +40,7 @@ import {
   stepMapSelection,
 } from './map/state'
 import { listHeader } from './map/inview'
+import { unproject } from './map/proj'
 
 const st = (uuid: string, lat?: number, lon?: number): Station => ({ uuid, name: uuid, url: `https://${uuid}.example/s`, tags: [], ...(lat == null ? {} : { geo: { lat, lon: lon! } }) })
 const key = (k: string, extra: object = {}) => ({ key: k, ctrl: false, shift: false, alt: false, meta: false, count: 1, ...extra })
@@ -212,6 +214,17 @@ describe('selecting a list row never changes the zoom', () => {
     flyToStation(st('outside', 55.75, 37.6))
     expect(mapView.value.zoom).toBe(24)
     expect(mapView.value.lat).toBeCloseTo(55.75, 1)
+  })
+
+  it('stepping to the last row of the in-view list (the furthest, near the edge) leaves the map and the list as they are', () => {
+    setView(BERLIN)
+    settle()
+    const { w, h } = mapSize.value
+    // a Station just inside the right edge: in the list, but in the outer 5 % band
+    const edge = unproject(mapView.value, w, h, w * 0.98, h / 2)
+    const before = { ...mapView.value }
+    flyToStation(st('edge', edge.lat, edge.lon))
+    expect(mapView.value).toEqual(before)
   })
 })
 

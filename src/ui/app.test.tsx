@@ -293,7 +293,9 @@ describe('App shell', () => {
     expect(vizFullscreen.value).toBe(false)
     expect(searching.value).toBe(true) // the filters took the map's place
     press('f')
-    expect(searching.value).toBe(false) // and the map is back
+    expect(searching.value).toBe(true) // f goes to the filters only, it does not cycle back
+    press('m')
+    expect(searching.value).toBe(false) // m brings the map back
     press('F', { shiftKey: true })
     expect(vizFullscreen.value).toBe(true)
     vizFullscreen.value = false

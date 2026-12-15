@@ -41,7 +41,7 @@ import {
   stepTab,
   stepVolume,
   toggleFavorite,
-  toggleMapFocus,
+  focusMap,
   focusStationList,
   targetStation,
 } from './actions'
@@ -241,7 +241,7 @@ export function runAction(a: GlobalAction, k: KeyInput): void {
     case 'viz.fullscreen':
       return toggleVizFullscreen()
     case 'map.focus':
-      return toggleMapFocus()
+      return focusMap()
     case 'list.focus':
       return focusStationList()
   }

@@ -163,7 +163,7 @@ describe('Station page', () => {
     roomStation.value = null
   })
 
-  it('e opens the EQ over the whole Visualizer area (the Visualizer and the drawer line go), e closes it, and the state is remembered', async () => {
+  it('e opens the EQ over the whole Visualizer area (the Visualizer and the drawer line go); e again keeps it open, Esc closes it; the state is remembered', async () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
     const r = mount(<StationView />)
     expect(r.querySelector('.st-viz')).not.toBeNull()
@@ -183,6 +183,8 @@ describe('Station page', () => {
     expect(r.querySelector('.eq-presets')).not.toBeNull()
     expect(r.querySelector('.eq-bar')!.textContent).toContain('EQ on')
     stationOnKey(key('e'))
+    expect(eqDrawerOpen.value).toBe(true) // e goes to the EQ, it does not flip it shut
+    setEqDrawer(false) // what Esc does
     expect(localStorage.getItem(EQ_DRAWER_KEY)).toBe('0')
     await tick()
     expect(r.querySelector('.st-eqbox')).toBeNull()

@@ -18,7 +18,7 @@ import { LiveStrip } from '../ui/PbarLive'
 import { VolumeBar } from '../ui/VolumeControl'
 import { GLYPH } from '../ui/glyphs'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
-import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, stationFacts, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
+import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, stationFacts, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -93,7 +93,8 @@ export function stationOnKey(k: KeyInput): boolean {
   if (k.ctrl || k.meta || k.alt) return false
   switch (k.key) {
     case 'e':
-      return toggleEqDrawer(), true
+      // Opens the EQ and gives it the keys; it never closes it (Esc does): a key goes somewhere, it does not flip back.
+      return setEqDrawer(true), true
     case 'a':
       return favoriteShown()
     case 'A':
@@ -280,7 +281,7 @@ function EqBox() {
       class="st-eqbox"
       focused
       title={
-        <button class="st-link st-link--title" onClick={toggleEqDrawer} title="collapse the EQ (e or Esc)" aria-expanded={true}>
+        <button class="st-link st-link--title" onClick={toggleEqDrawer} title="collapse the EQ (Esc)" aria-expanded={true}>
           <WinKey k="e" />
           Equalizer
         </button>

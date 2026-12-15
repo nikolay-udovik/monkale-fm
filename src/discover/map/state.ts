@@ -104,15 +104,10 @@ export function leaveSearching(): void {
 }
 
 /**
- * `f` and the `[f] Filters` tab: the right pane shows the filters (with the keys) instead of the map, or back to the map.
- * Search view only; Live has no filters.
+ * `f`, `→` from the list and the `[f] Filters` tab: the right pane shows the filters (with the keys) instead of the map.
+ * Already there: it stays (`m` is the map, `s` the list). Search view only; Live has no filters.
  */
-export function toggleFilters(): void {
-  if (searching.peek()) {
-    leaveSearching()
-    setRegion('list')
-    return
-  }
+export function showFilters(): void {
   if (discoverView.peek() !== 'search') return
   setSearching(true)
   setRegion('filters')
@@ -179,7 +174,9 @@ export function resetView(): void {
 
 /**
  * A row was selected in the list: bring its Station into sight. Search view: the zoom never changes (it would change the
- * list), the map only pans when the Station is outside the rectangle, and at world view nothing moves. Live view: the small
+ * list), the map only pans when the Station is outside the rectangle, and at world view nothing moves. Zoomed in, the list
+ * holds the Stations in the rectangle, so a row from it never moves the map: a pan would re-centre the list and drop most of
+ * it (the furthest rows sit near the edge; with an edge margin, stepping to them made the map jump and the list shrink). Live view: the small
  * map always centres on the Station and zooms to at least 6 (spec §29).
  */
 export function flyToStation(st: Station): void {
@@ -194,7 +191,7 @@ export function flyToStation(st: Station): void {
     moveTo({ zoom: Math.max(v.zoom, 6), lat: at.lat, lon: at.lon })
     return
   }
-  if (!isZoomedIn(v) || inView(v, w, h, at.lat, at.lon, 0.05)) return
+  if (!isZoomedIn(v) || inView(v, w, h, at.lat, at.lon)) return
   moveTo({ zoom: v.zoom, lat: at.lat, lon: at.lon })
 }
 

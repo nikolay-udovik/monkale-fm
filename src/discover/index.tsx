@@ -26,7 +26,7 @@ import {
   setRegion,
   setDiscoverView,
   stepMapSelection,
-  toggleFilters,
+  showFilters,
   zoomBy,
 } from './map/state'
 
@@ -217,17 +217,17 @@ function onKey(k: KeyInput): boolean {
   // → from the Stations list to the filters (they take the map's place if it was showing), ← back to the list. The map keeps the
   // arrows for panning.
   if (!k.ctrl && !liveNowOn.value && region === 'list' && k.key === 'ArrowRight') {
-    if (searching.value) setRegion('filters')
-    else toggleFilters()
+    showFilters()
     return true
   }
   if (!k.ctrl && region === 'filters' && k.key === 'ArrowLeft') {
     setRegion('list')
     return true
   }
-  // `f`: the right pane's Filters tab (the map's other tab), and back. On Discover it takes the place of full screen.
+  // `f`: the right pane's Filters tab (the map's other tab). Only there, never back: `m` is the map. On Discover it takes the
+  // place of full screen.
   if (k.key === 'f' && !k.ctrl && !liveNowOn.value) {
-    toggleFilters()
+    showFilters()
     return true
   }
   switch (region) {

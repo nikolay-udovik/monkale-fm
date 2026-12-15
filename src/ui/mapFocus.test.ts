@@ -12,7 +12,7 @@ afterEach(() => {
   setRegion('list')
 })
 
-describe('m jumps to the map and back (spec §29)', () => {
+describe('m jumps to the map (spec §29)', () => {
   it('is bound, and mute moved to M', () => {
     expect(resolveGlobal({ key: 'm', ctrl: false, shift: false, alt: false, meta: false })).toBe('map.focus')
     expect(resolveGlobal({ key: 'M', ctrl: false, shift: true, alt: false, meta: false })).toBe('mute')
@@ -28,24 +28,25 @@ describe('m jumps to the map and back (spec §29)', () => {
     expect(settings.value.muted).toBe(false)
   })
 
-  it('from another page: Discover with the map focused; again: back to that page', () => {
+  it('from another page: Discover with the map focused; again: it stays on the map (m goes to the map, it does not cycle)', () => {
     activeTab.value = 'station'
     expect(dispatchKey(M)).toBe(true)
     expect(activeTab.value).toBe('discover')
     expect(discoverRegion.value).toBe('map')
     dispatchKey(M)
-    expect(activeTab.value).toBe('station')
-    expect(discoverRegion.value).toBe('list')
+    expect(activeTab.value).toBe('discover')
+    expect(discoverRegion.value).toBe('map')
   })
 
-  it('from Discover: back to the pane it came from', () => {
+  it('from the filters or the list on Discover: the map, and it stays there', () => {
     activeTab.value = 'discover'
-    setRegion('filters')
-    dispatchKey(M)
-    expect(discoverRegion.value).toBe('map')
-    dispatchKey(M)
-    expect(activeTab.value).toBe('discover')
-    expect(discoverRegion.value).toBe('filters')
+    for (const from of ['filters', 'list'] as const) {
+      setRegion(from)
+      dispatchKey(M)
+      expect(discoverRegion.value, from).toBe('map')
+      dispatchKey(M)
+      expect(discoverRegion.value, from).toBe('map')
+    }
   })
 
   it('works in the Live view too', () => {
@@ -57,15 +58,8 @@ describe('m jumps to the map and back (spec §29)', () => {
     expect(discoverView.value).toBe('live')
     expect(discoverRegion.value).toBe('map')
     dispatchKey(M)
-    expect(discoverRegion.value).toBe('list')
+    expect(discoverRegion.value).toBe('map')
     expect(discoverView.value).toBe('live')
-  })
-
-  it('a map already focused with no earlier place returns to the list', () => {
-    activeTab.value = 'discover'
-    setRegion('map')
-    dispatchKey(M)
-    expect(discoverRegion.value).toBe('list')
   })
 })
 

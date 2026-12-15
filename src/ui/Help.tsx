@@ -48,7 +48,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['f', 'F'], 'full-screen Visualizer (f or Esc leaves)'],
       [['h'], 'in full screen: hide or show the side column (now playing, Station Room, modes) to keep only the Visualizer', 'chat'],
       [['h'], 'in full screen: hide or show the side column (now playing, modes) to keep only the Visualizer', 'nochat'],
-      [['m'], 'the map: from any page, jump to it; again, back where you were'],
+      [['m'], 'the map: from any page, jump to it (s is the list, f the filters)'],
       [['f'], 'Discover: the filters (sort, country, genre, language…) in place of the map, the [f] Filters tab; again, the map'],
       [['→', '←'], 'Discover: from the Stations list to the filters (they open if the map was showing), and back to the list'],
     ],
@@ -86,7 +86,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
     title: 'Keys · Station page',
     rows: [
       [['u', 'o'], 'Vote, Homepage (the buttons here). Favorite a, Share y, Record R and Full screen f work everywhere; their buttons are in the player bar'],
-      [['e'], 'the Equalizer: opens over the Visualizer area (e or Esc closes it); drag the sliders, or h/l band, j/k gain, 0 reset, P next preset, E on/off'],
+      [['e'], 'the Equalizer: opens over the Visualizer area (Esc closes it); drag the sliders, or h/l band, j/k gain, 0 reset, P next preset, E on/off'],
       [['s', 'r', 'd', 'x'], 'in the Equalizer: s name this curve as a ★ profile, r rename, d delete the focused profile, x export the profiles as a file'],
       [['v', 'V', 'c'], 'next, previous Visualizer mode (the panel is one of them: spectrum, waveform, stereo meters), auto-cycle. The same ‹ mode › · ★ · ⟳ auto controls sit in the Visualizer title'],
       [['f', 'F'], 'full screen (h hides its side column; i writes in its Station Room); on Discover f is the filters, F full screen', 'chat'],
