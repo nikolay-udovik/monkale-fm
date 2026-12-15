@@ -75,6 +75,8 @@ html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 .pp-art .mr-cover { width: min(100cqw, 100cqh - 1.6em); }
 .pp-art .mr-cover__frame { width: 100% !important; }
 .pp-acts { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* iPhone: no recording (plain audio only), so ♡ and share share the row. */
+.pp-acts--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pp-act { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
 .pp-act.is-on { color: var(--warn); border-color: var(--warn); }
 .pp-act.is-rec { color: var(--error); border-color: var(--error); }
@@ -133,3 +135,6 @@ html.kb-open .pp-dots, html.kb-open .pp-title, html.kb-open .pp-ctl, html.kb-ope
 .pp-vol { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .st-openstream { display: inline-block; margin-top: 4px; padding: 0 1ch; color: var(--accent); border: 1px solid var(--accent); text-decoration: none; white-space: nowrap; }
 html.is-touch .st-openstream { min-height: 40px; line-height: 38px; padding: 0 14px; }
+/* iPad (plain audio only): the cover in the Visualizer's place, as big as fits. */
+.st__cover { container-type: size; display: flex; align-items: center; justify-content: center; min-height: 12em; }
+.st__cover .mr-cover { width: min(100cqw, 100cqh); }

@@ -6,7 +6,7 @@ import { activeTab, eq, favoriteUuids, favorites, isFavorite, nowPlaying, setSta
 import type { KeyInput, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
 import { vote } from '../api'
-import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, retryLabel, togglePause, toggleRecording } from '../audio'
+import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, plainAudio, playStation, prev, retryLabel, togglePause, toggleRecording } from '../audio'
 import { CoverArt, CoverView } from '../extras'
 import { openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
@@ -94,6 +94,8 @@ export function stationOnKey(k: KeyInput): boolean {
   switch (k.key) {
     case 'e':
       // Opens the EQ and gives it the keys; it never closes it (Esc does): a key goes somewhere, it does not flip back.
+      // iPad (plain audio only): there is no EQ.
+      if (plainAudio.peek()) return false
       return setEqDrawer(true), true
     case 'a':
       return favoriteShown()
@@ -111,7 +113,7 @@ export function stationOnKey(k: KeyInput): boolean {
     case 'Enter':
       return playPreview()
   }
-  if (eqDrawerOpen.peek() && eqOnKey(k)) return true
+  if (eqDrawerOpen.peek() && !plainAudio.peek() && eqOnKey(k)) return true
   return roomOnKey(k)
 }
 
@@ -425,7 +427,9 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   const pager = useRef<HTMLDivElement>(null)
   const [moving, setMoving] = useState(false)
   const chat = chatPanelsOn.value
-  const STAGES = stagesFor(chat)
+  // iPhone: plain audio only (no Visualizer page, EQ, Recording or volume slider; src/audio/plain.ts).
+  const plain = plainAudio.value
+  const STAGES = stagesFor(chat, plain)
   const at = props.preview ? 0 : Math.max(0, STAGES.indexOf(stageView.value))
   useEffect(phoneVizDefault, [])
   const line = props.preview ? '' : trackLine(np)
@@ -481,19 +485,22 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           <section class="pp-page pp-page--cover" aria-label="Cover">
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
             {!props.preview && (
-              <div class="pp-acts">
+              <div class={`pp-acts${plain ? ' pp-acts--two' : ''}`}>
                 <button class={`pp-act${fav ? ' is-on' : ''}`} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
                   <span aria-hidden="true">{fav ? '♥' : '♡'}</span> {fav ? 'saved' : 'save'}
                 </button>
                 <button class="pp-act" onClick={() => openShare(st)}>
                   <span aria-hidden="true">⤴</span> share
                 </button>
-                <button class={`pp-act${rec ? ' is-rec' : ''}`} aria-pressed={rec} disabled={!rec && !canRec} title={canRec ? 'record what you hear' : "this Station's stream does not allow recording"} onClick={toggleRecording}>
-                  <span aria-hidden="true">●</span> {rec ? 'stop' : 'rec'}
-                </button>
+                {!plain && (
+                  <button class={`pp-act${rec ? ' is-rec' : ''}`} aria-pressed={rec} disabled={!rec && !canRec} title={canRec ? 'record what you hear' : "this Station's stream does not allow recording"} onClick={toggleRecording}>
+                    <span aria-hidden="true">●</span> {rec ? 'stop' : 'rec'}
+                  </button>
+                )}
               </div>
             )}
           </section>
+          {!plain && (
           <section class="pp-page pp-page--viz" aria-label="Visualizer">
             {/* A console box with a small title, the picture on the page's own background; a tap inside shows the next one.
                 Drawn only while it is the page in view, or while a swipe passes over it. */}
@@ -522,6 +529,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
               </button>
             </Box>
           </section>
+          )}
           {chat && (
             <section class="pp-page pp-page--chat" aria-label="Station Room">
               {/* The Room as the page: who is here in one row, the messages filling the box, the input across the width. */}
@@ -546,10 +554,10 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
             {!props.preview && (
               // The same row as the Cover page's, so the cover keeps its size as the swipe lands.
-              <div class="pp-acts">
+              <div class={`pp-acts${plain ? ' pp-acts--two' : ''}`}>
                 <span class="pp-act">{fav ? '♥ saved' : '♡ save'}</span>
                 <span class="pp-act">⤴ share</span>
-                <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>
+                {!plain && <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>}
               </div>
             )}
           </div>
@@ -596,12 +604,14 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           </button>
         </div>
         <div class="pp-vol">
-          {live && (
+          {live && !plain && (
             <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
               <LiveStrip np={np} phone />
             </button>
           )}
-          <VolumeBar />
+          {/* iPhone: the bars only show it plays (no EQ to open), and the phone's own buttons set the volume. */}
+          {live && plain && <LiveStrip np={np} phone />}
+          {!plain && <VolumeBar />}
         </div>
       </div>
     </div>
@@ -619,7 +629,12 @@ export function StationView() {
     <div class="st-page">
       <div class={`st${eqOpen ? ' st--eq' : ''}${chat ? '' : ' st--nochat'}`}>
         <div class="st__col st__col--left">
-          {eqOpen ? (
+          {plainAudio.value ? (
+            // iPad: plain audio only (no Visualizer or EQ): the cover takes their place.
+            <div class="st__viz st__cover">
+              <CoverView size="lg" />
+            </div>
+          ) : eqOpen ? (
             <div class="st__viz is-eq">
               <EqBox />
             </div>

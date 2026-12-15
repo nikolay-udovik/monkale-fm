@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { activeTab, cover, favoriteUuids, nowPlaying, settings } from '../core/store'
 import type { NowPlaying, PlayState, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
-import { eqSheetOpen, next, prev, retryLabel, toggleMute, togglePause, toggleRecording } from '../audio'
+import { eqSheetOpen, next, plainAudio, prev, retryLabel, toggleMute, togglePause, toggleRecording } from '../audio'
 import { formatElapsed } from '../core/util'
 import { toggleVizFullscreen } from '../viz'
 import { openShare } from '../share'
@@ -108,6 +108,8 @@ export function PlayerBar() {
   const sub = barSubtitle(np)
   const flag = flagEmoji(st?.countrycode)
   const reduced = reducedMotion.value
+  // iPhone, iPad: plain audio only (src/audio/plain.ts): no EQ, badge, volume, recording or full-screen Visualizer here.
+  const plain = plainAudio.value
   return (
     <div class="mr-pbar" role="region" aria-label="Player">
       <span class="mr-pbar__ctl">
@@ -144,7 +146,7 @@ export function PlayerBar() {
         </span>
       </button>
       {st && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting') &&
-        (phone ? (
+        (phone && !plain ? (
           // Phone: the small live bars open the EQ (it shapes what they show). No elapsed time here (mobile.css).
           <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
             <LiveStrip np={np} phone={t} />
@@ -152,17 +154,19 @@ export function PlayerBar() {
         ) : (
           <LiveStrip np={np} phone={t} />
         ))}
-      {!phone && (
+      {!phone && !plain && (
         <span class="mr-pbar__badge">
           <AccessBadge access={np.access} />
         </span>
       )}
-      <span class="mr-pbar__vol">
-        <span data-key="-" aria-hidden="true" />
-        {phone ? <VolumeBar /> : <VolumeMeter width={t ? 16 : 10} />}
-        <span data-key="+" aria-hidden="true" />
-        <VolText />
-      </span>
+      {!plain && (
+        <span class="mr-pbar__vol">
+          <span data-key="-" aria-hidden="true" />
+          {phone ? <VolumeBar /> : <VolumeMeter width={t ? 16 : 10} />}
+          <span data-key="+" aria-hidden="true" />
+          <VolText />
+        </span>
+      )}
       {/* The phone has ♡, share and record on its Station page (the player); full screen is a desktop and tablet thing. */}
       {!phone && <span class="mr-pbar__acts">
         <Btn label={fav ? 'Remove from Favorites' : 'Add to Favorites'} title={fav ? 'remove from Favorites' : 'add to Favorites'} hint="a" disabled={!st} pressed={fav} onClick={() => toggleFavorite(st)} class="mr-pb--fav">
@@ -171,11 +175,13 @@ export function PlayerBar() {
         <Btn label="Share this Station" title="share this Station" hint="y" disabled={!st} onClick={() => st && openShare(st)}>
           ⤴
         </Btn>
-        <RecordBtn np={np} hasStation={!!st} />
+        {!plain && <RecordBtn np={np} hasStation={!!st} />}
         {/* On Discover f is the filters tab: full screen is F there. */}
-        <Btn label="Full screen" title="full screen" hint={activeTab.value === 'discover' ? 'F' : 'f'} disabled={!st} onClick={toggleVizFullscreen}>
-          ⛶
-        </Btn>
+        {!plain && (
+          <Btn label="Full screen" title="full screen" hint={activeTab.value === 'discover' ? 'F' : 'f'} disabled={!st} onClick={toggleVizFullscreen}>
+            ⛶
+          </Btn>
+        )}
       </span>}
     </div>
   )

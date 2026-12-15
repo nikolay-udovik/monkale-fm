@@ -4,6 +4,7 @@ import { EQ_BANDS } from '../core/types'
 import type { AudioAccess } from '../core/types'
 import { nowPlaying } from '../core/store'
 import { log } from '../core/log'
+import { plainAudio } from './plain'
 
 export interface Graph {
   ctx: AudioContext
@@ -77,6 +78,7 @@ export function elementFor(kind: 'cors' | 'opaque'): HTMLAudioElement {
 
 /** Create (once) and return the graph. Call from a user gesture; resumes a suspended context. */
 export function ensureGraph(): Graph | null {
+  if (plainAudio.peek()) return null // iPhone, iPad: no Web Audio at all (see plain.ts)
   if (graph) {
     if (graph.ctx.state === 'suspended') void graph.ctx.resume().catch(() => {})
     return graph

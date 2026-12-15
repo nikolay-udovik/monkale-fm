@@ -18,6 +18,7 @@ import { isRecording, stopRecording } from './recorder'
 import { clearPlayFailure, markPlayFailure } from './failures'
 import { effectiveVolume, normVolume, volumeText } from './volume'
 import { RETRY_DELAYS_MS, retryInfo } from './retry'
+import { plainAudio } from './plain'
 
 type Kind = PathKind
 type HlsInstance = InstanceType<typeof import('hls.js').default>
@@ -102,8 +103,10 @@ export function applyVolume(): void {
   } else {
     e.cors.volume = v
   }
-  // The plain element never touches Web Audio. (iOS Safari ignores element.volume: the hardware keys rule there.)
+  // The plain element never touches Web Audio. (iOS Safari ignores element.volume: the hardware keys rule there; `muted`
+  // works, so mute goes through it.)
   e.opaque.volume = v
+  e.opaque.muted = s.muted
 }
 
 /**
@@ -690,6 +693,20 @@ export function resume(): void {
     if (Date.now() - pausedAt > STALE_PAUSE_MS && np.station) {
       // A paused live stream is stale: rejoin it at the live edge.
       retries = 0
+      if (plainAudio.peek() && active.kind === 'opaque' && !active.hls && np.playingUrl) {
+        // iPhone, iPad: on the same element, right inside the press. The lock screen's Play allows play() only there; a fresh
+        // ladder (it tears the elements down first) started it too late, and Play did nothing after a pause.
+        const el = active.el
+        el.src = np.playingUrl
+        pausedAt = 0
+        patchNow({ state: 'loading' }) // the 'playing' event says when it plays
+        el.play().catch((e) => {
+          log('audio', `resume at the live edge failed: ${String(e)}`, 'warn')
+          if (active?.el === el) reconnect('resume failed')
+        })
+        refreshTitles()
+        return
+      }
       void begin(np.station, true)
       return
     }

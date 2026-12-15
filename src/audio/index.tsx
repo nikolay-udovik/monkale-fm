@@ -10,6 +10,7 @@ export { EqView, eqOnKey, eqLabel } from './EqView'
 export { EqSheet, eqSheetOpen } from './EqSheet'
 export { noAudioData } from './silence'
 export { retryInfo, retryLabel, RETRY_DELAYS_MS } from './retry'
+export { plainAudio } from './plain'
 export { HTTP_ONLY_TEXT } from './ladder'
 
 export { playStation, togglePause, pause, resume, stop, next, prev, setVolume, toggleMute } from './engine'

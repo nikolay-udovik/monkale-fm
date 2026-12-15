@@ -17,7 +17,7 @@ import { mobile, touch } from '../ui/mobile'
 import { VizDefaultChip } from '../ui/VizDefaultChip'
 import { isTap, swipeDir } from '../ui/gestures'
 import { Icon } from '../ui/Icon'
-import { isRecording, next, prev, togglePause, toggleRecording } from '../audio'
+import { isRecording, next, plainAudio, prev, togglePause, toggleRecording } from '../audio'
 import { favorites, isFavorite, nowPlaying, setStatus, settings, vizFullscreen } from '../core/store'
 import type { KeyInput, Station } from '../core/types'
 import { PANEL_ID, VIZ } from './modes'
@@ -26,6 +26,7 @@ import './viz.css'
 
 /** Open or close the full-screen Visualizer; keeps the browser Fullscreen API in step when it is available. */
 export function setVizFullscreen(on: boolean): void {
+  if (on && plainAudio.peek()) return // iPhone, iPad: plain audio only, nothing to draw (src/audio/plain.ts)
   vizFullscreen.value = on
   if (typeof document === 'undefined') return
   try {
