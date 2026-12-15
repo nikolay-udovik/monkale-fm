@@ -204,7 +204,23 @@ export function initPersistence(): void {
     settings.value = { ...settings.value, coverStyle: 'pixel' }
     writeJSON('mr:v1:mig:cover-pixel', true)
   }
-  const save = debounce(() => writeJSON(STATE_KEY, serializeState()), 500)
+  // Saved 500 ms after the last change; a change still waiting is written at once when the page is hidden or closed
+  // (a Theme picked with `t` just before closing the window or shutting down was lost otherwise).
+  let pending = false
+  const write = () => {
+    pending = false
+    writeJSON(STATE_KEY, serializeState())
+  }
+  const save = debounce(() => {
+    if (pending) write()
+  }, 500)
+  const flush = () => {
+    if (pending) write()
+  }
+  window.addEventListener('pagehide', flush)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush()
+  })
   let first = true
   effect(() => {
     snapshot() // subscribe to every persisted signal
@@ -212,7 +228,10 @@ export function initPersistence(): void {
       first = false
       return
     }
-    if (!applyingRemote) save()
+    if (!applyingRemote) {
+      pending = true
+      save()
+    }
   })
   window.addEventListener('storage', (e) => {
     if (e.key !== STATE_KEY || e.newValue == null) return
