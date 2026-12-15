@@ -18,7 +18,7 @@ I listen to a lot of radio stations. About a year ago I wrote a radio browser cl
 
 Also, I don't want to waste time on maintaining servers, integrations and so on. I wanted it to be easily maintained and a tool "just to use". So I decided to benefit from p2p networks.
 
-- **The app is a plain html page hosted on [IPFS](https://ipfs.tech).** Learn about it if you're not familiar. It is kinda torrent for websites. I have no backend. I have literally nothing. I don't know what you're doing with it.
+- **The app is a plain html page on [IPFS](https://ipfs.tech)**, a peer-to-peer storage network, kinda torrent for websites. Each release also goes to Cloudflare as plain static files ([fm.monkale.io](https://fm.monkale.io)). No backend: no server of mine, no database, no accounts.
 - **It is just an html wrapper around browser APIs.** All logic and all calls happen in your browser.
 - **It's a PWA.** You can install it. Even on your phone.
 - **Social features, powered by [Nostr](https://nostr.com).** Off by default. You don't have to turn them on.
