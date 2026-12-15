@@ -20,7 +20,7 @@ function NoSignal() {
     return (
       <div class="viz-nosig" role="status">
         <div class="viz-nosig__title">Audio only</div>
-        <p>This station plays fine, but its server doesn't let the page read the sound (no CORS), so no visualizer, EQ or recording here.</p>
+        <p>You can listen, but the visualizer, EQ and recording are not available for this station.</p>
       </div>
     )
   }
