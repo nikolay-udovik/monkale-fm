@@ -100,7 +100,7 @@ describe('Discover search mode', () => {
   it('the column lists Sort by first (plain names, votes on), then Country (flags), Tags, Codec, Language and Bitrate, with counts', () => {
     act(() => setRegion('query'))
     const heads = [...root.querySelectorAll('.dc-fcol__h')].map((h) => h.textContent)
-    expect(heads.map((h) => h!.replace(/^[▸▾] /, '').replace(/ · .*$/, ''))).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'CODEC', 'LANGUAGE', 'BITRATE'])
+    expect(heads.map((h) => h!.replace(/^[▸▾] /, '').replace(/ · .*$/, ''))).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'CODEC', 'LANGUAGE', 'BITRATE'])
     const sort = [...root.querySelectorAll('.dc-fcol__sec')[0]!.querySelectorAll('.dc-frow')].map((r) => rowText(r))
     expect(sort).toEqual(['●votes', 'plays', 'trending', 'bitrate', 'A–Z', 'shuffle'])
     expect(root.querySelector('.dc-fcol__sec .dc-frow.is-on')?.textContent).toContain('votes') // the default order shows as on

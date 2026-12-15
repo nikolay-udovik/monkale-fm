@@ -77,18 +77,29 @@ export const DIRECTORY_COUNTRIES = 40
 export const FILTER_SECTIONS: { kind: FilterRow['kind']; title: string }[] = [
   { kind: 'sort', title: 'SORT BY' },
   { kind: 'countries', title: 'COUNTRY' },
-  { kind: 'tags', title: 'TAGS' },
+  { kind: 'tags', title: 'GENRE (TAG)' },
   { kind: 'codecs', title: 'CODEC' },
   { kind: 'languages', title: 'LANGUAGE' },
   { kind: 'bitrates', title: 'BITRATE' },
 ]
 
+/** Tags the column lists from the whole directory (its most used, biggest first). */
+export const DIRECTORY_TAGS = 60
+
 /**
  * Every row of the column in display order: the sort options, then each Facet's values. With `directory` (the whole directory's
  * country list) the COUNTRY section lists countries from it, biggest first, with directory counts, and the `selected` codes on
- * top: so a picked country never hides the others. Without it, the countries in the results. Pure.
+ * top: so a picked country never hides the others. Without it, the countries in the results. TAGS works the same way with
+ * `tagDirectory` (the directory's most used tags) and `selectedTags`: the genres on offer are the directory's, not the few the
+ * loaded results happen to carry. Pure.
  */
-export function filterRowsOf(f: Facets, directory: readonly VocabEntry[] = [], selected: readonly string[] = []): FilterRow[] {
+export function filterRowsOf(
+  f: Facets,
+  directory: readonly VocabEntry[] = [],
+  selected: readonly string[] = [],
+  tagDirectory: readonly VocabEntry[] = [],
+  selectedTags: readonly string[] = [],
+): FilterRow[] {
   const out: FilterRow[] = PANEL_SORTS.map((s) => ({ kind: 'sort' as const, value: s.key, label: s.label }))
   for (const s of FILTER_SECTIONS) {
     if (s.kind === 'sort') continue
@@ -101,6 +112,14 @@ export function filterRowsOf(f: Facets, directory: readonly VocabEntry[] = [], s
       }
       const rest = directory.filter((c) => !sel.has(c.value.toUpperCase())).sort((a, b) => b.count - a.count)
       for (const c of rest.slice(0, DIRECTORY_COUNTRIES)) out.push({ kind: 'countries', value: c.value.toUpperCase(), label: c.label, count: c.count })
+      continue
+    }
+    if (s.kind === 'tags' && tagDirectory.length > 0) {
+      const sel = new Set(selectedTags.map((t) => t.toLowerCase()))
+      const byTag = new Map(tagDirectory.map((t) => [t.value.toLowerCase(), t]))
+      for (const t of sel) out.push({ kind: 'tags', value: t, label: byTag.get(t)?.label ?? t, count: byTag.get(t)?.count })
+      const rest = tagDirectory.filter((t) => !sel.has(t.value.toLowerCase())).sort((a, b) => b.count - a.count)
+      for (const t of rest.slice(0, DIRECTORY_TAGS)) out.push({ kind: 'tags', value: t.value, label: t.label, count: t.count })
       continue
     }
     for (const b of f[s.kind] ?? []) out.push({ kind: s.kind, value: b.value, label: b.label, count: b.count })
@@ -149,6 +168,7 @@ export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<Filter
 
 let rowsSrc: unknown
 let rowsDir: unknown
+let rowsTags: unknown
 let rowsQuery = ''
 let rowsCache: FilterRow[] = []
 
@@ -156,12 +176,15 @@ let rowsCache: FilterRow[] = []
 export function allFilterRows(): FilterRow[] {
   const r = results.value
   const dir = vocab.value.countries
+  const tags = vocab.value.tags
   const q = search.value.query
-  if (r !== rowsSrc || dir !== rowsDir || q !== rowsQuery) {
+  if (r !== rowsSrc || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery) {
     rowsSrc = r
     rowsDir = dir
+    rowsTags = tags
     rowsQuery = q
-    rowsCache = filterRowsOf(computeFacets(r), dir, parseQuery(q).countrycodes)
+    const pq = parseQuery(q)
+    rowsCache = filterRowsOf(computeFacets(r), dir, pq.countrycodes, tags, pq.tags)
   }
   return rowsCache
 }
