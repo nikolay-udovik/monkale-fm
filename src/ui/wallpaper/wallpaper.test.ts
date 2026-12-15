@@ -8,6 +8,7 @@ import { DEFAULT_DIM, DEFAULT_SCENE, FALLBACK_PANEL_ALPHA, cleanSettings, pictur
 import { wallpaperSettingRows } from './rows'
 import { sceneSize } from './WallpaperLayer'
 import { drawSnow, makeSnow, snowCount } from './scenes/snowfall'
+import { arcAt, daylightClock, skyAt } from './scenes/daylight'
 import { DEFAULT_THEME_ID, getTheme } from '../../themes'
 import { settings } from '../../core/store'
 import { viewport } from '../mobile'
@@ -26,7 +27,7 @@ const same = (a: Raster, b: Raster) => a.data.length === b.data.length && a.data
 
 describe('sakura-dusk scene', () => {
   it('is registered with the other scenes, and an unknown id falls back to it', () => {
-    expect(Object.keys(SCENES).sort()).toEqual(['digital-rain', 'lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'vaporwave'])
+    expect(Object.keys(SCENES).sort()).toEqual(['daylight', 'digital-rain', 'lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'vaporwave'])
     expect(getScene('no-such-scene').id).toBe('sakura-dusk')
     expect(SCENES.hifi).toBeUndefined() // the amp Theme has no background any more
   })
@@ -80,6 +81,7 @@ describe.each([
   ['natsu-summer', 'natsu'],
   ['snowfall', 'winter'],
   ['digital-rain', 'matrix'],
+  ['daylight', 'daylight'],
 ])('%s scene (spec §23)', (sceneId, themeId) => {
   const draw = (w: number, h: number, seed: number, t = 0) => {
     const r = new Raster(w, h)
@@ -317,5 +319,54 @@ describe('background picture state', () => {
     expect(wallpaperSettings.value.dim).toBe(0.8)
     dim().activate?.() // at the top, Enter wraps to 0
     expect(wallpaperSettings.value.dim).toBe(0)
+  })
+})
+
+describe('daylight scene: the sky follows the clock', () => {
+  const realHours = daylightClock.hours
+  afterEach(() => {
+    daylightClock.hours = realHours
+  })
+  const draw = (hour: number, t = 0) => {
+    daylightClock.hours = () => hour
+    const r = new Raster(320, 180)
+    getScene('daylight').create({ w: 320, h: 180, seed: 20261209, tokens: tokens('daylight') }).frame(r, t)
+    return r
+  }
+  const at = (r: Raster, x: number, y: number) => {
+    const i = (y * r.w + x) * 4
+    return [r.data[i], r.data[i + 1], r.data[i + 2]] as const
+  }
+
+  it('noon is a blue sky, sunset warm near the horizon, night dark', () => {
+    const [nr, , nb] = at(draw(12), 4, 4)
+    expect(nb).toBeGreaterThan(nr + 60) // blue at the top at noon
+    const sunset = skyAt(19).horizon
+    expect((sunset >> 16) & 255).toBeGreaterThan(sunset & 255) // more red than blue
+    const night = at(draw(1), 4, 4)
+    const noon = at(draw(12), 4, 4)
+    expect(night[0] + night[1] + night[2]).toBeLessThan(noon[0] + noon[1] + noon[2] - 150)
+  })
+
+  it('the sun rises in the east, is high at noon and sets in the west; the moon has the night', () => {
+    expect(arcAt(7).sun && arcAt(7).across < 0.2).toBe(true)
+    expect(arcAt(13).up).toBeGreaterThan(0.9)
+    expect(arcAt(19.5).across).toBeGreaterThan(0.9)
+    expect(arcAt(23).sun).toBe(false)
+    expect(arcAt(3).sun).toBe(false)
+  })
+
+  it('an open page follows the day: the picture changes when the 10-minute slot does', () => {
+    let hour = 12
+    daylightClock.hours = () => hour
+    const inst = getScene('daylight').create({ w: 320, h: 180, seed: 1, tokens: tokens('daylight') })
+    const a = new Raster(320, 180)
+    const b = new Raster(320, 180)
+    inst.frame(a, 0)
+    inst.frame(b, 0)
+    expect(same(a, b)).toBe(true) // same slot: same picture
+    hour = 18.5
+    inst.frame(b, 0)
+    expect(same(a, b)).toBe(false)
   })
 })
