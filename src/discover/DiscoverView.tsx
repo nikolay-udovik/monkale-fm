@@ -11,7 +11,7 @@ import { Box, Empty, WinKey } from '../ui/kit'
 import { FILTER_SECTIONS, MORE_KINDS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isMoreHead, isSectionHead, moreFilters, openFilterSections, type FilterRow } from '../ui/facetItems'
 import { SubTabs, type SubTabItem } from '../ui/SubTabs'
 import { facetCursor } from '../ui/state'
-import { focusMap } from '../ui/actions'
+import { openSearchGuide, focusMap } from '../ui/actions'
 import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
@@ -110,6 +110,18 @@ function FindElsewhere() {
     <div class="dc-fcol__note tone-muted">
       Not listed? Type it in the search box: <span class="tone-fg">ukr</span> finds Ukraine, Tab adds it.
     </div>
+  )
+}
+
+/** An empty result list: nothing matched, and where to learn how to search. */
+function NothingFound() {
+  return (
+    <>
+      Nothing found.{' '}
+      <button class="dc-guidelink" onMouseDown={noFocus} onClick={() => openSearchGuide()}>
+        How to search
+      </button>
+    </>
   )
 }
 
@@ -510,7 +522,7 @@ function MobileDiscover() {
           <StationList
             tab="discover"
             stations={list}
-            empty={inview ? 'No Stations in view. Open the Map, zoom in on a city, or pan.' : 'No Stations. Type a search above, e.g. jazz or near:Berlin.'}
+            empty={inview ? 'No Stations in view. Open the Map, zoom in on a city, or pan.' : <NothingFound />}
             onNearEnd={inview ? undefined : nextPage}
             onMap={showOnMap}
           />
@@ -593,7 +605,7 @@ export function DiscoverView() {
               <StationList
                 tab="discover"
                 stations={list}
-                empty={inview ? 'No Stations in view. Zoom out (0 resets), or pan the map.' : 'No Stations. Press / to search, e.g. near:Makhachkala'}
+                empty={inview ? 'No Stations in view. Zoom out (0 resets), or pan the map.' : <NothingFound />}
                 onNearEnd={inview ? undefined : nextPage}
               />
             )}

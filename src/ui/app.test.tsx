@@ -575,7 +575,7 @@ describe('App shell', () => {
     activeTab.value = 'settings'
     mount()
     const names = [...root.querySelectorAll('.mr-snav')].map((b) => b.textContent?.replace(/[▸\s]+/g, ' ').trim())
-    expect(names).toEqual(['Appearance', 'Social', 'Data', 'Diagnostics (Log)', 'About'])
+    expect(names).toEqual(['Appearance', 'Social', 'Data', 'Diagnostics (Log)', 'Search guide', 'About'])
   })
 
   it('Settings: Appearance holds the integration switches and the folded Don\'t touch (no Integrations section)', () => {
@@ -760,7 +760,7 @@ describe('Phone layout', () => {
     activeTab.value = 'settings'
     mount()
     const heads = root.querySelectorAll('.mr-acc__head')
-    expect(heads.length).toBe(5)
+    expect(heads.length).toBe(6)
     expect(heads[1].textContent).toContain('Social')
     act(() => (heads[1] as HTMLButtonElement).click()) // Integrations
     expect(root.querySelector('.mr-switch')).toBeTruthy()

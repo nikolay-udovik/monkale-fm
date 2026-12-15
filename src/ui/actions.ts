@@ -1,4 +1,5 @@
 // Shared actions: what keys and commands do. No DOM key handling here.
+import { GUIDE_PARTS, type GuidePart } from './SearchGuide'
 import {
   activeTab,
   favorites,
@@ -90,6 +91,14 @@ export function focusDiscoverQuery(): void {
   // it reads queryFocus on mount, so one `/` is enough (bug: it took two).
   setRegion('query')
   focusQuery.value++
+}
+
+/** Open Settings → Search guide, at one part of it (`r:` opens "Near a place"). `:help search`, the search box's links. */
+export function openSearchGuide(part?: GuidePart): void {
+  openSettingsSection('search')
+  if (!part) return
+  // The section renders on the next frame; then its part is brought into view.
+  setTimeout(() => document.getElementById(GUIDE_PARTS[part])?.scrollIntoView?.({ block: 'start' }), 60)
 }
 
 /** Open Settings on one section and enter it (`:log`). */

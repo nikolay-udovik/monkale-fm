@@ -90,7 +90,7 @@ const V: Vocab = {
 
 let root: HTMLElement
 const input = () => root.querySelector('.dc-query__input') as HTMLInputElement
-const rows = () => [...root.querySelectorAll('.dc-sug')].map((b) => b.textContent ?? '')
+const rows = () => [...root.querySelectorAll('.dc-sug:not(.dc-sug--guide)')].map((b) => b.textContent ?? '')
 const press = (k: string) => act(() => void input().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })))
 /** Type at the end of what is in the box (the caret follows), like a Listener does. */
 const typeMore = (more: string) =>

@@ -16,6 +16,7 @@ import { touchHint } from './format'
 import { mobile, touch } from './mobile'
 import { SocialReadme } from './SocialReadme'
 import { AboutText } from './AboutText'
+import { SearchGuide } from './SearchGuide'
 import { PersonaAvatar, PersonaTag } from '../social/PersonaAvatar'
 
 const inputId = (key: string) => `mr-set-${key.replace(/[^a-z0-9]/gi, '_')}`
@@ -209,6 +210,11 @@ function Rows(props: { id: SettingsSectionId; focused: boolean }) {
             {row.body === 'about' && (
               <div class="mr-set__body">
                 <AboutText />
+              </div>
+            )}
+            {row.body === 'searchGuide' && (
+              <div class="mr-set__body">
+                <SearchGuide />
               </div>
             )}
             {row.body === 'socialReadme' && row.open && (

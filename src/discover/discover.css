@@ -182,3 +182,7 @@ html.is-touch .dc-frow.is-on, html.is-touch .dc-frow.is-on:hover { color: var(--
 html.is-touch .dc-frow .dc-frow__n, html.is-touch .dc-frow:hover .dc-frow__n { color: var(--muted); }
 /* The sort that is on: reverse video, the one clear choice of the row. */
 html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on, html.is-touch .dc-sheet .dc-frow[data-kind='sort'].is-on:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+/* Links to the search guide: under the suggestions, beside "ignored:", in an empty list. */
+.dc-sug--guide { color: var(--muted); border-top: 1px solid var(--border); }
+.dc-guidelink { font: inherit; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.dc-guidelink:hover, .dc-guidelink:focus-visible { background: var(--accent); color: var(--bg); outline: 0; text-decoration: none; }

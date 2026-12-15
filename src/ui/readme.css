@@ -12,3 +12,8 @@
 .mr-readme__link { font: inherit; color: var(--accent); background: transparent; border: 0; padding: 0; cursor: pointer; }
 .mr-readme__link:hover, .mr-readme__link:focus-visible { background: var(--accent); color: var(--bg); outline: 0; }
 .mr-about kbd { font: inherit; color: var(--accent2); }
+/* The search guide: an example in its own column, then what it does. */
+.mr-sguide section { margin-bottom: 1em; }
+.mr-sguide__row { display: grid; grid-template-columns: 24ch minmax(0, 1fr); gap: 2ch; padding: 0.1em 0; }
+.mr-sguide__ex { font: inherit; color: var(--accent2); overflow-wrap: anywhere; }
+html.is-mobile .mr-sguide__row { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0.3em 0; }

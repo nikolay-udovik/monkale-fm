@@ -38,6 +38,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'social', label: 'Social' },
   { id: 'data', label: 'Data' },
   { id: 'log', label: 'Diagnostics (Log)' },
+  { id: 'search', label: 'Search guide' },
   { id: 'about', label: 'About' },
 ] as const
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']

@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
-import { lastQuery, savedSearches, results } from '../core/store'
+import { activeTab, lastQuery, savedSearches, results, search } from '../core/store'
+import { settingsSection } from '../ui/state'
 
 const runSearch = vi.hoisted(() => vi.fn(async (_q: string) => {}))
 vi.mock('../search', async (orig) => ({ ...(await orig<object>()), runSearch }))
@@ -27,7 +28,7 @@ const V: Vocab = {
 describe('SearchBar', () => {
   let root: HTMLElement
   const input = () => root.querySelector('.dc-query__input') as HTMLInputElement
-  const sugs = () => [...root.querySelectorAll('.dc-sug')].map((b) => b.textContent)
+  const sugs = () => [...root.querySelectorAll('.dc-sug:not(.dc-sug--guide)')].map((b) => b.textContent)
   const chips = () => [...root.querySelectorAll('.dc-chips__set .dc-fchip')].map((c) => c.textContent)
   const key = (k: string, extra: KeyboardEventInit = {}) => act(() => void input().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra })))
   const type = (text: string) =>
@@ -91,6 +92,29 @@ describe('SearchBar', () => {
       type('radio swiss jazz')
       key('Enter')
       expect(runSearch).toHaveBeenLastCalledWith('radio swiss jazz')
+    })
+
+    it('the last row opens the search guide; where a syntax word is offered (r:), at the part that explains it', () => {
+      focus()
+      type('germ')
+      expect(root.querySelector('.dc-sug--guide')!.textContent).toBe('? guidehow to search')
+      type('r')
+      expect(sugs().some((s) => s!.startsWith('keywordr:distance in km, with near:'))).toBe(true)
+      const g = root.querySelector('.dc-sug--guide') as HTMLButtonElement
+      expect(g.textContent).toBe('? guidewhat these mean · how to search')
+      act(() => g.click())
+      expect(activeTab.value).toBe('settings')
+      expect(settingsSection.value).toBe('search')
+      activeTab.value = 'discover'
+    })
+
+    it('words the search ignores come with a link to the guide', () => {
+      act(() => void (search.value = { query: 'jazz r:abc', status: 'done' }))
+      const link = root.querySelector('.dc-query__echo .dc-guidelink') as HTMLButtonElement
+      expect(root.querySelector('.dc-query__echo')!.textContent).toContain('ignored: r:abc')
+      act(() => link.click())
+      expect(settingsSection.value).toBe('search')
+      activeTab.value = 'discover'
     })
 
     it('Tab puts a filter in and stays, so countries add up: Germany, then Austria', () => {

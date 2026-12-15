@@ -55,7 +55,7 @@ export interface SettingsRow {
   /** A group heading: drawn as a separator; `danger` in the warn colour (the "don't touch" part). */
   group?: 'safe' | 'danger'
   /** An expandable row: the Social mode readme shows under it while `open`. */
-  body?: 'socialReadme' | 'about'
+  body?: 'socialReadme' | 'about' | 'searchGuide'
   open?: boolean
   /** A row of several named links, drawn in place of the value: plain strings and `{ text, href }` links, in order. */
   parts?: (string | { text: string; href: string })[]
@@ -475,6 +475,9 @@ export function buildRows(): SettingsRow[] {
   rows.push({ key: 'export:qr', section: 'data', label: 'Show QR code', kind: 'action', activate: () => openExport('qr') })
   rows.push({ key: 'import', section: 'data', label: 'Import a backup', kind: 'action', hint: 'or drop a file anywhere', activate: () => openImport() })
   rows.push(...storageRows())
+
+  // The search guide: one text page (user, 2026-12-15), opened also from the search box.
+  rows.push({ key: 'search:guide', section: 'search', label: 'How to search', kind: 'info', body: 'searchGuide' })
 
   // About is one short text page (user, 2026-12-10), then the build, the install action and the welcome page.
   rows.push({ key: 'about:text', section: 'about', label: 'monkale-fm', kind: 'info', body: 'about' })

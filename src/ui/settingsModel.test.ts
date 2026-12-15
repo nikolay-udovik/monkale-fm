@@ -14,7 +14,7 @@ const row = (key: string) => sectionRows('appearance').find((r) => r.key === key
 
 describe('Settings sections', () => {
   it('are the groups, with no Audio, Equalizer or Covers section', () => {
-    expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual(['appearance', 'social', 'data', 'log', 'about'])
+    expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual(['appearance', 'social', 'data', 'log', 'search', 'about'])
   })
   it('Appearance has the Themes and the cover style', () => {
     const keys = sectionRows('appearance').map((r) => r.key)

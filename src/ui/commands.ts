@@ -28,7 +28,7 @@ import { vote } from '../api'
 import { feelLucky, gotoPlace, refreshLive, runSavedSearch, saveCurrentSearch, setDiscoverView, unsaveNamedSearch } from '../discover'
 import { THEME_IDS, isThemeId, setTheme } from './themes'
 import { splashOpen } from './state'
-import { gotoTab, targetStation } from './actions'
+import { gotoTab, openSearchGuide, targetStation } from './actions'
 import { setChatNotify } from './chatNotify'
 import { parseVolumeArg, volumeText } from '../audio/volume'
 import { applyUpdate } from './pwa'
@@ -469,7 +469,14 @@ export const COMMANDS: readonly CommandDef[] = [
   },
   { name: 'reload', aliases: [], usage: ':reload', summary: 'reload the page (picks up a new Release)', group: 'App', run: () => void applyUpdate() },
   { name: 'about', aliases: [], usage: ':about', summary: 'show the welcome page', group: 'App', run: () => void (disclaimerOpen.value = true) },
-  { name: 'help', aliases: ['h', '?'], usage: ':help', summary: 'key and command reference', group: 'App', run: () => void (helpOpen.value = true) },
+  {
+    name: 'help',
+    aliases: ['h', '?'],
+    usage: ':help [search]',
+    summary: 'key and command reference; :help search opens the search guide',
+    group: 'App',
+    run: (args) => (args[0]?.toLowerCase() === 'search' ? openSearchGuide() : void (helpOpen.value = true)),
+  },
   {
     name: 'q',
     aliases: ['quit', 'exit'],

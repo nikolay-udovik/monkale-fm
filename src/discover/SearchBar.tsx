@@ -9,6 +9,8 @@ import { ensureVocab, vocab } from '../search/vocab'
 import { WinKey } from '../ui/kit'
 import { mobile, touch } from '../ui/mobile'
 import { focusQuery } from '../ui/state'
+import { openSearchGuide } from '../ui/actions'
+import { guidePartFor } from '../ui/SearchGuide'
 import { nextRegion } from './logic'
 import { filtersOpen, leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
@@ -305,7 +307,15 @@ export function SearchBar() {
             </span>
           ) : null}
           {/* A plain result count is not repeated here: the list header says it once (and what it means). */}
-          {pq.unknown.length > 0 && <span class="tone-warn"> · ignored: {pq.unknown.join(' ')}</span>}
+          {pq.unknown.length > 0 && (
+            <span class="tone-warn">
+              {' '}
+              · ignored: {pq.unknown.join(' ')} ·{' '}
+              <button class="dc-guidelink" tabIndex={-1} onMouseDown={noFocus} onClick={() => openSearchGuide(guidePartFor(pq.unknown[0]!) ?? undefined)}>
+                how to search
+              </button>
+            </span>
+          )}
         </span>
       </div>
 
@@ -330,6 +340,17 @@ export function SearchBar() {
               {i === (sel >= 0 ? sel : 0) && !touch.value && <span class="dc-sug__enter" aria-hidden="true">↵</span>}
             </button>
           ))}
+          {(() => {
+            // Last row: the guide. Where a syntax word is offered (r:, br>=…), it opens at the part that explains it.
+            const kw = items.find((x) => x.kind === 'keyword' || x.kind === 'bitrate' || x.kind === 'sort')
+            const part = kw ? guidePartFor(kw.insert) : null
+            return (
+              <button class="dc-sug dc-sug--guide" tabIndex={-1} onMouseDown={noFocus} onClick={() => openSearchGuide(part ?? undefined)}>
+                <span class="dc-sug__kind">? guide</span>
+                <span class="dc-sug__label">{part ? 'what these mean · how to search' : 'how to search'}</span>
+              </button>
+            )
+          })()}
         </div>
       )}
 
