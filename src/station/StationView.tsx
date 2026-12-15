@@ -6,7 +6,7 @@ import { activeTab, eq, favoriteUuids, favorites, isFavorite, nowPlaying, setSta
 import type { KeyInput, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
 import { vote } from '../api'
-import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, togglePause, toggleRecording } from '../audio'
+import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, playStation, prev, retryLabel, togglePause, toggleRecording } from '../audio'
 import { CoverArt, CoverView } from '../extras'
 import { openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
@@ -162,7 +162,7 @@ function StationHead(props: { station: Station; preview: boolean }) {
         )}
         <div class="st-state">
           {/* [EQ+VIZ] / [AUDIO ONLY] is in the player bar right under this page: not repeated here. */}
-          {busy && <span class="tone-warn"> {np.state}…</span>}
+          {busy && <span class="tone-warn"> {np.state === 'reconnecting' ? retryLabel() : 'tuning…'}</span>}
           {!props.preview && np.state === 'error' && <span class="tone-error"> {np.error ?? 'stream error'}</span>}
           {!props.preview && <OpenStream station={st} />}
           {!props.preview && np.state === 'paused' && <span class="tone-muted"> paused</span>}
@@ -577,7 +577,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
               <OpenStream station={st} />
             </>
           ) : np.state === 'loading' || np.state === 'reconnecting' ? (
-            <div class="tone-warn">{np.state === 'loading' ? 'tuning…' : 'reconnecting…'}</div>
+            <div class="tone-warn">{np.state === 'loading' ? 'tuning…' : retryLabel()}</div>
           ) : (
             <div class={line ? 'st-track' : 'tone-muted'} title={line}>
               {line || 'no title'}

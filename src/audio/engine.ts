@@ -17,6 +17,7 @@ import { TITLE_STALE_MS, createTitleKeeper } from './titlekeeper'
 import { isRecording, stopRecording } from './recorder'
 import { clearPlayFailure, markPlayFailure } from './failures'
 import { effectiveVolume, normVolume, volumeText } from './volume'
+import { RETRY_DELAYS_MS, retryInfo } from './retry'
 
 type Kind = PathKind
 type HlsInstance = InstanceType<typeof import('hls.js').default>
@@ -24,6 +25,9 @@ type HlsInstance = InstanceType<typeof import('hls.js').default>
 const WATCHDOG_MS = 10_000
 const STALE_PAUSE_MS = 20_000
 const RETRY_RESET_MS = 60_000
+/** A stream counts as stuck when its time has not moved for this long, even with no 'waiting' or 'stalled' event. */
+const SILENT_STALL_MS = 12_000
+const PROGRESS_TICK_MS = 4_000
 
 interface Active {
   el: HTMLAudioElement
@@ -44,6 +48,10 @@ let active: Active | null = null
 let retries = 0
 let wdTimer: ReturnType<typeof setTimeout> | undefined
 let retryResetTimer: ReturnType<typeof setTimeout> | undefined
+/** The next reconnect attempt, while it waits its turn. */
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+/** Watches that the playing stream's time moves (some streams just stop, with no event). */
+let progressTimer: ReturnType<typeof setInterval> | undefined
 let pausedAt = 0
 let selfPause = false
 let stopTitles: (() => void) | null = null
@@ -174,6 +182,10 @@ function resetElement(el: HTMLAudioElement): void {
 function teardown(): void {
   clearTimeout(wdTimer)
   wdTimer = undefined
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  clearInterval(progressTimer)
+  progressTimer = undefined
   clearTimeout(retryResetTimer)
   retryResetTimer = undefined
   ctl?.abort()
@@ -206,6 +218,7 @@ function teardown(): void {
 function bindEvents(): void {
   if (bound) return
   bound = true
+  window.addEventListener('online', retryNow)
   const e = elements()
   for (const el of [e.cors, e.opaque]) {
     el.addEventListener('playing', () => {
@@ -246,21 +259,78 @@ function startWatchdog(el: HTMLAudioElement): void {
   }, WATCHDOG_MS)
 }
 
-/** Re-run the ladder once for the current Station; give up with an error after that. */
+/**
+ * The stream dropped: try the Station again, up to RETRY_DELAYS_MS.length times, waiting longer before each attempt (a
+ * short network blip is ridden out); give up with an error after the last. The count starts again after a minute of good
+ * playback. The player says "retrying… n/5" meanwhile.
+ */
 function reconnect(reason: string): void {
   const st = nowPlaying.peek().station
   if (!st) return
-  if (retries >= 1) {
-    log('audio', `giving up after reconnect: ${reason}`, 'warn')
-    fail(st, `Stream dropped (${reason})`)
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  const of = RETRY_DELAYS_MS.length
+  if (retries >= of) {
+    log('audio', `giving up after ${of} retries: ${reason}`, 'warn')
+    fail(st, reason) // says it dropped and was retried
     return
   }
+  const wait = RETRY_DELAYS_MS[retries]!
   retries++
-  log('audio', `reconnecting: ${reason}`, 'warn')
-  void begin(st, true)
+  retryInfo.value = { n: retries, of }
+  log('audio', `retrying ${retries}/${of}${wait ? ` in ${wait / 1000} s` : ''}: ${reason}`, 'warn')
+  patchNow({ state: 'reconnecting', error: undefined })
+  const token = gen
+  if (wait === 0) return void begin(st, true)
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined
+    if (token === gen && nowPlaying.peek().state === 'reconnecting') void begin(st, true)
+  }, wait)
+}
+
+/** Back online while a retry waits its turn: try now. */
+function retryNow(): void {
+  if (!retryTimer || nowPlaying.peek().state !== 'reconnecting') return
+  const st = nowPlaying.peek().station
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  if (st) {
+    log('audio', 'back online: retrying now')
+    void begin(st, true)
+  }
+}
+
+/** While playing, check that the stream's time moves; stuck for SILENT_STALL_MS with no event is a drop too. */
+function watchProgress(el: HTMLAudioElement): void {
+  clearInterval(progressTimer)
+  let last = el.currentTime
+  let since = Date.now()
+  progressTimer = setInterval(() => {
+    if (active?.el !== el || el.paused || nowPlaying.peek().state !== 'playing') {
+      last = el.currentTime
+      since = Date.now()
+      return
+    }
+    if (el.currentTime !== last) {
+      last = el.currentTime
+      since = Date.now()
+    } else if (Date.now() - since >= SILENT_STALL_MS) {
+      clearInterval(progressTimer)
+      progressTimer = undefined
+      reconnect(`no audio for ${SILENT_STALL_MS / 1000} s`)
+    }
+  }, PROGRESS_TICK_MS)
 }
 
 function fail(station: Station, reason: string): void {
+  // An attempt of a reconnect failed: the next one, if any are left, rather than giving up now.
+  const retrying = nowPlaying.peek().state === 'reconnecting' && nowPlaying.peek().station?.uuid === station.uuid
+  if (retrying && retries < RETRY_DELAYS_MS.length) {
+    reconnect(reason)
+    return
+  }
+  if (retrying) reason = `Stream dropped, ${RETRY_DELAYS_MS.length} retries failed: ${reason}`
+  retryInfo.value = null
   markPlayFailure(station.uuid, reason)
   teardown()
   titleKeeper.cancel()
@@ -527,6 +597,8 @@ function onSuccess(
   corsFailure: string | null = null,
 ): void {
   active = { el: elementFor(kind), kind, hls }
+  retryInfo.value = null
+  watchProgress(active.el)
   handedOff = plainForLock && kind === 'opaque'
   playback.kind = kind
   pausedAt = 0
@@ -586,6 +658,7 @@ export async function playStation(
   q?: { source: Queue['source']; list: Station[]; index: number },
 ): Promise<void> {
   retries = 0
+  retryInfo.value = null
   if (q) queue.value = { source: q.source, list: q.list, index: q.index }
   else syncQueue(station)
   log('audio', `play ${station.name} (${station.url})`)
@@ -644,6 +717,7 @@ export function togglePause(): void {
 export function stop(): void {
   gen++
   teardown()
+  retryInfo.value = null
   titleKeeper.cancel()
   loggedKind = null
   stopRecording()

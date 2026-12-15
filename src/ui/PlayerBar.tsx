@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { activeTab, cover, favoriteUuids, nowPlaying, settings } from '../core/store'
 import type { NowPlaying, PlayState, Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
-import { eqSheetOpen, next, prev, toggleMute, togglePause, toggleRecording } from '../audio'
+import { eqSheetOpen, next, prev, retryLabel, toggleMute, togglePause, toggleRecording } from '../audio'
 import { formatElapsed } from '../core/util'
 import { toggleVizFullscreen } from '../viz'
 import { openShare } from '../share'
@@ -24,7 +24,6 @@ export function trackText(np: Pick<NowPlaying, 'artist' | 'track' | 'title'>): s
 
 const STATE_TEXT: Partial<Record<PlayState, string>> = {
   loading: 'tuning…',
-  reconnecting: 'reconnecting…',
   error: 'error: press ▶ to retry',
   paused: 'paused',
 }
@@ -34,7 +33,8 @@ export function barSubtitle(np: Pick<NowPlaying, 'state' | 'artist' | 'track' | 
   const s = STATE_TEXT[np.state]
   if (np.state === 'error') return { text: s!, muted: false, tone: 'error' }
   const t = trackText(np)
-  if (np.state === 'loading' || np.state === 'reconnecting') return { text: s!, muted: true }
+  if (np.state === 'reconnecting') return { text: retryLabel(), muted: true } // "retrying… 2/5"
+  if (np.state === 'loading') return { text: s!, muted: true }
   if (t) return { text: t, muted: false }
   return { text: np.state === 'paused' ? 'paused' : 'no title', muted: true }
 }

@@ -37,7 +37,8 @@ function fakeElement(el: HTMLAudioElement, works: () => boolean): void {
   let paused = true
   Object.defineProperty(el, 'paused', { configurable: true, get: () => paused })
   Object.defineProperty(el, 'readyState', { configurable: true, get: () => (paused ? 0 : 4) })
-  Object.defineProperty(el, 'currentTime', { configurable: true, get: () => 0 })
+  // A playing stream's time moves with the clock (the engine checks that it does: a stream standing still is a drop).
+  Object.defineProperty(el, 'currentTime', { configurable: true, get: () => (paused ? 0 : Date.now() / 1000) })
   Object.assign(el, {
     load() {},
     pause() {

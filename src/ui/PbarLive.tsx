@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { NowPlaying } from '../core/types'
 import { formatElapsed } from '../core/util'
+import { retryLabel } from '../audio/retry'
 import { GENERIC_COLS, GENERIC_TITLE, LIVE_COLS, PBAR_ROWS, PHONE_COLS, PHONE_ROWS, PbarBars } from '../viz/pbar'
 import { register } from '../viz/scheduler'
 import {
@@ -88,7 +89,7 @@ export function LiveStrip(props: { np: NowPlaying; phone: boolean }) {
     title = busy ? 'tuning' : paused ? 'paused' : 'playing'
   } else if (busy) {
     ind = <Spinner />
-    title = np.state === 'loading' ? 'tuning' : 'reconnecting'
+    title = np.state === 'loading' ? 'tuning' : retryLabel()
   } else {
     ind = <PbarCanvas kind={generic ? 'generic' : 'live'} cols={props.phone ? PHONE_COLS : LIVE_COLS} rows={props.phone ? PHONE_ROWS : PBAR_ROWS} frozen={paused} />
     title = paused ? 'paused' : generic ? GENERIC_TITLE : 'live spectrum'
