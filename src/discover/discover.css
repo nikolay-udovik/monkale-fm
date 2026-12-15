@@ -18,9 +18,16 @@
 
 /* Autocomplete under the query, like a shell completion list: one row per candidate, reverse video for the highlighted one. */
 .dc-suggest { position: absolute; z-index: 20; left: 0; top: 100%; margin-top: -1px; width: min(64ch, 100%); background: var(--bg); border: 1px solid var(--accent); display: flex; flex-direction: column; }
-.dc-sug { display: flex; justify-content: space-between; gap: 2ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
-.dc-sug__label { overflow: hidden; text-overflow: ellipsis; }
+.dc-sug { display: flex; align-items: baseline; gap: 2ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
+/* What the row is, in its own column and colour: a genre, a country, a language, or the words searched in Station names. */
+.dc-sug__kind { flex: none; width: 11ch; color: var(--muted); }
+.dc-sug__kind--tag { color: var(--accent2); }
+.dc-sug__kind--country { color: var(--accent); }
+.dc-sug__kind--lang { color: var(--warn); }
+.dc-sug__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dc-sug__detail { color: var(--muted); flex: none; }
+.dc-sug__enter { flex: none; color: var(--muted); }
+.dc-sug.is-sel .dc-sug__kind, .dc-sug:hover .dc-sug__kind, .dc-sug.is-sel .dc-sug__enter, .dc-sug:hover .dc-sug__enter { color: inherit; }
 .dc-sug.is-sel, .dc-sug.is-sel:hover, .dc-sug:hover { background: var(--fg); color: var(--bg); }
 .dc-sug.is-sel .dc-sug__detail, .dc-sug:hover .dc-sug__detail { color: inherit; }
 
@@ -51,11 +58,8 @@
 html.is-touch .dc-fcol__toggle { min-height: 44px; }
 html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--muted); }
 /* The find box at the top of the filter column: searches the whole directory's countries, languages and genres. */
-.dc-ffind { position: sticky; top: 0; z-index: 2; display: block; width: calc(100% - 2ch); margin: 0 1ch 0.5em; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); padding: 0.15em 1ch; outline: 0; caret-color: var(--accent); }
-.dc-ffind:focus { border-color: var(--accent); }
-.dc-ffind::placeholder { color: var(--muted); opacity: 0.8; }
-.dc-ffind::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-html.is-touch .dc-ffind { min-height: 44px; width: calc(100% - 24px); margin: 4px 12px 10px; padding: 0 10px; }
+/* Over the filter column: a pointer to the search box, which finds any country, genre or language. */
+.dc-fcol__find { display: block; width: calc(100% - 24px); margin: 4px 12px 10px; min-height: 44px; text-align: left; }
 .dc-frow { display: flex; align-items: baseline; gap: 1ch; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; padding: 0 1ch; line-height: 1.5; color: var(--fg); cursor: pointer; white-space: nowrap; }
 .dc-frow__mark { flex: 0 0 1ch; }
 .dc-frow__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

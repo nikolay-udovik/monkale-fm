@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Raster, hash2, makeRng } from './raster'
 import { getScene, SCENES } from './scenes'
 import type { SceneTokens } from './scenes'
@@ -15,6 +15,16 @@ import { viewport } from '../mobile'
 
 // Decoding and encoding images needs a browser: the downscale step is replaced here.
 vi.mock('./image', async (orig) => ({ ...(await orig<typeof import('./image')>()), downscaleImage: (b: Blob) => Promise.resolve(new Blob(['small'], { type: b.type })) }))
+
+// The daylight scene reads the local clock: pinned to noon here, so a run that crosses a 10-minute slot does not redraw its sky
+// between two frames of one test.
+const realDaylightHours = daylightClock.hours
+beforeEach(() => {
+  daylightClock.hours = () => 12
+})
+afterAll(() => {
+  daylightClock.hours = realDaylightHours
+})
 
 const sakura = getTheme('sakura')
 const tokens = (id: string): SceneTokens => ({ ...getTheme(id).tokens, dark: getTheme(id).dark })
@@ -323,10 +333,6 @@ describe('background picture state', () => {
 })
 
 describe('daylight scene: the sky follows the clock', () => {
-  const realHours = daylightClock.hours
-  afterEach(() => {
-    daylightClock.hours = realHours
-  })
   const draw = (hour: number, t = 0) => {
     daylightClock.hours = () => hour
     const r = new Raster(320, 180)

@@ -60,7 +60,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['/'], 'search: focus the query. The right pane becomes the filter column (Sort, Country, Tags, Codec, Language, Bitrate). In the Library, / filters the list shown instead (Esc clears it)'],
       [['Esc'], 'leave searching: the map comes back, the results stay'],
       [['Tab', 'j', 'k', 'Enter'], 'filter column: Tab moves into it, j/k move, Enter or a click toggles the token'],
-      [['Tab', '↑', '↓'], 'in the query: complete #tag, cc:, lang:, codec:, br>=, sort:; ↑/↓ on an empty input walks the last 30 queries'],
+      [['Tab', '↑', '↓'], 'in the query: plain words offer the genres, countries and languages they match; Enter takes the top row, Tab adds a filter and stays (add another). Also completes #genre, cc:, lang:, codec:, br>=, sort:. ↑/↓ on an empty input walks the last 30 queries'],
       [['Backspace'], 'on an empty query: remove the last filter chip'],
       [['m', 'i'], 'Live: the right column is the small map (it follows the selected Station) over its chat: m gives the map the keys, i writes ([m] and [i] in the titles)', 'chat'],
       [['m'], 'Live: the right column is the map (it follows the selected Station): m gives it the keys', 'nochat'],

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { lastQuery, results, savedSearches, search } from '../core/store'
 import { parseQuery, type GeoQuery } from '../search'
-import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type TokenRange } from '../search/suggest'
+import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type SuggestKind, type TokenRange } from '../search/suggest'
 import { ensureVocab, vocab } from '../search/vocab'
 import { WinKey } from '../ui/kit'
 import { mobile, touch } from '../ui/mobile'
@@ -16,6 +16,18 @@ import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './sear
 
 /** Keep a button from taking DOM focus, so the keyboard stays with the input. */
 const noFocus = (e: MouseEvent) => e.preventDefault()
+
+/** What a suggestion row is, in its own column: a filter of a kind, or the typed words searched in Station names. */
+const SUG_KIND: Record<SuggestKind, string> = {
+  tag: '♪ genre',
+  country: '⚑ country',
+  lang: '¶ language',
+  codec: 'codec',
+  bitrate: 'bitrate',
+  sort: 'sort',
+  keyword: 'keyword',
+  name: '⌕ name',
+}
 
 /** The chips under the input: the filters of what is typed; with an empty input, the filters of the query that is showing. */
 export function chipsToShow(draft: string, active: string, editing?: TokenRange | null): { chips: Chip[]; source: 'draft' | 'active' } {
@@ -107,6 +119,15 @@ export function SearchBar() {
     put(r.text, r.caret)
     el()?.focus()
   }
+  /** Enter: the row picked, else the top one (it is on screen, so nothing is guessed): a filter is put in and run, a name search runs the words. */
+  const enter = (input: HTMLInputElement) => {
+    const it = listOpen ? items[sel >= 0 ? sel : 0] : undefined
+    if (!it || it.kind === 'name') return run(input.value)
+    if (!it.done) return accept(sel >= 0 ? sel : 0) // a keyword like cc: wants its value next
+    const r = applySuggestion(input.value, sug.token, it)
+    put(r.text, r.caret)
+    run(r.text.trim())
+  }
 
   // ----- chips -----
   const editing = region === 'query' && caret === tokenAt(text, caret).end && !/\s$/.test(text.slice(0, caret)) ? tokenAt(text, caret) : null
@@ -128,8 +149,7 @@ export function SearchBar() {
     switch (e.key) {
       case 'Enter':
         e.preventDefault()
-        if (listOpen && sel >= 0) accept(sel)
-        else run(input.value)
+        enter(input)
         return
       case 'Escape':
         // Esc leaves searching: the input blurs, the filter column closes, the map returns. The results stay.
@@ -138,11 +158,15 @@ export function SearchBar() {
         leaveSearching()
         setRegion('list')
         return
-      case 'Tab':
+      case 'Tab': {
         e.preventDefault()
-        if (listOpen) accept(sel >= 0 ? sel : 0)
+        // Tab puts the filter in and stays, to add another (a second country, a genre): the first filter row when none is picked.
+        const i = sel >= 0 ? sel : items.findIndex((x) => x.kind !== 'name')
+        if (listOpen && i >= 0 && items[i]!.kind !== 'name') accept(i)
+        else if (listOpen) setClosed(true)
         else setRegion(nextRegion('query', e.shiftKey, false, searching.value))
         return
+      }
       case 'ArrowDown':
       case 'ArrowUp': {
         const dir = e.key === 'ArrowDown' ? 1 : -1
@@ -238,7 +262,7 @@ export function SearchBar() {
         {small && region === 'query' ? (
           // Phone, while typing: the lucky slot runs the search (the keyboard's own Enter key is easy to miss). It keeps the
           // input's focus on press, so the typed text is what runs.
-          <button type="button" class="dc-query__lucky dc-query__run" aria-label="Search" onMouseDown={(e) => e.preventDefault()} onClick={() => (listOpen && sel >= 0 ? accept(sel) : run())}>
+          <button type="button" class="dc-query__lucky dc-query__run" aria-label="Search" onMouseDown={(e) => e.preventDefault()} onClick={() => (el() ? enter(el()!) : run())}>
             go
           </button>
         ) : (
@@ -295,13 +319,15 @@ export function SearchBar() {
               class={`dc-sug${i === sel ? ' is-sel' : ''}`}
               tabIndex={-1}
               onMouseDown={noFocus}
-              onClick={() => accept(i)}
+              onClick={() => (it.kind === 'name' ? run(text) : accept(i))}
             >
+              <span class={`dc-sug__kind dc-sug__kind--${it.kind}`}>{SUG_KIND[it.kind]}</span>
               <span class="dc-sug__label">
                 {it.flag ? <span class="c-flag" aria-hidden="true">{it.flag} </span> : null}
-                {it.label}
+                {it.kind === 'name' ? `“${it.label}”` : it.label}
               </span>
               {it.detail && <span class="dc-sug__detail">{it.detail}</span>}
+              {i === (sel >= 0 ? sel : 0) && !touch.value && <span class="dc-sug__enter" aria-hidden="true">↵</span>}
             </button>
           ))}
         </div>

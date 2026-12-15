@@ -67,8 +67,8 @@ describe('ranking', () => {
 describe('suggest', () => {
   it('#ja gives #jazz with its count first', () => {
     const r = suggest('#ja', 3, vocab)
-    expect(r.items[0]).toMatchObject({ kind: 'tag', label: '#jazz', detail: '1,423', insert: '#jazz' })
-    expect(r.items.map((i) => i.label)).toContain('#smooth jazz')
+    expect(r.items[0]).toMatchObject({ kind: 'tag', label: 'jazz', detail: '1,423', insert: '#jazz' })
+    expect(r.items.map((i) => i.label)).toContain('smooth jazz')
     expect(r.token).toEqual({ start: 0, end: 3, raw: '#ja' })
   })
   it('quotes a tag with a space', () => {
@@ -105,10 +105,12 @@ describe('suggest', () => {
   })
   it('a token being started offers keyword names; a plain word offers the countries, languages and genres it names', () => {
     expect(suggest('c', 1, vocab).items.map((i) => i.label)).toEqual(['cc:', 'country:', 'codec:', 'clicks>='])
-    expect(suggest('jazz', 4, vocab).items.map((i) => i.insert)).toEqual(['#jazz', '#jazz fusion'.replace(/^#(.*)$/, '#"$1"'), '#"smooth jazz"'])
+    // "jazz" names the genre exactly: the genre is on top (what Enter takes), the search in Station names right under it.
+    expect(suggest('jazz', 4, vocab).items.map((i) => `${i.kind}:${i.insert}`)).toEqual(['tag:#jazz', 'name:jazz', 'tag:#"jazz fusion"', 'tag:#"smooth jazz"'])
+    // "germ" names nothing exactly: the name search is on top, the filters it may be under it.
     const germ = suggest('germ', 4, vocab).items
-    expect(germ.map((i) => i.insert)).toEqual(['cc:DE', 'lang:german'])
-    expect(germ[0]).toMatchObject({ label: 'Germany', flag: '🇩🇪', detail: 'country · 6,642' })
+    expect(germ.map((i) => `${i.kind}:${i.insert}`)).toEqual(['name:germ', 'country:cc:DE', 'lang:lang:german'])
+    expect(germ[1]).toMatchObject({ label: 'Germany', flag: '🇩🇪', detail: '6,642' })
     expect(suggest('xyz', 3, vocab).items).toEqual([])
     expect(suggest('ja', 2, vocab).items).toEqual([]) // two letters: too short to guess
     expect(suggest('', 0, vocab).items).toEqual([])
@@ -256,15 +258,19 @@ describe('genres in suggestions: merged spellings, whole phrases', () => {
   }
 
   it('#hip offers the genre once, every spelling counted', () => {
-    expect(tab('#hip')).toEqual({ items: ['#hip hop 771'], after: '#"hip hop" ' })
+    expect(tab('#hip')).toEqual({ items: ['hip hop 771'], after: '#"hip hop" ' })
   })
 
-  it('typing "hip hop" and picking the genre replaces both words (it used to leave "hip" as a name word)', () => {
-    expect(tab('hip hop')).toEqual({ items: ['#hip hop genre · 771'], after: '#"hip hop" ' })
+  it('"hip hop" names the genre: it is on top, and taking it replaces both words (it used to leave "hip" as a name word)', () => {
+    expect(tab('hip hop')).toEqual({ items: ['hip hop 771', 'hip hop in Station names'], after: '#"hip hop" ' })
+    expect(tab('hiphop').after).toBe('#"hip hop" ') // any spelling names it
     expect(tab('jazz hip hop').after).toBe('jazz #"hip hop" ')
   })
 
-  it('a country of two words too', () => {
-    expect(tab('new zea').after).toBe('cc:NZ ')
+  it('a country of two words too; a part of a name puts the name search on top', () => {
+    const s = suggest('new zea', 7, V)
+    expect(s.items.map((i) => i.kind)).toEqual(['name', 'country'])
+    expect(applySuggestion('new zea', s.token, s.items[1]!).text).toBe('cc:NZ ')
+    expect(tab('new zealand').after).toBe('cc:NZ ')
   })
 })

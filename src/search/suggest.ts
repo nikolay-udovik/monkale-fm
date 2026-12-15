@@ -105,7 +105,8 @@ export function tokenAt(text: string, caret: number): TokenRange {
 
 // ---------- suggestions ----------
 
-export type SuggestKind = 'tag' | 'country' | 'lang' | 'codec' | 'bitrate' | 'sort' | 'keyword'
+/** `name`: run the words as typed, a search of Station names (the row that says so beside the filters a word may be). */
+export type SuggestKind = 'tag' | 'country' | 'lang' | 'codec' | 'bitrate' | 'sort' | 'keyword' | 'name'
 
 export interface Suggestion {
   kind: SuggestKind
@@ -247,7 +248,7 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
     const g = genresOf(vocab.tags) // one row per genre, its spellings merged: "#hip" offers "hip hop 771" once
     const items = rankEntries(g.entries, typed.slice(1).replace(/^"/, ''), (e) => [...(g.spellings.get(genreKey(e.value)) ?? [e.value])]).map<Suggestion>((e) => ({
       kind: 'tag',
-      label: `#${e.value}`,
+      label: e.value,
       detail: fmtCount(e.count),
       insert: `#${quoteIfSpaced(e.value)}`,
       done: true,
@@ -325,27 +326,38 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
   // then the whole phrase is what a pick replaces, not only its last word.
   if (/^[\p{L}][\p{L}\s-]{2,}$/u.test(typed)) {
     const phrase = phraseAt(text, token, caret, vocab, limit)
-    if (phrase) return { token: phrase.token, items: phrase.items }
-    for (const f of findFilters(typed, vocab, limit, false)) {
-      if (f.kind === 'countries') items.push({ kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: `country · ${fmtCount(f.count)}`, insert: `cc:${f.value}`, done: true })
-      else if (f.kind === 'languages') items.push({ kind: 'lang', label: f.value, detail: `language · ${fmtCount(f.count)}`, insert: `lang:${quoteIfSpaced(f.value)}`, done: true })
-      else items.push({ kind: 'tag', label: `#${f.value}`, detail: `genre · ${fmtCount(f.count)}`, insert: `#${quoteIfSpaced(f.value)}`, done: true })
+    const tok = phrase?.token ?? token
+    const found = phrase?.found ?? findFilters(typed, vocab, limit, false)
+    if (found.length > 0) {
+      // The words may be a filter, or part of a Station's name: both are offered, and the list says which is which. The one
+      // on top is what Enter takes: the filter when the words name it exactly ("jazz", "france"), else the name search.
+      const words = text.slice(tok.start, Math.min(caret, tok.end))
+      const filters = found.map(filterSuggestion)
+      const name: Suggestion = { kind: 'name', label: words, detail: 'in Station names', insert: tok.raw, done: true }
+      const rows = exactFilter(found[0]!, words) ? [filters[0]!, name, ...filters.slice(1)] : [name, ...filters]
+      return { token: tok, items: [...rows, ...items].slice(0, limit) }
     }
   }
   return { token, items: items.slice(0, limit) }
 }
 
 function filterSuggestion(f: FoundFilter): Suggestion {
-  if (f.kind === 'countries') return { kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: `country · ${fmtCount(f.count)}`, insert: `cc:${f.value}`, done: true }
-  if (f.kind === 'languages') return { kind: 'lang', label: f.value, detail: `language · ${fmtCount(f.count)}`, insert: `lang:${quoteIfSpaced(f.value)}`, done: true }
-  return { kind: 'tag', label: `#${f.value}`, detail: `genre · ${fmtCount(f.count)}`, insert: `#${quoteIfSpaced(f.value)}`, done: true }
+  if (f.kind === 'countries') return { kind: 'country', label: f.label, flag: flagEmoji(f.value), detail: fmtCount(f.count), insert: `cc:${f.value}`, done: true }
+  if (f.kind === 'languages') return { kind: 'lang', label: f.value, detail: fmtCount(f.count), insert: `lang:${quoteIfSpaced(f.value)}`, done: true }
+  return { kind: 'tag', label: f.value, detail: fmtCount(f.count), insert: `#${quoteIfSpaced(f.value)}`, done: true }
+}
+
+/** The words name this filter exactly (case, spaces and dashes aside): "hip-hop" is the genre hip hop, "france" is France. */
+function exactFilter(f: FoundFilter, words: string): boolean {
+  const w = genreKey(words)
+  return !!w && (genreKey(f.label) === w || genreKey(f.value) === w)
 }
 
 /**
  * The longest run of 2 or 3 plain words ending at the caret's word that names a country, a language or a genre (its name starts
  * with them), with the suggestions for it. Null when the words before do not join into one.
  */
-function phraseAt(text: string, token: TokenRange, caret: number, vocab: Vocab, limit: number): { token: TokenRange; items: Suggestion[] } | null {
+function phraseAt(text: string, token: TokenRange, caret: number, vocab: Vocab, limit: number): { token: TokenRange; found: FoundFilter[] } | null {
   const toks = tokenRanges(text)
   const i = toks.findIndex((t) => t.start === token.start)
   if (i < 1) return null
@@ -357,7 +369,7 @@ function phraseAt(text: string, token: TokenRange, caret: number, vocab: Vocab, 
     const words = text.slice(start, Math.min(caret, token.end))
     const found = findFilters(words, vocab, limit, false)
     if (found.length === 0) continue
-    return { token: { start, end: token.end, raw: text.slice(start, token.end) }, items: found.map(filterSuggestion) }
+    return { token: { start, end: token.end, raw: text.slice(start, token.end) }, found }
   }
   return null
 }
@@ -403,7 +415,9 @@ export function chipsOf(text: string): Chip[] {
     const q = parseQuery(t.raw)
     if (q.unknown.length === 0 && q.name) continue // a plain word
     const kind: ChipKind = q.unknown.length ? 'bad' : chipKind(t.raw)
-    const chip: Chip = { ...t, kind, label: t.raw }
+    // A genre reads as itself ("♪ hip hop"), not as the syntax that names it (#"hip hop").
+    const label = kind === 'tag' ? `♪ ${t.raw.slice(1).replace(/"/g, '')}` : t.raw
+    const chip: Chip = { ...t, kind, label }
     if (/^cc:/i.test(t.raw)) {
       const first = t.raw.slice(3).split(',')[0] ?? ''
       const f = flagEmoji(first)

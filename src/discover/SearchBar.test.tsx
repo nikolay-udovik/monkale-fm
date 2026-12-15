@@ -60,10 +60,41 @@ describe('SearchBar', () => {
   })
 
   describe('autocomplete', () => {
-    it('#ja lists tags with their counts', () => {
+    it('#ja lists genres with their counts, each row saying what it is; the top one is marked as what Enter takes', () => {
       focus()
       type('#ja')
-      expect(sugs()).toEqual(['#jazz1,423', '#jalisco74', '#smooth jazz245'])
+      expect(sugs()).toEqual(['♪ genrejazz1,423↵', '♪ genrejalisco74', '♪ genresmooth jazz245'])
+    })
+
+    it('a plain word: the filters it may be, and the search in Station names; the exact one on top', () => {
+      focus()
+      type('germ')
+      expect(sugs()).toEqual(['⌕ name“germ”in Station names↵', '⚑ country🇩🇪 Germany6,642', '¶ languagegerman5,000'])
+      type('jazz')
+      expect(sugs()[0]).toBe('♪ genrejazz1,423↵')
+      expect(sugs()[1]).toBe('⌕ name“jazz”in Station names')
+    })
+
+    it('Enter takes the top row: a word that names a genre searches the genre, any other words search Station names', () => {
+      focus()
+      type('jazz')
+      key('Enter')
+      expect(runSearch).toHaveBeenLastCalledWith('#jazz')
+      focus()
+      type('germ')
+      key('Enter')
+      expect(runSearch).toHaveBeenLastCalledWith('germ')
+    })
+
+    it('Tab puts a filter in and stays, so countries add up: Germany, then Austria', () => {
+      focus()
+      type('germ')
+      key('Tab')
+      expect(input().value).toBe('cc:DE ')
+      type('cc:DE aus')
+      key('Tab')
+      expect(input().value).toBe('cc:DE cc:AT ')
+      expect(runSearch).not.toHaveBeenCalled()
     })
 
     it('shows nothing while the input is not focused', () => {
@@ -75,7 +106,7 @@ describe('SearchBar', () => {
       focus()
       type('#ja')
       key('ArrowDown')
-      expect(root.querySelector('.dc-sug.is-sel')?.textContent).toContain('#jazz')
+      expect(root.querySelector('.dc-sug.is-sel')?.textContent).toContain('jazz')
       key('ArrowDown')
       key('Tab')
       expect(input().value).toBe('#jalisco ')
@@ -83,9 +114,9 @@ describe('SearchBar', () => {
       type('#jalisco cc:a')
       expect(sugs()[0]).toContain('Austria')
       key('ArrowDown')
-      key('Enter')
+      key('Enter') // Enter puts the highlighted one in and runs the search
       expect(input().value).toBe('#jalisco cc:AT ')
-      expect(runSearch).not.toHaveBeenCalled()
+      expect(runSearch).toHaveBeenCalledWith('#jalisco cc:AT')
     })
 
     it('Tab with nothing highlighted accepts the first suggestion', () => {
@@ -95,12 +126,19 @@ describe('SearchBar', () => {
       expect(input().value).toBe('#jazz ')
     })
 
-    it('plain Enter, with no suggestion highlighted, runs the search', () => {
+    it('Enter with nothing highlighted takes the top row, which is on screen: #ja runs #jazz', () => {
       focus()
       type('#ja')
       key('Enter')
-      expect(runSearch).toHaveBeenCalledWith('#ja')
-      expect(input().value).toBe('#ja')
+      expect(runSearch).toHaveBeenCalledWith('#jazz')
+      expect(input().value).toBe('#jazz ')
+    })
+
+    it('Enter with no suggestions runs what is typed', () => {
+      focus()
+      type('kiss fm')
+      key('Enter')
+      expect(runSearch).toHaveBeenCalledWith('kiss fm')
     })
 
     it('Esc leaves the input at once (the list closes with it)', () => {
@@ -130,7 +168,7 @@ describe('SearchBar', () => {
     it('show the parsed filters, not the plain words', () => {
       focus()
       type('jazz fm #lounge cc:DE ')
-      expect(chips()).toEqual(['#lounge×', '🇩🇪 cc:DE×'])
+      expect(chips()).toEqual(['♪ lounge×', '🇩🇪 cc:DE×'])
     })
 
     it('at rest (the box not focused) no chips repeat the query under it', () => {
@@ -141,7 +179,7 @@ describe('SearchBar', () => {
     it('the token being typed is not a chip yet', () => {
       focus()
       type('#lounge #ja')
-      expect(chips()).toEqual(['#lounge×'])
+      expect(chips()).toEqual(['♪ lounge×'])
     })
 
     it('× removes the chip from the query and searches again', () => {
@@ -157,7 +195,7 @@ describe('SearchBar', () => {
       act(() => void (lastQuery.value = '#jazz cc:DE'))
       focus()
       type('')
-      expect(chips()).toEqual(['#jazz×', '🇩🇪 cc:DE×'])
+      expect(chips()).toEqual(['♪ jazz×', '🇩🇪 cc:DE×'])
       key('Backspace')
       expect(runSearch).toHaveBeenLastCalledWith('#jazz')
       expect(input().value).toBe('#jazz')
@@ -205,16 +243,16 @@ describe('SearchBar', () => {
 
     it('a search is remembered (newest last, no repeats)', () => {
       focus()
-      type('jazz')
+      type('kiss')
       key('Enter')
       focus()
       type('rock')
       key('Enter')
       focus()
-      type('jazz')
+      type('kiss')
       key('Enter')
-      expect(queryHistory.value).toEqual(['rock', 'jazz'])
-      expect(JSON.parse(localStorage.getItem('mr:v1:qhist') ?? '[]')).toEqual(['rock', 'jazz'])
+      expect(queryHistory.value).toEqual(['rock', 'kiss'])
+      expect(JSON.parse(localStorage.getItem('mr:v1:qhist') ?? '[]')).toEqual(['rock', 'kiss'])
     })
   })
 
@@ -255,9 +293,9 @@ describe('SearchBar', () => {
 
     it('Enter runs the search and stays in searching mode (the column stays for filtering)', () => {
       focus()
-      type('jazz')
+      type('kiss')
       key('Enter')
-      expect(runSearch).toHaveBeenCalledWith('jazz')
+      expect(runSearch).toHaveBeenCalledWith('kiss')
       expect(searching.value).toBe(true)
       expect(queryFocus.value).toBe(false)
     })

@@ -151,17 +151,34 @@ export const SECTION_HEAD = '\u0000head'
 
 export const isSectionHead = (r: FilterRow): boolean => r.value === SECTION_HEAD
 
+/** The value of the "More" row: it shows or hides the sections few people need (codec, language, bitrate). */
+export const MORE_HEAD = '\u0000more'
+/** The sections under "More". */
+export const MORE_KINDS: ReadonlySet<FilterRow['kind']> = new Set(['codecs', 'languages', 'bitrates'])
+export const isMoreHead = (r: FilterRow): boolean => r.value === MORE_HEAD
+
+/** "More" is open: codec, language and bitrate show. Closed by default, for the session. */
+export const moreFilters = signal(false)
+
 /**
  * What the column shows, and what j/k and Enter move over: the sort rows, then for each value section that has rows its header
- * row and, while it is open, its rows. Pure.
+ * row and, while it is open, its rows. Codec, language and bitrate sit under one "More" row, shown only with `more`. Pure.
  */
-export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<FilterRow['kind']>): FilterRow[] {
+export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<FilterRow['kind']>, more = false): FilterRow[] {
   const out: FilterRow[] = []
   let last: FilterRow['kind'] | null = null
+  let moreShown = false
   for (const r of rows) {
     if (r.kind === 'sort') {
       out.push(r)
       continue
+    }
+    if (MORE_KINDS.has(r.kind)) {
+      if (!moreShown) {
+        moreShown = true
+        out.push({ kind: r.kind, value: MORE_HEAD, label: 'MORE' })
+      }
+      if (!more) continue
     }
     if (r.kind !== last) {
       last = r.kind
@@ -197,7 +214,7 @@ export function allFilterRows(): FilterRow[] {
 
 /** The rows the column shows (sort plus the open sections). */
 export function filterRows(): FilterRow[] {
-  return visibleRows(allFilterRows(), openFilterSections.value)
+  return visibleRows(allFilterRows(), openFilterSections.value, moreFilters.value)
 }
 
 /** The sort a query uses, as the column shows it: its first sort key, or votes (the default) when it names none. Pure. */
@@ -218,6 +235,7 @@ export function applySort(query: string, key: string): string {
 }
 
 export function applyFilterRow(row: FilterRow): void {
+  if (isMoreHead(row)) return void (moreFilters.value = !moreFilters.peek())
   if (isSectionHead(row)) return toggleFilterSection(row.kind)
   if (row.kind === 'sort') {
     const q = search.value.query

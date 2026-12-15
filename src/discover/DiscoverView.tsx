@@ -1,13 +1,14 @@
 // The Discover page: the sub-tabs (Search | Live), then either the query bar and Station list, or the Live list of what
 // other Listeners play now. The right pane is the map, or the filter column while searching. Spec §16, §20, §27.
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { getCursor, nowPlaying, results, search, setCursor, settings, socialState } from '../core/store'
 import type { Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
-import { canLoadMore, ensureVocab, findFilters, fmtCount, loadMore, loadingMore, parseQuery, runSearch, vocab, type FoundFilter } from '../search'
+import { canLoadMore, ensureVocab, loadMore, loadingMore, parseQuery, runSearch } from '../search'
 import { StationList } from '../ui/StationList'
 import { Box, Empty, WinKey } from '../ui/kit'
-import { FILTER_SECTIONS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isSectionHead, openFilterSections, type FilterRow } from '../ui/facetItems'
+import { FILTER_SECTIONS, MORE_KINDS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isMoreHead, isSectionHead, moreFilters, openFilterSections, type FilterRow } from '../ui/facetItems'
 import { SubTabs, type SubTabItem } from '../ui/SubTabs'
 import { facetCursor } from '../ui/state'
 import { focusMap } from '../ui/actions'
@@ -87,68 +88,28 @@ function DiscoverSubTabs() {
  * Sort, Country, Tags, Codec, Language and Bitrate as vertical lists with counts, in one scrolling column. A click toggles
  * the token in the query; `Tab` brings the keys here (`j`/`k` move, Enter toggles). Spec §27.
  */
-/** What a found filter is, in the find box's right column. */
-const FOUND_KIND: Record<FoundFilter['kind'], string> = { countries: 'country', languages: 'language', tags: 'genre' }
-
 /**
- * The find box over the filter column: finds a country, a language or a genre by name in the whole directory (not only in the
- * Stations showing), so `ukr` lists Ukraine. A click, a tap or Enter (the first match) adds it to the search; a second time removes it.
+ * Over the column: where to find what it does not list. One place to type: the search box above, whose suggestions take any
+ * country, genre or language of the whole directory ("ukr" finds Ukraine). On a phone the sheet covers the box, so a button
+ * closes the sheet and puts the caret there.
  */
-function FilterFind(props: { pq: ReturnType<typeof parseQuery>; find: string; setFind: (s: string) => void }) {
-  useEffect(() => void ensureVocab(), [])
-  const found = props.find.trim() ? findFilters(props.find, vocab.value, 40) : []
-  const pick = (f: FoundFilter) => {
-    applyFilterRow({ kind: f.kind, value: f.value, label: f.label, count: f.count })
-    props.setFind('')
-  }
-  return (
-    <>
-      <input
-        class="dc-ffind"
-        type="search"
-        enterkeyhint="search"
-        placeholder="find a country, genre or language"
-        aria-label="Find a country, genre or language"
-        spellcheck={false}
-        autocomplete="off"
-        value={props.find}
-        onInput={(e) => props.setFind(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && found[0]) {
-            e.preventDefault()
-            pick(found[0])
-          } else if (e.key === 'Escape') {
-            e.preventDefault()
-            e.stopPropagation()
-            if (props.find) props.setFind('')
-            else e.currentTarget.blur()
-          }
+function FindElsewhere() {
+  if (touch.value)
+    return (
+      <button
+        class="mr-btn dc-fcol__find"
+        onClick={() => {
+          filtersOpen.value = false
+          setRegion('query')
         }}
-      />
-      {props.find.trim() !== '' && (
-        <div class="dc-fcol__sec">
-          <div class="dc-fcol__h">IN THE DIRECTORY</div>
-          {found.length === 0 && <div class="dc-fcol__note tone-muted">{vocab.value.countries.length ? 'Nothing found.' : 'Loading the list…'}</div>}
-          {found.map((f) => {
-            const on = activeFacet(props.pq, f.kind, f.value)
-            const flag = f.kind === 'countries' ? flagEmoji(f.value) : ''
-            return (
-              <button key={`${f.kind}:${f.value}`} role="option" aria-selected={on} data-kind={f.kind} class={`dc-frow${on ? ' is-on' : ''}`} tabIndex={-1} onMouseDown={noFocus} onClick={() => pick(f)} title={`${on ? 'Remove' : 'Add'} ${f.label}`}>
-                <span class="dc-frow__mark" aria-hidden="true">
-                  {touch.value ? (on ? '[x]' : '[ ]') : on ? '●' : ' '}
-                </span>
-                <span class="dc-frow__label">
-                  {flag && <span class="c-flag" aria-hidden="true">{flag} </span>}
-                  {f.label}
-                  <span class="tone-muted"> · {FOUND_KIND[f.kind]}</span>
-                </span>
-                <span class="dc-frow__n">{fmtCount(f.count)}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </>
+      >
+        ⌕ find any country or genre
+      </button>
+    )
+  return (
+    <div class="dc-fcol__note tone-muted">
+      Not listed? Type it in the search box: <span class="tone-fg">ukr</span> finds Ukraine, Tab adds it.
+    </div>
   )
 }
 
@@ -160,7 +121,6 @@ export function FilterColumn() {
   const cur = Math.min(facetCursor.value, Math.max(0, rows.length - 1))
   const pq = parseQuery(search.value.query)
   const selRef = useRef<HTMLButtonElement>(null)
-  const [find, setFind] = useState('')
   useEffect(() => {
     if (region === 'filters') selRef.current?.scrollIntoView?.({ block: 'nearest' })
   }, [cur, region, rows])
@@ -169,20 +129,24 @@ export function FilterColumn() {
   useEffect(() => void ensureVocab(), [])
   return (
     <div class="dc-fcol" role="listbox" aria-label="Filters">
-      <FilterFind pq={pq} find={find} setFind={setFind} />
-      {find.trim() === '' && all.length <= PANEL_SORTS.length && <div class="dc-fcol__note tone-muted">Filters by value appear once there are results.</div>}
+      <FindElsewhere />
+      {all.length <= PANEL_SORTS.length && <div class="dc-fcol__note tone-muted">Filters by value appear once there are results.</div>}
       {FILTER_SECTIONS.map((sec) => {
-        if (find.trim() !== '') return null
-        const mine = rows.map((r, i) => ({ r, i })).filter((x) => x.r.kind === sec.kind)
+        const mine = rows.map((r, i) => ({ r, i })).filter((x) => x.r.kind === sec.kind && !isMoreHead(x.r))
+        // "More" sits before the first of codec, language and bitrate: it shows or hides the three.
+        const moreRow = rows.findIndex(isMoreHead)
+        const moreHere = moreRow >= 0 && rows[moreRow]!.kind === sec.kind ? moreToggle(moreRow) : null
         if (sec.kind !== 'sort') {
           // The section's header row opens and closes it (a click, or Enter on it); collapsed, it names what is picked in it.
           const head = mine.find((x) => isSectionHead(x.r))
-          if (!head) return null
+          if (!head) return moreHere
           const isOpen = open.has(sec.kind)
           const picked = all.filter((r) => r.kind === sec.kind && active(r)).map((r) => r.label)
           const sel = region === 'filters' && head.i === cur
           return (
-            <div class="dc-fcol__sec" key={sec.kind}>
+            <Fragment key={sec.kind}>
+            {moreHere}
+            <div class="dc-fcol__sec">
               <button
                 ref={sel ? selRef : undefined}
                 class={`dc-fcol__h dc-fcol__toggle${isOpen ? ' is-open' : ''}${sel ? ' is-sel' : ''}`}
@@ -199,6 +163,7 @@ export function FilterColumn() {
               </button>
               {mine.filter((x) => !isSectionHead(x.r)).map(({ r, i }) => renderRow(r, i))}
             </div>
+            </Fragment>
           )
         }
         if (mine.length === 0) return null
@@ -211,6 +176,31 @@ export function FilterColumn() {
       })}
     </div>
   )
+
+  /** The "More" row: shows or hides codec, language and bitrate; closed, it names what is picked under it. */
+  function moreToggle(i: number) {
+    const isOpen = moreFilters.value
+    const picked = all.filter((r) => MORE_KINDS.has(r.kind) && active(r)).map((r) => r.label)
+    const sel = region === 'filters' && i === cur
+    return (
+      <div class="dc-fcol__sec" key="more">
+        <button
+          ref={sel ? selRef : undefined}
+          class={`dc-fcol__h dc-fcol__toggle dc-fcol__more${isOpen ? ' is-open' : ''}${sel ? ' is-sel' : ''}`}
+          aria-expanded={isOpen}
+          tabIndex={-1}
+          onMouseDown={noFocus}
+          onClick={() => {
+            facetCursor.value = i
+            applyFilterRow(rows[i]!)
+          }}
+        >
+          <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {isOpen ? 'LESS' : 'MORE: CODEC, LANGUAGE, BITRATE'}
+          {!isOpen && picked.length > 0 && <span class="dc-fcol__picked"> · {picked.join(', ')}</span>}
+        </button>
+      </div>
+    )
+  }
 
   function renderRow(r: FilterRow, i: number) {
     const on = active(r)

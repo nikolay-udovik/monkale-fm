@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Facets } from '../core/types'
-import { DIRECTORY_COUNTRIES, DIRECTORY_TAGS, FILTER_SECTIONS, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
+import { DIRECTORY_COUNTRIES, DIRECTORY_TAGS, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
 
 const f: Facets = {
   countries: [
@@ -71,5 +71,25 @@ describe('applySort', () => {
     expect(applySort('jazz sort:name', 'votes')).toBe('jazz')
     expect(applySort('', 'random')).toBe('sort:random')
     expect(applySort('#rock cc:DE sort:-votes limit:50', 'name')).toBe('#rock cc:DE limit:50 sort:name')
+  })
+})
+
+describe('MORE: codec, language and bitrate behind one row', () => {
+  it('closed: one MORE row stands for the three (j/k reach it); open: their sections follow it', () => {
+    const rows = filterRowsOf(f)
+    const closed = visibleRows(rows, new Set(), false)
+    expect(closed.filter(isMoreHead)).toHaveLength(1)
+    expect(closed.some((r) => MORE_KINDS.has(r.kind) && !isMoreHead(r))).toBe(false)
+    const open = visibleRows(rows, new Set(), true)
+    const i = open.findIndex(isMoreHead)
+    expect(open.slice(i + 1).map((r) => r.kind)).toEqual(['codecs', 'bitrates']) // their headers (no languages in f)
+  })
+
+  it('Enter (or a click) on it opens and closes it', () => {
+    moreFilters.value = false
+    applyFilterRow({ kind: 'codecs', value: MORE_HEAD, label: 'MORE' })
+    expect(moreFilters.value).toBe(true)
+    applyFilterRow({ kind: 'codecs', value: MORE_HEAD, label: 'MORE' })
+    expect(moreFilters.value).toBe(false)
   })
 })

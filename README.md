@@ -35,12 +35,14 @@ idk... a name I used for a different initiative in the past :) It stuck. Now it'
 
 ### Discover
 
-Search the whole [Radio Browser](https://www.radio-browser.info) directory (50k+ stations) with a small query language, and browse a world map of the results.
+Search the whole [Radio Browser](https://www.radio-browser.info) directory (50k+ stations) and browse a world map of the results.
 
 ![Discover: search and map](docs/media/discover.png)
 
-- Queries like `jazz`, `#lounge cc:DE`, `lang:french br>=192`, `codec:aac sort:votes`, `near:Lisbon`. Tab completes them.
-- Filters column: sort, country, tags, codec, language, bitrate, with counts.
+- Just type: `hip hop`, `ukraine`, `french`. As you type, the box offers the genres, countries and languages your words match (with station counts), next to a plain search of station names. Enter takes the top row, Tab adds a filter and lets you add another: Ukraine, then Poland, then jazz.
+- A genre covers every spelling of it (`hiphop`, `hip hop`, `hip-hop`). Several countries or several genres mean any of them.
+- Power users can type the filters directly: `#lounge cc:DE`, `lang:french br>=192`, `codec:aac sort:votes`, `near:Lisbon`.
+- Filters column: sort, country and genre, with counts; codec, language and bitrate under More.
 - The map zooms down to cities. Zoomed in, the list shows only the stations in view.
 - **I'm feeling lucky**: plays a random music station with 192 kbps or more and flies the map to it. It follows your search, so `#jazz` + lucky gives you random jazz. Dangerous button.
 

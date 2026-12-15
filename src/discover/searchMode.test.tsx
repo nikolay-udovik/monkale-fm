@@ -17,7 +17,7 @@ import { discoverTab } from './index'
 import { dispatchKey, initKeymap } from '../ui/keymap'
 import { discoverRegion, discoverView, filtersOpen, leaveSearching, searching, setDiscoverView, setRegion } from './map/state'
 import { facetCursor } from '../ui/state'
-import { openFilterSections } from '../ui/facetItems'
+import { moreFilters, openFilterSections } from '../ui/facetItems'
 
 const ALL_OPEN = new Set(['countries', 'tags', 'codecs', 'languages', 'bitrates'] as const)
 import { viewport } from '../ui/mobile'
@@ -38,6 +38,7 @@ describe('Discover search mode', () => {
 
   beforeEach(() => {
     openFilterSections.value = ALL_OPEN // most tests read rows inside the sections; the collapsed default has its own test
+    moreFilters.value = true // codec, language and bitrate shown (MORE has its own test)
     ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class {
       observe() {}
       disconnect() {}
@@ -97,10 +98,13 @@ describe('Discover search mode', () => {
     expect(root.querySelector('.dc-fcol')).toBeTruthy()
   })
 
-  it('the column lists Sort by first (plain names, votes on), then Country (flags), Tags, Codec, Language and Bitrate, with counts', () => {
+  it('the column lists Sort by first (plain names, votes on), then Country (flags) and Genre; Codec, Language and Bitrate under MORE; with counts', () => {
+    act(() => void (moreFilters.value = false))
     act(() => setRegion('query'))
-    const heads = [...root.querySelectorAll('.dc-fcol__h')].map((h) => h.textContent)
-    expect(heads.map((h) => h!.replace(/^[▸▾] /, '').replace(/ · .*$/, ''))).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'CODEC', 'LANGUAGE', 'BITRATE'])
+    const heads = () => [...root.querySelectorAll('.dc-fcol__h')].map((h) => h.textContent!.replace(/^[▸▾] /, '').replace(/ · .*$/, ''))
+    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'MORE: CODEC, LANGUAGE, BITRATE'])
+    act(() => (root.querySelector('.dc-fcol__more') as HTMLButtonElement).click())
+    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'LESS', 'CODEC', 'LANGUAGE', 'BITRATE'])
     const sort = [...root.querySelectorAll('.dc-fcol__sec')[0]!.querySelectorAll('.dc-frow')].map((r) => rowText(r))
     expect(sort).toEqual(['●votes', 'plays', 'trending', 'bitrate', 'A–Z', 'shuffle'])
     expect(root.querySelector('.dc-fcol__sec .dc-frow.is-on')?.textContent).toContain('votes') // the default order shows as on
