@@ -11,7 +11,7 @@ function NoSignal() {
     return (
       <div class="viz-nosig" role="status">
         <div class="viz-nosig__title">No audio data</div>
-        <p>This browser plays the Station but gives the page none of its sound (iPhone Safari does this with some live streams), so the Visualizer rests.</p>
+        <p>It's playing, but Safari on iPhone doesn't share the sound of some live streams with the page, so there's nothing to draw.</p>
       </div>
     )
   }
@@ -19,8 +19,8 @@ function NoSignal() {
   if (np.access === 'opaque') {
     return (
       <div class="viz-nosig" role="status">
-        <div class="viz-nosig__title">No signal access</div>
-        <p>This Station plays, but its stream allows the page no audio data (no CORS), so the Visualizer, EQ and Recording rest.</p>
+        <div class="viz-nosig__title">Audio only</div>
+        <p>This station plays fine, but its server doesn't let the page read the sound (no CORS), so no visualizer, EQ or recording here.</p>
       </div>
     )
   }

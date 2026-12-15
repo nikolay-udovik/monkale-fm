@@ -60,7 +60,7 @@ export interface PainterOpts {
 
 /** Text for the idle overlay, by how much of the audio the page can reach. */
 export function idleHint(access: string, state: string): string {
-  if (access === 'opaque') return 'NO SIGNAL ACCESS · stream allows no audio data'
+  if (access === 'opaque') return 'AUDIO ONLY · this station allows no visualizer'
   if (access === 'none' || state === 'idle') return 'IDLE · nothing playing'
   return 'WAITING FOR AUDIO'
 }

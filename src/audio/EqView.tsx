@@ -502,7 +502,7 @@ export function EqView() {
     <div class="eq-view">
       {access !== 'cors' && (
         <div class="eq-notice">
-          {access === 'opaque' ? `EQ is unavailable: this Station plays as audio only.` : 'The EQ applies once a Station is playing.'}
+          {access === 'opaque' ? `No EQ for this station: its server doesn't let the page touch the sound.` : 'The EQ applies once a Station is playing.'}
         </div>
       )}
       <div class="eq-top">

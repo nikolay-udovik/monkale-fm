@@ -109,7 +109,7 @@ describe('Station page', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'opaque' }
     const r = mount(<StationView />)
     expect(r.textContent).toContain('no title')
-    expect(r.textContent).toContain('No signal access')
+    expect(r.textContent).toContain('Audio only')
     expect(r.textContent).not.toContain('AUDIO ONLY') // the player bar under the page says it, once
   })
 
