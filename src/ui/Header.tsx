@@ -1,5 +1,5 @@
 // Header: wordmark, clickable tabs, Account badge. No clock (user, 2026-12-11).
-import { account, activeTab } from '../core/store'
+import { account, activeTab, settings } from '../core/store'
 import type { TabId } from '../core/types'
 import { TABS } from './tabs'
 import { gotoTab } from './actions'
@@ -19,6 +19,8 @@ function GithubButton() {
 
 function AccountBadge() {
   const a = account.value
+  // The name and flag are what others see in Social mode; with it off there is nobody to show them to.
+  if (!settings.value.socialEnabled) return null
   if (!a) return <span class="mr-account tone-muted">◉ …</span>
   return (
     <button class="mr-account" title="Account · open Settings" onClick={() => gotoTab('settings')}>

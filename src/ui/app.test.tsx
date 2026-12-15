@@ -106,15 +106,19 @@ describe('App shell', () => {
     expect(root.querySelectorAll('.mr-tab [data-key], .mr-tab [data-key-always]').length).toBe(0)
   })
 
-  it('the header badge is the Persona (avatar, name, dim #tag) with no label of any kind', () => {
+  it('the header badge is the Persona (avatar, name, dim #tag) with no label of any kind, and only in Social mode', () => {
     account.value = { pubkey: '4abf' + 'c'.repeat(60), label: 'GlitchRonin' }
+    settings.value = { ...settings.value, socialEnabled: false }
     mount()
+    expect(root.querySelector('.mr-account')).toBeNull() // nobody sees the name with Social mode off
+    act(() => void (settings.value = { ...settings.value, socialEnabled: true }))
     const badge = root.querySelector('.mr-account')!
     expect(badge.textContent).toContain('GlitchRonin#4abf')
     expect(badge.querySelector('svg')).not.toBeNull()
     expect(badge.getAttribute('title')).toBe('Account · open Settings')
     expect(badge.textContent).not.toMatch(/guest|wallet/i)
     account.value = null
+    settings.value = { ...settings.value, socialEnabled: false }
   })
 
   it('the status line is flat: a mode block, a plain message (no typewriter), no pulse', () => {

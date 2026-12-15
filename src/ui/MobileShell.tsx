@@ -1,7 +1,7 @@
 // The phone shell: bottom navigation (text labels), toasts and the one-time install hint. The player bar is PlayerBar.tsx.
 // Rendered only while `mobile` is true (ui/mobile.ts). Spec §16, §17, phone layout.
 import { useEffect, useState } from 'preact/hooks'
-import { account, activeTab, disclaimerOpen, installPrompt, status, vizFullscreen } from '../core/store'
+import { account, activeTab, disclaimerOpen, installPrompt, settings, status, vizFullscreen } from '../core/store'
 import type { TabId } from '../core/types'
 import { InstallButton, InstallHow } from './InstallNote'
 import { gotoTab } from './actions'
@@ -42,9 +42,12 @@ export function MobileHeaderRight() {
   return (
     <span class="mr-header__right">
       <InstallButton class="mr-gh mr-gh--install" label="Install" />
-      <button class="mr-account" aria-label="Account: open Settings" onClick={() => gotoTab('settings')}>
-        {a ? <Who pubkey={a.pubkey} label={a.label} size={20} cc={shownCountry.value} /> : '…'}
-      </button>
+      {/* The name and flag only in Social mode: with it off nobody sees them. */}
+      {settings.value.socialEnabled && (
+        <button class="mr-account" aria-label="Account: open Settings" onClick={() => gotoTab('settings')}>
+          {a ? <Who pubkey={a.pubkey} label={a.label} size={20} cc={shownCountry.value} /> : '…'}
+        </button>
+      )}
     </span>
   )
 }

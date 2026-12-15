@@ -110,7 +110,7 @@ describe('Station page', () => {
     const r = mount(<StationView />)
     expect(r.textContent).toContain('no title')
     expect(r.textContent).toContain('No signal access')
-    expect(r.textContent).toContain('AUDIO ONLY')
+    expect(r.textContent).not.toContain('AUDIO ONLY') // the player bar under the page says it, once
   })
 
   it('(c) a preview Station shows a big play button that plays it', () => {

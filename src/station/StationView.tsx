@@ -10,7 +10,7 @@ import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, playStatio
 import { CoverArt, CoverView } from '../extras'
 import { openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
-import { AccessBadge, Badge, Box, WinKey } from '../ui/kit'
+import { Badge, Box, WinKey } from '../ui/kit'
 import { mobile } from '../ui/mobile'
 import { toggleFavorite } from '../ui/actions'
 import { feelLucky, luckyBusy } from '../discover'
@@ -161,7 +161,7 @@ function StationHead(props: { station: Station; preview: boolean }) {
           </div>
         )}
         <div class="st-state">
-          {!props.preview && <AccessBadge access={np.access} />}
+          {/* [EQ+VIZ] / [AUDIO ONLY] is in the player bar right under this page: not repeated here. */}
           {busy && <span class="tone-warn"> {np.state}…</span>}
           {!props.preview && np.state === 'error' && <span class="tone-error"> {np.error ?? 'stream error'}</span>}
           {!props.preview && <OpenStream station={st} />}
