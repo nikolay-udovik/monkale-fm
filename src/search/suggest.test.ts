@@ -264,7 +264,10 @@ describe('genres in suggestions: merged spellings, whole phrases', () => {
   it('"hip hop" names the genre: it is on top, and taking it replaces both words (it used to leave "hip" as a name word)', () => {
     expect(tab('hip hop')).toEqual({ items: ['hip hop 771', 'hip hop in Station names'], after: '#"hip hop" ' })
     expect(tab('hiphop').after).toBe('#"hip hop" ') // any spelling names it
-    expect(tab('jazz hip hop').after).toBe('jazz #"hip hop" ')
+    // After a name word, Enter keeps the name search on top; Tab (the first filter row) still takes the phrase whole.
+    const s = suggest('jazz hip hop', 12, V)
+    expect(s.items[0]!.kind).toBe('name')
+    expect(applySuggestion('jazz hip hop', s.token, s.items.find((i) => i.kind !== 'name')!).text).toBe('jazz #"hip hop" ')
   })
 
   it('a country of two words too; a part of a name puts the name search on top', () => {
@@ -272,5 +275,17 @@ describe('genres in suggestions: merged spellings, whole phrases', () => {
     expect(s.items.map((i) => i.kind)).toEqual(['name', 'country'])
     expect(applySuggestion('new zea', s.token, s.items[1]!).text).toBe('cc:NZ ')
     expect(tab('new zealand').after).toBe('cc:NZ ')
+  })
+})
+
+describe('a word that is also a genre, inside a Station name', () => {
+  const V = { tags: [{ value: 'radio', label: 'radio', count: 900 }, { value: 'jazz', label: 'jazz', count: 1400 }], countries: [], languages: [], codecs: [] }
+  it('"athens free radio": the name search stays on top (Enter must not turn radio into #radio)', () => {
+    const s = suggest('athens free radio', 17, V)
+    expect(s.items.map((i) => `${i.kind}:${i.label}`)).toEqual(['name:athens free radio', 'tag:radio'])
+  })
+  it('alone, or after other filters, the word is the genre', () => {
+    expect(suggest('radio', 5, V).items[0]!.kind).toBe('tag')
+    expect(suggest('cc:DE jazz', 10, V).items[0]!.kind).toBe('tag')
   })
 })

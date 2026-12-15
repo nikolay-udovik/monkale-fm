@@ -86,6 +86,13 @@ describe('SearchBar', () => {
       expect(runSearch).toHaveBeenLastCalledWith('germ')
     })
 
+    it('a Station name that ends in a genre word runs as a name: "radio swiss jazz" stays words', () => {
+      focus()
+      type('radio swiss jazz')
+      key('Enter')
+      expect(runSearch).toHaveBeenLastCalledWith('radio swiss jazz')
+    })
+
     it('Tab puts a filter in and stays, so countries add up: Germany, then Austria', () => {
       focus()
       type('germ')
