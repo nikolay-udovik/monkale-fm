@@ -47,7 +47,7 @@ describe('Now playing sheet', () => {
     act(() => (root.querySelector('.mr-pbar__main') as HTMLButtonElement).click())
     expect(activeTab.value).toBe('station')
     expect(pageUnder.value).toBe('library')
-    expect(root.querySelector('.mr-sheet .mr-box__title')!.textContent).toBe('Now playing')
+    expect(root.querySelector('.mr-sheet .mr-box__title')!.textContent).toBe('[N] Now playing')
     expect(root.querySelector('.mr-main.is-under .lib')).toBe(libraryBefore) // the same element: not rebuilt
     expect(root.querySelector('.mr-tab.is-active')!.textContent).toContain('LIBRARY') // the page under it stays lit
     press('Escape')
@@ -71,7 +71,7 @@ describe('Now playing sheet', () => {
     expect(root.querySelector('.mr-sheet')).toBeNull()
   })
 
-  it('the close button closes it', () => {
+  it('a click on its title closes it', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st(1), state: 'playing', access: 'cors' }
     activeTab.value = 'discover'
     mount()
