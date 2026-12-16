@@ -55,7 +55,7 @@ html.is-touch .mr-btn { min-height: 44px; padding: 0 14px; border: 1px solid var
 html.is-touch .mr-set__txt { display: inline; }
 
 /* ---------- bottom navigation: text labels separated by │, reverse video for the current page ---------- */
-.mr-bnav { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: var(--safe-b, 0px); }
+.mr-bnav { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: var(--safe-b, 0px); }
 .mr-bnav__btn { min-height: var(--nav-h, 48px); display: flex; align-items: center; justify-content: center; padding: 0 2px; background: none; border: 0; color: var(--muted); font: inherit; line-height: 1.1; position: relative; cursor: pointer; white-space: nowrap; }
 .mr-bnav__btn + .mr-bnav__btn::before { content: '│'; position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); color: var(--border); }
 .mr-bnav__btn.is-active { background: var(--fg); color: var(--bg); font-weight: 700; }
@@ -430,3 +430,6 @@ html.is-touch .mr-body { position: relative; }
 html.is-touch .mr-sheet { position: absolute; inset: 0; }
 html.is-touch .mr-sheet__handle { display: flex; flex: none; justify-content: center; align-items: center; width: 100%; min-height: 28px; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 1.3em; cursor: pointer; touch-action: none; }
 html.is-touch .mr-sheet > .mr-box__body > .mr-sheet__handle { flex: none; }
+/* The player bar takes vertical swipes itself (a swipe up opens Now playing): the browser must not claim them for scrolling,
+   which cancels the gesture. Taps still work. */
+html.is-touch .mr-pbar, html.is-touch .mr-pbar * { touch-action: none; }

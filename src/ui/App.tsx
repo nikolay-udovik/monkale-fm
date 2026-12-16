@@ -3,7 +3,7 @@ import { activeTab, getCursor, nowPlaying } from '../core/store'
 import { DataModals } from '../data'
 import { SocialModals } from '../social'
 import { ShareSheet } from '../share'
-import { Box, WinKey } from './kit'
+import { Box } from './kit'
 import { Header } from './Header'
 import { GatewayBanner } from './GatewayBanner'
 import { PlayerBar } from './PlayerBar'
@@ -54,8 +54,8 @@ function NowPlayingSheet() {
       class="mr-main mr-sheet"
       title="Now playing"
       right={
-        <button class="mr-sheet__close" onClick={closeNowPlaying} title="close (N or Esc)">
-          <WinKey k="N" />[ ✕ close ]
+        <button class="mr-sheet__close" data-key="N" onClick={closeNowPlaying} title="close (N or Esc)">
+          close ✕
         </button>
       }
     >

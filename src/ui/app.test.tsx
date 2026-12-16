@@ -469,9 +469,9 @@ describe('App shell', () => {
     root.remove()
     activeTab.value = 'station'
     mount()
-    expect(win()).toEqual(['N', 'v', 'e']) // the sheet's [N] close; Social mode off: no Station Room, so no [i]
+    expect(win()).toEqual(['v', 'e']) // Social mode off: no Station Room, so no [i]
     act(() => void (settings.value = { ...settings.value, socialEnabled: true }))
-    expect(win()).toEqual(['N', 'v', 'e', 'i'])
+    expect(win()).toEqual(['v', 'e', 'i'])
     act(() => void (settings.value = { ...settings.value, socialEnabled: false }))
     render(null, root)
     root.remove()
