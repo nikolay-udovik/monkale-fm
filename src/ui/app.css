@@ -343,3 +343,5 @@ html.is-mobile .mr-guide { display: none; }
 /* The small live bars in the player bar: a button that opens Now playing (desktop and tablet). */
 .mr-pbar__open { flex: none; display: inline-flex; align-items: center; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 html.is-tablet .mr-pbar__open { grid-area: live; justify-self: start; }
+/* No reverse-video hover on the bars: they would turn into a white block. The pointer cursor says it opens something. */
+.mr-pbar__open:not(:disabled):hover, .mr-pbar__open:focus-visible { background: none; color: inherit; }
