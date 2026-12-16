@@ -1,4 +1,5 @@
 // Shared actions: what keys and commands do. No DOM key handling here.
+import { effect, signal } from '@preact/signals'
 import { GUIDE_PARTS, type GuidePart } from './SearchGuide'
 import {
   activeTab,
@@ -10,7 +11,7 @@ import {
   setStatus,
   settings,
 } from '../core/store'
-import type { Station, TabId } from '../core/types'
+import type { PageId, Station, TabId } from '../core/types'
 import { stripUrlSecrets } from '../core/sanitize'
 import { buildCopyText } from '../core/build'
 import { TAB_IDS } from '../core/types'
@@ -81,6 +82,32 @@ export function halfPage(dir: 1 | -1, count = 1): void {
 
 export function gotoTab(tab: TabId): void {
   activeTab.value = tab
+}
+
+/** The page under the Now playing sheet: the last page shown. Closing the sheet comes back to it, as it was. */
+export const pageUnder = signal<PageId>(activeTab.peek() === 'station' ? 'discover' : (activeTab.peek() as PageId))
+effect(() => {
+  const t = activeTab.value
+  if (t !== 'station') pageUnder.value = t
+})
+
+/** Is the Now playing sheet open? */
+export const nowPlayingOpen = (): boolean => activeTab.value === 'station'
+
+/** Open the Now playing sheet over the page in view (a click on the player bar, `N`, a swipe up, idle). */
+export function openNowPlaying(): void {
+  if (activeTab.peek() !== 'station') gotoTab('station')
+}
+
+/** Close the sheet: back to the page under it. */
+export function closeNowPlaying(): void {
+  if (activeTab.peek() === 'station') gotoTab(pageUnder.peek())
+}
+
+/** `N`: open the sheet, or close it when it is open. */
+export function toggleNowPlaying(): void {
+  if (activeTab.peek() === 'station') closeNowPlaying()
+  else openNowPlaying()
 }
 
 /** Jump to Discover and ask it to focus its query input (key `/`). */
@@ -161,7 +188,7 @@ export function gotoTabIndex(n: number): void {
 }
 
 export function stepTab(dir: 1 | -1): void {
-  const i = TAB_IDS.indexOf(activeTab.value)
+  const i = TAB_IDS.indexOf(pageUnder.peek())
   gotoTab(TAB_IDS[(i + dir + TAB_IDS.length) % TAB_IDS.length])
 }
 

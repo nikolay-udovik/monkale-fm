@@ -1,8 +1,8 @@
 // Header: wordmark, clickable tabs, Account badge. No clock (user, 2026-12-11).
-import { account, activeTab, settings } from '../core/store'
+import { account, settings } from '../core/store'
 import type { TabId } from '../core/types'
 import { TABS } from './tabs'
-import { gotoTab } from './actions'
+import { gotoTab, pageUnder } from './actions'
 import { GITHUB_SOON, GITHUB_URL, openGithub } from './links'
 import { mobile } from './mobile'
 import { MobileHeaderRight } from './MobileShell'
@@ -30,7 +30,7 @@ function AccountBadge() {
 }
 
 export function Header() {
-  const active = activeTab.value
+  const active = pageUnder.value // with the Now playing sheet open, the page under it stays lit
   if (mobile.value) {
     return (
       <header class="mr-header">

@@ -1,9 +1,9 @@
-// Idle → Station page: while a Station plays and nothing is pressed, moved or touched for N seconds (Settings → Appearance),
-// the Station page shows. Not while a field has focus, a modal is open, or Full screen is on. Once it has
-// switched, any input afterwards stays on the Station page: it does not bounce back. Spec §27.
+// Idle → Now playing: while a Station plays and nothing is pressed, moved or touched for N seconds (Settings → Appearance,
+// "Show Now playing when idle"; off turns it off), the Now playing sheet opens. Not while a field has focus, a modal is open,
+// or Full screen is on. Once it has opened, input afterwards leaves it open: it does not bounce back. Spec §27.
 import { computed, effect } from '@preact/signals'
 import { activeTab, mode, nowPlaying, settings, vizFullscreen } from '../core/store'
-import { gotoTab } from './actions'
+import { openNowPlaying } from './actions'
 import { isTextTarget, modalOpen } from './keymap'
 
 /** The input events that count as activity. */
@@ -39,7 +39,7 @@ export function startIdle(): () => void {
     const left = last + delayMs - Date.now()
     if (left > 0) return arm(left) // input arrived since this timer was set
     if (shouldShowStation()) {
-      gotoTab('station')
+      openNowPlaying()
       return // no more switching until the next input
     }
     arm(delayMs) // blocked or not playing now: look again after another delay

@@ -50,11 +50,11 @@ Search the whole [Radio Browser](https://www.radio-browser.info) directory (50k+
 
 ![I'm feeling lucky](docs/media/lucky.webp)
 
-### Station
+### Now playing
 
-What's playing, big.
+What's playing, big. It opens over the page you're on: click the player bar (on a phone, swipe it up) or press `N`. It can also open by itself after a while with no input (Settings → Appearance; off if you prefer).
 
-![Station page](docs/media/station.png)
+![Now playing](docs/media/station.png)
 
 - Cover art for the current track (iTunes, MusicBrainz, Cover Art Archive, Wikipedia), dithered to fit the console look.
 - Track titles from the stream, with fallbacks for stations whose browser stream hides them.
@@ -79,7 +79,7 @@ Some of them are "wallpaper" themes with their own little pixel scene behind the
 
 ### Keyboard first, mouse and touch too
 
-Inspired by vim. Anything you can do, you can do with the keyboard. Everything has a label: the pages are `1` `2` `3` `4`, every button has its key. Press `?` to see all the labels. Press `:` if you want commands.
+Inspired by vim. Anything you can do, you can do with the keyboard. Everything has a label: the pages are `1` `2` `3`, `N` opens what's playing, every button has its key. Press `?` to see all the labels. Press `:` if you want commands.
 
 For less power users: use the mouse :) Or touch. Everything works that way too.
 

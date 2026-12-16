@@ -63,7 +63,7 @@ export interface TabMeta {
 
 export const TAB_META: readonly TabMeta[] = [
   { id: 'discover', label: 'DISCOVER', name: 'Discover' },
-  { id: 'station', label: 'STATION', name: 'Station' },
+  { id: 'station', label: 'NOW PLAYING', name: 'Now playing' },
   { id: 'library', label: 'LIBRARY', name: 'Library' },
   { id: 'settings', label: 'SETTINGS', name: 'Settings' },
 ]

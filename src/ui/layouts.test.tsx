@@ -137,7 +137,7 @@ describe('DOM structure per layout', () => {
     activeTab.value = 'library'
     mount()
     expect(root!.querySelector('.mr-bnav')).toBeNull()
-    expect(root!.querySelectorAll('.mr-tab').length).toBe(4)
+    expect(root!.querySelectorAll('.mr-tab').length).toBe(3)
     expect(root!.querySelector('.mr-status')).toBeNull()
     expect(root!.querySelector('.mr-row--touch')).toBeTruthy() // no hover-only row affordances
     expect(root!.querySelector('.mr-pbar__live')).toBeTruthy()

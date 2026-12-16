@@ -21,10 +21,10 @@ describe('Settings sections', () => {
     expect(keys).toContain('theme:magenta')
     expect(keys).toContain('coverStyle')
   })
-  it('Appearance has "Show Station when idle": off / 30 s / 60 s / 2 min, 60 s by default', () => {
+  it('Appearance has "Show Now playing when idle": off / 30 s / 60 s / 2 min', () => {
     settings.value = { ...settings.value, idleStation: 60 }
     const r = () => sectionRows('appearance').find((x) => x.key === 'idleStation')!
-    expect(r().label).toBe('Show Station when idle')
+    expect(r().label).toBe('Show Now playing when idle')
     expect(r().value).toBe('60 s')
     expect(IDLE_STATION_VALUES.map(idleLabel)).toEqual(['off', '30 s', '60 s', '2 min'])
     r().adjust!(1)

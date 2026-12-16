@@ -1,4 +1,5 @@
-// The four pages in TAB_IDS order (keys 1-4). Equalizer and Log are not pages: the EQ is on the Station page, the Log a Settings section.
+// The pages in TAB_IDS order (keys 1-3), and the Now playing sheet (`station`, not a tab: opened over a page). The EQ is in
+// Now playing, the Log a Settings section.
 import type { TabId, TabModule } from '../core/types'
 import { TAB_IDS } from '../core/types'
 import { discoverTab } from '../discover'

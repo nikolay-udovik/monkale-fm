@@ -425,3 +425,8 @@ html.is-tablet .mr-modal__box { max-height: calc(var(--app-h, 100dvh) - 24px); }
 /* The small live bars as a button: a tap opens the EQ. */
 .mr-pbar__eqbtn { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .pp-vol .mr-pbar__elapsed { display: none; }
+/* Phone and tablet: the Now playing sheet covers the page area; a handle on top closes it (tap, or swipe down). */
+html.is-touch .mr-body { position: relative; }
+html.is-touch .mr-sheet { position: absolute; inset: 0; }
+html.is-touch .mr-sheet__handle { display: flex; flex: none; justify-content: center; align-items: center; width: 100%; min-height: 28px; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 1.3em; cursor: pointer; touch-action: none; }
+html.is-touch .mr-sheet > .mr-box__body > .mr-sheet__handle { flex: none; }

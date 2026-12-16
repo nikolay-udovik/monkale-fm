@@ -333,3 +333,10 @@ html.is-mobile .mr-guide { display: none; }
 .mr-welcome__act { margin-top: 0.8em; display: flex; gap: 1ch; align-items: center; }
 .mr-welcome__body .mr-btn { margin-left: 1ch; }
 @media (prefers-reduced-motion: reduce) { .mr-welcome__line, .mr-welcome__act { animation: none; visibility: visible; } }
+/* The Now playing sheet: in the same grid cell as the page, over it. The page under it is hidden, not removed, so it comes
+   back as it was. */
+.mr-body > .mr-main { grid-area: 1 / 1; }
+.mr-main.is-under { visibility: hidden; }
+.mr-sheet__close { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-transform: none; }
+.mr-sheet__close:hover, .mr-sheet__close:focus-visible { background: var(--accent); color: var(--bg); outline: 0; }
+.mr-sheet__handle { display: none; }

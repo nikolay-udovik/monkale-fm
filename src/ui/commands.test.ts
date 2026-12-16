@@ -100,7 +100,7 @@ describe('page commands', () => {
   })
   it(':eq with no argument says where the EQ is', async () => {
     await executeCommand('eq')
-    expect(status.value?.text).toContain('Station page')
+    expect(status.value?.text).toContain('Now playing')
   })
   it(':live with Social mode off only warns: it does not navigate', async () => {
     settings.value = { ...settings.value, socialEnabled: false }

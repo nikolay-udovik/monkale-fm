@@ -28,7 +28,7 @@ import { vote } from '../api'
 import { feelLucky, gotoPlace, refreshLive, runSavedSearch, saveCurrentSearch, setDiscoverView, unsaveNamedSearch } from '../discover'
 import { THEME_IDS, isThemeId, setTheme } from './themes'
 import { splashOpen } from './state'
-import { gotoTab, openSearchGuide, targetStation } from './actions'
+import { openNowPlaying, gotoTab, openSearchGuide, targetStation } from './actions'
 import { setChatNotify } from './chatNotify'
 import { parseVolumeArg, volumeText } from '../audio/volume'
 import { applyUpdate } from './pwa'
@@ -250,15 +250,15 @@ export const COMMANDS: readonly CommandDef[] = [
     name: 'eq',
     aliases: [],
     usage: ':eq <preset|on|off|save <name>|load <name>|rm <name>>',
-    summary: 'open the EQ (Station page), apply a preset, switch it on or off, or save, load or delete a custom profile',
+    summary: 'open the EQ (in Now playing), apply a preset, switch it on or off, or save, load or delete a custom profile',
     group: 'Look and sound',
     complete: () => ['on', 'off', 'save', 'load', 'rm', ...Object.keys(EQ_PRESETS)],
     complete2: (first) => (first === 'load' || first === 'rm' ? eqProfiles.value.map((p) => p.name) : first === 'save' ? eqProfiles.value.map((p) => p.name) : []),
     run: (args, cmd) => {
       const a = args[0]?.toLowerCase()
       if (!a) {
-        gotoTab('station')
-        return setStatus('the EQ lives on the Station page')
+        openNowPlaying()
+        return setStatus('the EQ lives in Now playing')
       }
       if (a === 'on' || a === 'off') {
         setEq({ ...eq.value, enabled: a === 'on' })

@@ -1,25 +1,24 @@
 // The phone shell: bottom navigation (text labels), toasts and the one-time install hint. The player bar is PlayerBar.tsx.
 // Rendered only while `mobile` is true (ui/mobile.ts). Spec §16, §17, phone layout.
 import { useEffect, useState } from 'preact/hooks'
-import { account, activeTab, disclaimerOpen, installPrompt, settings, status, vizFullscreen } from '../core/store'
-import type { TabId } from '../core/types'
+import { account, disclaimerOpen, installPrompt, settings, status, vizFullscreen } from '../core/store'
+import type { PageId, TabId } from '../core/types'
 import { InstallButton, InstallHow } from './InstallNote'
-import { gotoTab } from './actions'
+import { gotoTab, pageUnder } from './actions'
 import { currentInstallMode, dismissInstallHint, installHintSeen } from './install'
 import { keyboardOpen } from './mobile'
 import { TABS } from './tabs'
 import { Who } from '../social/PersonaAvatar'
 import { shownCountry } from '../social/country'
 
-const NAV_LABEL: Record<TabId, string> = {
+const NAV_LABEL: Record<PageId, string> = {
   discover: 'Discover',
-  station: 'Station',
   library: 'Library',
   settings: 'Settings',
 }
 
 export function BottomNav() {
-  const active = activeTab.value
+  const active = pageUnder.value // with the Now playing sheet open, the page under it stays lit
   return (
     <nav class="mr-bnav" aria-label="Pages">
       {TABS.map((t) => (
@@ -29,7 +28,7 @@ export function BottomNav() {
           aria-current={active === t.id ? 'page' : undefined}
           onClick={() => gotoTab(t.id as TabId)}
         >
-          {NAV_LABEL[t.id as TabId]}
+          {NAV_LABEL[t.id as PageId]}
         </button>
       ))}
     </nav>

@@ -270,8 +270,11 @@ export interface PersistedState {
 
 // ---------- UI ----------
 
-export const TAB_IDS = ['discover', 'station', 'library', 'settings'] as const
-export type TabId = (typeof TAB_IDS)[number]
+/** The pages, in the order of the tab bar and keys 1-3. */
+export const TAB_IDS = ['discover', 'library', 'settings'] as const
+export type PageId = (typeof TAB_IDS)[number]
+/** A page, or `station`: the Now playing sheet, shown over the page it was opened from (not a tab of its own). */
+export type TabId = PageId | 'station'
 
 export type InputMode = 'normal' | 'command' | 'search' | 'insert'
 

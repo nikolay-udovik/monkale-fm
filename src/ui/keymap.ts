@@ -26,7 +26,7 @@ import { clearSearch } from '../discover/searches'
 import { eqDrawerOpen, setEqDrawer } from '../station/state'
 import { touch } from './mobile'
 import { keysShown, paletteSel, promptHint, promptText, searchFocus, splashOpen } from './state'
-import {
+import { openNowPlaying, closeNowPlaying, toggleNowPlaying,
   copyStationUrl,
   cursorTo,
   focusDiscoverQuery,
@@ -97,6 +97,7 @@ export type GlobalAction =
   | 'link.copy'
   | 'homepage.open'
   | 'map.focus'
+  | 'nowplaying.toggle'
   | 'list.focus'
   | 'viz.fullscreen'
 
@@ -141,6 +142,7 @@ const PLAIN: Readonly<Record<string, GlobalAction>> = {
   f: 'viz.fullscreen',
   F: 'viz.fullscreen', // alias
   m: 'map.focus',
+  N: 'nowplaying.toggle',
   ']': 'subtab.next',
   '[': 'subtab.prev',
 }
@@ -240,6 +242,8 @@ export function runAction(a: GlobalAction, k: KeyInput): void {
       return openHomepage()
     case 'viz.fullscreen':
       return toggleVizFullscreen()
+    case 'nowplaying.toggle':
+      return toggleNowPlaying()
     case 'map.focus':
       return focusMap()
     case 'list.focus':
@@ -496,7 +500,12 @@ function onKeyDown(e: KeyboardEvent): void {
     } else if (!closeTopModal()) {
       if (vizFullscreen.value) setVizFullscreen(false)
       else if (activeTab.value === 'station' && eqDrawerOpen.value) setEqDrawer(false) // Esc folds the expanded EQ back to its line
-      else if (activeTab.value === 'settings') gotoTab(nowPlaying.peek().station ? 'station' : 'discover') // Esc leaves Settings: to what plays, else Discover (user, 2026-12-10)
+      else if (activeTab.value === 'station') closeNowPlaying() // then closes the Now playing sheet: back to the page under it
+      else if (activeTab.value === 'settings') {
+        // Esc leaves Settings: to what plays (Now playing, over Discover), else Discover (user, 2026-12-10)
+        gotoTab('discover')
+        if (nowPlaying.peek().station) openNowPlaying()
+      }
       else {
         searchFocus.value = 'list'
         mode.value = 'normal'

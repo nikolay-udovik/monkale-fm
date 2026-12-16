@@ -62,7 +62,7 @@ src/search/    query language, planning, fuzzy fallback, "lucky"
 src/audio/     player, EQ, ICY and now-playing, recording
 src/viz/       Visualizers and their scheduler
 src/discover/  Discover: search, map, Live
-src/station/   the Station page
+src/station/   Now playing (a sheet over the pages)
 src/library/   Favorites and History
 src/social/    Nostr: Presence, Station Rooms, Persona
 src/themes/    Theme registry

@@ -10,7 +10,7 @@ import { toggleVizFullscreen } from '../viz'
 import { openShare } from '../share'
 import { AccessBadge } from './kit'
 import { VolumeBar, VolumeMeter } from './VolumeControl'
-import { gotoTab, toggleFavorite } from './actions'
+import { openNowPlaying, toggleFavorite } from './actions'
 import { mobile, touch } from './mobile'
 import { CoverArt, trackSeed } from '../extras'
 import { LiveStrip, Marquee } from './PbarLive'
@@ -96,6 +96,19 @@ function Btn(props: { label: string; title?: string; onClick: () => void; disabl
   )
 }
 
+/** Phone and tablet: a swipe up on the player bar opens Now playing (a tap on it does too). */
+function swipeUpOpens() {
+  if (!touch.peek()) return {}
+  let y0: number | null = null
+  return {
+    onPointerDown: (e: PointerEvent) => void (y0 = e.clientY),
+    onPointerUp: (e: PointerEvent) => {
+      if (y0 != null && y0 - e.clientY > 40) openNowPlaying()
+      y0 = null
+    },
+  }
+}
+
 export function PlayerBar() {
   const np = nowPlaying.value
   const st = np.station
@@ -111,7 +124,7 @@ export function PlayerBar() {
   // iPhone, iPad: plain audio only (src/audio/plain.ts): no EQ, badge, volume, recording or full-screen Visualizer here.
   const plain = plainAudio.value
   return (
-    <div class="mr-pbar" role="region" aria-label="Player">
+    <div class="mr-pbar" role="region" aria-label="Player" {...swipeUpOpens()}>
       <span class="mr-pbar__ctl">
         <Btn label={playing ? 'Pause' : 'Play'} title={playing ? 'pause' : 'play'} hint="Space" disabled={!st} onClick={togglePause} class={`mr-pb--play${np.state === 'loading' ? ' is-busy' : ''}`}>
           {playing ? GLYPH.pause : GLYPH.play}
@@ -123,7 +136,7 @@ export function PlayerBar() {
           {GLYPH.next}
         </Btn>
       </span>
-      <button class="mr-pbar__main" tabIndex={-1} onMouseDown={noFocus} aria-label="Open the Station page" title="open the Station page" onClick={() => gotoTab('station')}>
+      <button class="mr-pbar__main" tabIndex={-1} onMouseDown={noFocus} aria-label="Open Now playing" title="open Now playing (N)" onClick={openNowPlaying}>
         <Thumb st={st} />
         <span class="mr-pbar__text">
           {st ? (

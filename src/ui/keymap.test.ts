@@ -5,18 +5,18 @@ import { digitTab, editPrompt, resolveGlobal, type KeyEv } from './keymap'
 const k = (key: string, extra: Partial<KeyEv> = {}): KeyEv => ({ key, ctrl: false, shift: false, alt: false, meta: false, ...extra })
 
 describe('page digits', () => {
-  it('1-4 are page keys, at once', () => {
-    for (const d of '1234') expect(digitTab(k(d))).toBe(Number(d))
+  it('1-3 are page keys, at once', () => {
+    for (const d of '123') expect(digitTab(k(d))).toBe(Number(d))
   })
-  it('5-9 and 0 are not page keys', () => {
-    for (const d of '056789') expect(digitTab(k(d))).toBeNull()
+  it('4-9 and 0 are not page keys', () => {
+    for (const d of '0456789') expect(digitTab(k(d))).toBeNull()
   })
   it('modified digits are left alone', () => {
     expect(digitTab(k('1', { ctrl: true }))).toBeNull()
     expect(digitTab(k('2', { alt: true }))).toBeNull()
     expect(digitTab(k('3', { meta: true }))).toBeNull()
   })
-  it('there are four pages', () => expect(TAB_IDS).toEqual(['discover', 'station', 'library', 'settings']))
+  it('there are three pages (Now playing is a sheet over them)', () => expect(TAB_IDS).toEqual(['discover', 'library', 'settings']))
 })
 
 describe('global map', () => {

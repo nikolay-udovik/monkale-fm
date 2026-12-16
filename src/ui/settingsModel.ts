@@ -239,7 +239,8 @@ function idleStationRow(): SettingsRow {
   return {
     key: 'idleStation',
     section: 'appearance',
-    label: 'Show Station when idle',
+    label: 'Show Now playing when idle',
+    hint: 'opens what plays after a while with no input',
     kind: 'choice',
     value: idleLabel(cur),
     tone: cur === 0 ? 'muted' : 'accent',

@@ -15,7 +15,8 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
   {
     title: 'Keys · everywhere',
     rows: [
-      [['1', '2', '3', '4'], 'pages: Discover, Station, Library, Settings'],
+      [['1', '2', '3'], 'pages: Discover, Library, Settings'],
+      [['N'], 'Now playing: what plays, big, over the page you are on (N or Esc closes it; a click on the player bar opens it too)'],
       [['Tab', 'S-Tab'], 'next, previous page (Discover: query, list, map or filter column)'],
       [['[', ']'], 'previous, next tab of the page: Discover Search | Live, Library Favorites | Recent'],
       [['?'], 'show or hide the key labels: a badge with its key on every control. Window keys always show, in brackets before the title: [s] Stations, [m] Map, [i] Chat, [v] Visualizer, [e] Equalizer, [Tab] Filters, [/] search', 'chat'],
@@ -43,7 +44,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['R'], 'Recording on or off'],
       [['v', 'V'], 'next, previous Visualizer'],
       [['c'], 'auto-cycle Visualizers'],
-      [['D'], 'save the Visualizer on screen as your default: v and V only browse, this one is what the Station page opens with'],
+      [['D'], 'save the Visualizer on screen as your default: v and V only browse, this one is what Now playing opens with'],
       [['t', 'T'], 'next, previous Theme'],
       [['f', 'F'], 'full-screen Visualizer (f or Esc leaves)'],
       [['h'], 'in full screen: hide or show the side column (now playing, Station Room, modes) to keep only the Visualizer', 'chat'],
@@ -83,7 +84,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
     ],
   },
   {
-    title: 'Keys · Station page',
+    title: 'Keys · Now playing',
     rows: [
       [['u', 'o'], 'Vote, Homepage (the buttons here). Favorite a, Share y, Record R and Full screen f work everywhere; their buttons are in the player bar'],
       [['e'], 'the Equalizer: opens over the Visualizer area (Esc closes it); drag the sliders, or h/l band, j/k gain, 0 reset, P next preset, E on/off'],

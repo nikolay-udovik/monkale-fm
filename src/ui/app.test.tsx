@@ -74,16 +74,16 @@ function mount(): void {
 }
 
 describe('App shell', () => {
-  it('renders the header with four pages, the player bar and the status line', () => {
+  it('renders the header with three pages (Now playing is a sheet, not a tab), the player bar and the status line', () => {
     mount()
     expect(root.textContent).toContain('monkale-fm')
-    expect(root.querySelectorAll('.mr-tab').length).toBe(4)
+    expect(root.querySelectorAll('.mr-tab').length).toBe(3)
     expect(root.querySelector('.mr-pbar')).toBeTruthy()
     expect(root.querySelector('.mr-status')).toBeTruthy()
     expect(root.querySelector('.mr-cmd')).toBeNull()
-    expect([...root.querySelectorAll('.mr-tab')].map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['1 DISCOVER', '2 STATION', '3 LIBRARY', '4 SETTINGS'])
+    expect([...root.querySelectorAll('.mr-tab')].map((t) => t.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['1 DISCOVER', '2 LIBRARY', '3 SETTINGS'])
     // the header is the plain original: the number is part of the page name, in the accent colour; no label badges at all
-    expect([...root.querySelectorAll('.mr-tab .mr-tab__n')].map((e) => e.textContent)).toEqual(['1', '2', '3', '4'])
+    expect([...root.querySelectorAll('.mr-tab .mr-tab__n')].map((e) => e.textContent)).toEqual(['1', '2', '3'])
     expect(root.querySelectorAll('.mr-header [data-key], .mr-header [data-key-always], .mr-header [data-winkey]').length).toBe(0)
     expect(root.querySelector('.mr-tab.is-active')!.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/^\d [A-Z]+$/) // reverse video for the active tab
     expect(root.querySelector('.mr-wordmark')!.textContent).toBe('▓ monkale-fm')
@@ -160,14 +160,14 @@ describe('App shell', () => {
     expect(sel?.textContent).toBe('Station 2')
   })
 
-  it('digits 1-4 switch pages at once, with no delay or count', () => {
+  it('digits 1-3 switch pages at once, with no delay or count', () => {
     mount()
-    const want = ['discover', 'station', 'library', 'settings']
+    const want = ['discover', 'library', 'settings']
     want.forEach((id, i) => {
       press(String(i + 1))
       expect(activeTab.value).toBe(id)
     })
-    press('5')
+    press('4')
     press('9')
     expect(activeTab.value).toBe('settings')
   })
@@ -450,7 +450,7 @@ describe('App shell', () => {
 
   it('window keys are always shown in brackets before the title, on every page; `?` adds labels only to other controls (spec §29)', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st(1), state: 'playing', access: 'cors' }
-    const win = () => [...root.querySelectorAll('.mr-main [data-winkey]')].map((e) => e.getAttribute('data-winkey'))
+    const win = () => [...root.querySelectorAll('.mr-main:not(.is-under) [data-winkey]')].map((e) => e.getAttribute('data-winkey'))
     settings.value = { ...settings.value, socialEnabled: true } // the Discover sub-tab bar exists only with Social mode on
     activeTab.value = 'discover'
     mount()
@@ -469,9 +469,9 @@ describe('App shell', () => {
     root.remove()
     activeTab.value = 'station'
     mount()
-    expect(win()).toEqual(['v', 'e']) // Social mode off: no Station Room, so no [i]
+    expect(win()).toEqual(['N', 'v', 'e']) // the sheet's [N] close; Social mode off: no Station Room, so no [i]
     act(() => void (settings.value = { ...settings.value, socialEnabled: true }))
-    expect(win()).toEqual(['v', 'e', 'i'])
+    expect(win()).toEqual(['N', 'v', 'e', 'i'])
     act(() => void (settings.value = { ...settings.value, socialEnabled: false }))
     render(null, root)
     root.remove()
@@ -554,7 +554,9 @@ describe('App shell', () => {
     activeTab.value = 'settings'
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st(1), state: 'playing', access: 'cors' }
     press('Escape')
-    expect(activeTab.value).toBe('station') // what plays
+    expect(activeTab.value).toBe('station') // what plays: Now playing, over Discover
+    press('Escape')
+    expect(activeTab.value).toBe('discover') // Esc closes the sheet
   })
 
   it('Settings sections: Diagnostics embeds the Log; an old `audio` section id shows Appearance', () => {
@@ -592,7 +594,7 @@ describe('App shell', () => {
     mount()
     await act(async () => void executeCommand('help'))
     const t = root.querySelector('.mr-modal')?.textContent ?? ''
-    for (const w of ['EQ+VIZ', 'AUDIO ONLY', '⚠', 'Vimium', 'full-screen Visualizer', 'Discover, Station, Library, Settings', 'Keys · everywhere', 'Keys · Station page']) expect(t).toContain(w)
+    for (const w of ['EQ+VIZ', 'AUDIO ONLY', '⚠', 'Vimium', 'full-screen Visualizer', 'Discover, Library, Settings', 'Keys · everywhere', 'Keys · Now playing']) expect(t).toContain(w)
     expect(t).not.toContain('Social page')
     press('Escape')
   })
@@ -703,13 +705,13 @@ describe('Phone layout', () => {
     mount()
     expect(root.querySelector('.mr-app.is-mobile')).toBeTruthy()
     const nav = [...root.querySelectorAll('.mr-bnav__btn')]
-    expect(nav.map((b) => b.textContent)).toEqual(['Discover', 'Station', 'Library', 'Settings'])
+    expect(nav.map((b) => b.textContent)).toEqual(['Discover', 'Library', 'Settings'])
     expect(root.querySelector('.mr-bnav svg')).toBeNull() // text labels only (spec §18.11)
     expect(root.querySelector('.mr-status')).toBeNull()
     expect(root.querySelector('.mr-tabs')).toBeNull()
     expect(root.querySelector('.mr-pbar')).toBeNull() // nothing playing
-    act(() => (nav[1] as HTMLButtonElement).click())
-    expect(activeTab.value).toBe('station')
+    act(() => (nav[0] as HTMLButtonElement).click())
+    expect(activeTab.value).toBe('discover')
   })
 
   it('the player bar replaces the mini player and a tap on it opens the Station page', () => {
