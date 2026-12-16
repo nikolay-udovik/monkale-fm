@@ -340,3 +340,6 @@ html.is-mobile .mr-guide { display: none; }
 .mr-sheet__close { background: none; border: 0; padding: 0 0.5ch; font: inherit; color: var(--muted); cursor: pointer; text-transform: none; }
 .mr-sheet__close:hover, .mr-sheet__close:focus-visible { background: var(--accent); color: var(--bg); outline: 0; }
 .mr-sheet__handle { display: none; }
+/* The small live bars in the player bar: a button that opens Now playing (desktop and tablet). */
+.mr-pbar__open { flex: none; display: inline-flex; align-items: center; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+html.is-tablet .mr-pbar__open { grid-area: live; justify-self: start; }

@@ -42,7 +42,7 @@ const g = (keys: string, label: string): GuideItem => ({ keys, label })
 
 const GUIDES: Record<string, readonly GuideItem[]> = {
   // Discover
-  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('f', 'filters'), g('→', 'filters'), g('L', 'lucky')],
+  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('f', 'filters'), g('→', 'filters'), g('L', 'lucky'), g('N', 'now playing')],
   'discover:search': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('Tab', 'filters'), g('Esc', 'map'), g('L', 'lucky')],
   'discover:live': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'join'), g('r', 'refresh'), g('i', 'chat'), g('L', 'lucky'), g('y', 'share'), g('m', 'map')],
   'discover:room': [g('j/k', 'message'), g('i', 'write'), g('x', 'mute'), g('Enter', 'join'), g('Tab', 'next')],
@@ -51,7 +51,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
   // Library
-  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map')],
+  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],
   // Station
   'station:panel': [g('a', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
   'station:eq': [g('h/l', 'band'), g('j/k', 'gain'), g('0', 'reset'), g('P', 'preset'), g('s', 'save as'), g('r/d', 'rename/delete'), g('x', 'export'), g('Esc', 'close')],

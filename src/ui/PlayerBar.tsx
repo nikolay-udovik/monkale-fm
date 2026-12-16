@@ -137,7 +137,7 @@ export function PlayerBar() {
           {GLYPH.next}
         </Btn>
       </span>
-      <button class="mr-pbar__main" tabIndex={-1} onMouseDown={noFocus} aria-label="Open Now playing" title="open Now playing (N)" onClick={openNowPlaying}>
+      <button class="mr-pbar__main" tabIndex={-1} onMouseDown={noFocus} aria-label="Open Now playing" title="open Now playing (N)" data-key="N" onClick={openNowPlaying}>
         <Thumb st={st} />
         <span class="mr-pbar__text">
           {st ? (
@@ -166,7 +166,10 @@ export function PlayerBar() {
             <LiveStrip np={np} phone={t} />
           </button>
         ) : (
-          <LiveStrip np={np} phone={t} />
+          // Desktop and tablet: the small bars open Now playing too, like the name next to them.
+          <button class="mr-pbar__open" aria-label="Open Now playing" title="open Now playing (N)" tabIndex={-1} onMouseDown={noFocus} onClick={openNowPlaying}>
+            <LiveStrip np={np} phone={t} />
+          </button>
         ))}
       {!phone && !plain && (
         <span class="mr-pbar__badge">

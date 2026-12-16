@@ -439,7 +439,7 @@ describe('App shell', () => {
     activeTab.value = 'discover'
     mount()
     const keys = [...root.querySelectorAll('.mr-pbar [data-key]')].map((e) => e.getAttribute('data-key'))
-    expect(keys).toEqual(['Space', 'p', 'n', '-', '+', 'M', 'a', 'y', 'R', 'F']) // mute is M since §29; Record (R) joined the bar; on Discover f is the filters, so full screen shows F
+    expect(keys).toEqual(['Space', 'p', 'n', 'N', '-', '+', 'M', 'a', 'y', 'R', 'F']) // N on the name opens Now playing; mute is M since §29; Record (R) joined the bar; on Discover f is the filters, so full screen shows F
     expect(root.querySelectorAll('.mr-pbar .mr-wk').length).toBe(0) // the player bar needs `?`
     const pages = [...root.querySelectorAll('.mr-main [data-key]')].map((e) => e.getAttribute('data-key'))
     expect(pages).toEqual(expect.arrayContaining(['[', ']'])) // the sub-tab arrows: labelled only on `?`
