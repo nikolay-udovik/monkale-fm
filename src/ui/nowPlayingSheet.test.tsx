@@ -71,7 +71,7 @@ describe('Now playing sheet', () => {
     expect(root.querySelector('.mr-sheet')).toBeNull()
   })
 
-  it('a click on its title closes it', () => {
+  it('the close button on the right closes it', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st(1), state: 'playing', access: 'cors' }
     activeTab.value = 'discover'
     mount()

@@ -46,17 +46,17 @@ function Main() {
   )
 }
 
-/** The Now playing sheet: what plays, big, over the page it was opened from. `N`, Esc, a click on its title or back close it. */
+/** The Now playing sheet: what plays, big, over the page it was opened from. `N`, Esc, the close button or back close it. */
 function NowPlayingSheet() {
   const View = TABS_BY_ID.station.View
   return (
     <Box
       class="mr-main mr-sheet"
       boxKey="N"
-      title={
-        // `[N] Now playing`: the key opens and closes it; a click on the title closes it too.
+      title="Now playing"
+      right={
         <button class="mr-sheet__close" onClick={closeNowPlaying} title="close (N or Esc)">
-          Now playing
+          close ✕
         </button>
       }
     >
