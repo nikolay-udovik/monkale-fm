@@ -9,7 +9,7 @@ vi.mock('../api', async (orig) => ({ ...(await orig<object>()), stationsByUuid: 
 vi.mock('../audio', async (orig) => ({ ...(await orig<object>()), playStation: vi.fn(async () => {}) }))
 
 import { playStation } from '../audio'
-import { ShareSheet, closeShare, initShare, openShare, openStationLink, parseStationHash, previewStation, radioBrowserUrl, shareTarget, stationLink } from './index'
+import { ShareSheet, closeShare, copyStationLink, initShare, openShare, openStationLink, parseStationHash, previewStation, radioBrowserUrl, shareTarget, shareText, stationLink } from './index'
 
 const UUID = '78012206-1aa1-11e9-a80b-52543be04c81'
 const st = (uuid = UUID): Station => ({ uuid, name: 'MANGORADIO', url: 'https://x.example/s', tags: [] })
@@ -173,5 +173,15 @@ describe('ShareSheet', () => {
     act(() => openShare(st()))
     act(() => (([...root.querySelectorAll('button')].find((x) => x.textContent === 'Open on radio-browser.info')) as HTMLButtonElement).click())
     expect(open).toHaveBeenCalledWith(`https://www.radio-browser.info/history/${UUID}`, '_blank', 'noopener,noreferrer')
+  })
+})
+
+describe('copying a station link', () => {
+  it('copies one line naming the station, then the link (the messenger adds its preview card itself)', async () => {
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (copied = t) } })
+    expect(await copyStationLink(st())).toBe(true)
+    expect(copied).toBe(`Listen to MANGORADIO on monkale-fm: ${stationLink(st())}`)
+    expect(shareText({ uuid: UUID, name: '  ' })).toBe(`Listen to this station on monkale-fm: ${stationLink(st())}`)
   })
 })

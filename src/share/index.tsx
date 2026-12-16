@@ -34,9 +34,15 @@ export function closeShare(): void {
   shareTarget.value = null
 }
 
-/** Copy a Station's deep link. */
+/** What a copied link says: one line naming the Station, then the link (a messenger adds its preview under it). */
+export function shareText(station: Pick<Station, 'uuid' | 'name'>): string {
+  const name = station.name.trim() || 'this station'
+  return `Listen to ${name} on monkale-fm: ${stationLink(station)}`
+}
+
+/** Copy a Station's link, with a line naming it. */
 export async function copyStationLink(station: Station): Promise<boolean> {
-  const ok = await copyText(stationLink(station))
+  const ok = await copyText(shareText(station))
   setStatus(ok ? `link copied: ${station.name.trim()}` : 'copy failed', ok ? 'ok' : 'error')
   return ok
 }
