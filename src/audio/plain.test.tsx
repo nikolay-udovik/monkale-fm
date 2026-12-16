@@ -131,6 +131,7 @@ describe('iPhone and iPad: plain audio only', () => {
     expect(root.querySelector('.pp-acts')!.textContent).not.toMatch(/rec/)
     expect(root.querySelector('.pp-vol .mr-pbar__eqbtn')).toBeNull()
     expect(root.querySelector('.pp-vol .mr-volbar')).toBeNull()
+    expect(root.querySelector('.pp-vol')).toBeNull() // no live bars (no audio data) and no volume: no row at all
     act(() => render(null, root))
   })
 

@@ -603,16 +603,15 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             {GLYPH.next}
           </button>
         </div>
-        <div class="pp-vol">
+        {/* iPhone: no live bars (no audio data) and no volume (the phone's buttons): no row at all. */}
+        {!plain && <div class="pp-vol">
           {live && !plain && (
             <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
               <LiveStrip np={np} phone />
             </button>
           )}
-          {/* iPhone: the bars only show it plays (no EQ to open), and the phone's own buttons set the volume. */}
-          {live && plain && <LiveStrip np={np} phone />}
           {!plain && <VolumeBar />}
-        </div>
+        </div>}
       </div>
     </div>
   )

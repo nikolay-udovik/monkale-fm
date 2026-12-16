@@ -121,10 +121,11 @@ export function PlayerBar() {
   const sub = barSubtitle(np)
   const flag = flagEmoji(st?.countrycode)
   const reduced = reducedMotion.value
-  // iPhone, iPad: plain audio only (src/audio/plain.ts): no EQ, badge, volume, recording or full-screen Visualizer here.
+  // iPhone, iPad: plain audio only (src/audio/plain.ts): no EQ, live bars (no audio data to draw), badge, volume, recording or
+  // full-screen Visualizer here. On a phone the bar is then one row.
   const plain = plainAudio.value
   return (
-    <div class="mr-pbar" role="region" aria-label="Player" {...swipeUpOpens()}>
+    <div class={`mr-pbar${plain ? ' is-plain' : ''}`} role="region" aria-label="Player" {...swipeUpOpens()}>
       <span class="mr-pbar__ctl">
         <Btn label={playing ? 'Pause' : 'Play'} title={playing ? 'pause' : 'play'} hint="Space" disabled={!st} onClick={togglePause} class={`mr-pb--play${np.state === 'loading' ? ' is-busy' : ''}`}>
           {playing ? GLYPH.pause : GLYPH.play}
@@ -158,8 +159,8 @@ export function PlayerBar() {
           )}
         </span>
       </button>
-      {st && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting') &&
-        (phone && !plain ? (
+      {st && !plain && (np.state === 'playing' || np.state === 'paused' || np.state === 'loading' || np.state === 'reconnecting') &&
+        (phone ? (
           // Phone: the small live bars open the EQ (it shapes what they show). No elapsed time here (mobile.css).
           <button class="mr-pbar__eqbtn" aria-label="Equalizer" title="equalizer" onClick={() => (eqSheetOpen.value = true)}>
             <LiveStrip np={np} phone={t} />

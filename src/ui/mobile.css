@@ -428,8 +428,10 @@ html.is-tablet .mr-modal__box { max-height: calc(var(--app-h, 100dvh) - 24px); }
 /* Phone and tablet: the Now playing sheet covers the page area; a handle on top closes it (tap, or swipe down). */
 html.is-touch .mr-body { position: relative; }
 html.is-touch .mr-sheet { position: absolute; inset: 0; }
-html.is-touch .mr-sheet__handle { display: flex; flex: none; justify-content: center; align-items: center; width: 100%; min-height: 28px; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 1.3em; cursor: pointer; touch-action: none; }
+html.is-touch .mr-sheet__handle { display: flex; flex: none; justify-content: center; align-items: center; width: 100%; height: 16px; line-height: 1; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; cursor: pointer; touch-action: none; }
 html.is-touch .mr-sheet > .mr-box__body > .mr-sheet__handle { flex: none; }
 /* The player bar takes vertical swipes itself (a swipe up opens Now playing): the browser must not claim them for scrolling,
    which cancels the gesture. Taps still work. */
 html.is-touch .mr-pbar, html.is-touch .mr-pbar * { touch-action: none; }
+/* iPhone (plain audio only): no live bars and no volume, so the player bar is one row. */
+html.is-mobile .mr-pbar.is-plain { grid-template-areas: 'main ctl'; grid-template-columns: minmax(0, 1fr) auto; }
