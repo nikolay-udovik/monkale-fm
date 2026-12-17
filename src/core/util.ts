@@ -1,4 +1,5 @@
 // Small shared helpers. Keep dependency-free.
+import { shell } from './shell'
 
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
@@ -65,8 +66,24 @@ export function formatElapsed(ms: number): string {
   return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`
 }
 
-/** Download a Blob as a file. */
+/** The bytes of a Blob as base64 (no `data:` prefix). */
+export function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''))
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
+  })
+}
+
+/** Download a Blob as a file. Android's Shell has no download manager for blob links: it takes the bytes as base64 and saves them. */
 export function downloadBlob(blob: Blob, filename: string): void {
+  const sh = shell
+  if (sh?.saveFile) {
+    // a method call, not a detached function: the Android bridge object needs its `this`
+    void blobToBase64(blob).then((b64) => sh.saveFile?.(filename, blob.type, b64), () => undefined)
+    return
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

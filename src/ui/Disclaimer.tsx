@@ -75,7 +75,7 @@ function socialLine(): { tag: Tag; body: ComponentChildren } {
 
 function lines(): { tag: Tag; body: ComponentChildren }[] {
   return [
-    { tag: 'i', body: <>monkale-fm · a <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext> client in vim / tui style</> },
+    { tag: 'i', body: <>MonkaleFM · a <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext> client in vim / tui style</> },
     { tag: 'ok', body: 'free · no ads · no registration needed' },
     { tag: 'ok', body: 'no telemetry · no analytics · no tracking' },
     { tag: 'ok', body: <>hosted on <Ext href={IPFS_URL}>IPFS</Ext> · no backend, no server of ours: the whole app is this one page</> },
@@ -108,7 +108,7 @@ export function Disclaimer() {
   if (!disclaimerOpen.value) return null
   const ls = lines()
   return (
-    <Modal title="monkale-fm · welcome">
+    <Modal title="MonkaleFM · welcome">
       <div class="mr-welcome" aria-label="welcome">
         {ls.map((l, i) => (
           <div class="mr-welcome__line" key={i} style={{ '--d': `${120 + i * STEP_MS}ms` } as never}>

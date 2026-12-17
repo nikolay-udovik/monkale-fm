@@ -74,7 +74,7 @@ export function SocialReadme() {
   return (
     <div class="mr-readme">
       <p>
-        <b>What it does.</b> See which Stations other monkale-fm listeners are playing right now, join the same Station with one click, and chat with them there.
+        <b>What it does.</b> See which Stations other MonkaleFM listeners are playing right now, join the same Station with one click, and chat with them there.
       </p>
       <p>
         <b>Anonymous.</b> Other listeners don't know who you are, and neither do we: no account, no email. You get a random name and avatar, made in your browser.

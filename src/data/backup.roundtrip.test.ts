@@ -500,7 +500,7 @@ describe('older schema-1 backups', () => {
   it('a file with no `app` marker but favorites is accepted; a foreign `app` is refused', () => {
     expect(previewFromText('b.json', JSON.stringify({ favorites: OLD.favorites }), []).favorites).toHaveLength(1)
     expect(() => previewFromText('b.json', JSON.stringify({ app: 'other-app', favorites: [] }), [])).toThrow(/other-app/)
-    expect(() => previewFromText('b.json', JSON.stringify({ schema: 1 }), [])).toThrow(/not a monkale-fm backup/)
+    expect(() => previewFromText('b.json', JSON.stringify({ schema: 1 }), [])).toThrow(/not a MonkaleFM backup/)
   })
 
   it('a newer schema number is read as far as it is understood', () => {

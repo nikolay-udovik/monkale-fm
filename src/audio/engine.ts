@@ -19,6 +19,7 @@ import { clearPlayFailure, markPlayFailure } from './failures'
 import { effectiveVolume, normVolume, volumeText } from './volume'
 import { RETRY_DELAYS_MS, retryInfo } from './retry'
 import { plainAudio } from './plain'
+import { shell } from '../core/shell'
 
 type Kind = PathKind
 type HlsInstance = InstanceType<typeof import('hls.js').default>
@@ -504,7 +505,7 @@ async function ladder(station: Station, token: number, signal: AbortSignal, reco
 
 /** One listing's ladder: its URLs, each on the CORS element, then the plain one. `owner` is the Station the Listener chose. */
 async function tryListing(owner: Station, listing: Station, token: number, signal: AbortSignal, reconnecting: boolean): Promise<StreamResult> {
-  const { urls, skipped } = buildCandidates(listing.url, location.protocol)
+  const { urls, skipped } = buildCandidates(listing.url, shell ? 'http:' : location.protocol) // a Shell has no mixed-content rule: try the listed http URL first
   if (urls.length === 0) {
     log('audio', `${listing.name}: ${skipped}`, 'warn')
     return { ok: false, stop: false, tried: [], reasons: [skipped ?? 'no playable URL'] }

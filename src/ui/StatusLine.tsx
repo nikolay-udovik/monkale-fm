@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { installPrompt, mode, status, updateReady } from '../core/store'
 import { applyUpdate } from './pwa'
+import { runShellUpdate, shellUpdate, updateLabel } from './shellUpdate'
 import type { InputMode, StatusLevel } from '../core/types'
 import { executeCommand } from './commands'
 import { copyBuild } from './actions'
@@ -13,6 +14,7 @@ import { PALETTE_ROWS, argHint, paletteItems, paletteWindow } from './palette'
 import { Kbd } from './kit'
 import { fitGuide, guideFocus, keyGuide } from './keyGuide'
 import { touch } from './mobile'
+import { shell } from '../core/shell'
 
 const MODE_NAME: Record<InputMode, string> = { normal: 'NORMAL', command: 'COMMAND', search: 'SEARCH', insert: 'INSERT' }
 const LEVEL_TONE: Record<StatusLevel, string> = { info: '', ok: 'tone-accent2', warn: 'tone-warn', error: 'tone-error' }
@@ -128,10 +130,19 @@ export function StatusLine() {
             new Release ready · :reload
           </button>
         )}
+        {shellUpdate.value && (
+          <button
+            class="mr-status__btn tone-warn"
+            onClick={() => void runShellUpdate()}
+            title={shell?.platform === 'android' ? 'download and install the new Release' : 'copy the update command'}
+          >
+            {updateLabel(shellUpdate.value)}
+          </button>
+        )}
         <KeysSwitch />
         <CommandsButton />
         {installPrompt.value && (
-          <button class="mr-status__btn tone-accent" onClick={() => void executeCommand('install')} title="install monkale-fm (:install)">
+          <button class="mr-status__btn tone-accent" onClick={() => void executeCommand('install')} title="install MonkaleFM (:install)">
             ⇩
           </button>
         )}

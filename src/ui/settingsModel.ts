@@ -481,7 +481,7 @@ export function buildRows(): SettingsRow[] {
   rows.push({ key: 'search:guide', section: 'search', label: 'How to search', kind: 'info', body: 'searchGuide' })
 
   // About is one short text page (user, 2026-12-10), then the build, the install action and the welcome page.
-  rows.push({ key: 'about:text', section: 'about', label: 'monkale-fm', kind: 'info', body: 'about' })
+  rows.push({ key: 'about:text', section: 'about', label: 'MonkaleFM', kind: 'info', body: 'about' })
   rows.push({
     key: 'about:build',
     section: 'about',

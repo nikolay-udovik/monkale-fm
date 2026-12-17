@@ -23,7 +23,7 @@ function ConsentModal() {
     <Modal title="Turn on Social mode?" onClose={() => req.resolve(false)}>
       <div class="mr-soc__modal">
         <p>
-          See which Stations other monkale-fm listeners are playing right now, join the same Station with one click, and chat with them there. It is optional and anonymous: other listeners don&apos;t know who you are, and neither do we.
+          See which Stations other MonkaleFM listeners are playing right now, join the same Station with one click, and chat with them there. It is optional and anonymous: other listeners don&apos;t know who you are, and neither do we.
         </p>
         <p>Others see:</p>
         <PublicList flag={flag} />

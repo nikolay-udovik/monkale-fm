@@ -181,7 +181,7 @@ describe('copying a station link', () => {
     let copied = ''
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (copied = t) } })
     expect(await copyStationLink(st())).toBe(true)
-    expect(copied).toBe(`Listen to MANGORADIO on monkale-fm: ${stationLink(st())}`)
-    expect(shareText({ uuid: UUID, name: '  ' })).toBe(`Listen to this station on monkale-fm: ${stationLink(st())}`)
+    expect(copied).toBe(`Listen to MANGORADIO on MonkaleFM: ${stationLink(st())}`)
+    expect(shareText({ uuid: UUID, name: '  ' })).toBe(`Listen to this station on MonkaleFM: ${stationLink(st())}`)
   })
 })

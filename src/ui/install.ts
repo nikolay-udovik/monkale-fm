@@ -1,6 +1,7 @@
 // "Install it as an app": what to tell the Listener, by platform. The pure parts are tested.
 import { readJSON, writeJSON } from '../core/persist'
 import { installPrompt } from '../core/store'
+import { isShell } from '../core/shell'
 
 /** The plain instruction shown in the disclaimer, Settings -> About and the one-time hint. */
 export const INSTALL_TEXT =
@@ -28,9 +29,9 @@ export function isIOSSafari(env: Env): boolean {
   return isIOS(env) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(env.ua)
 }
 
-/** Which install path applies. `prompt` means beforeinstallprompt fired (Android Chrome, desktop Chromium). */
-export function installMode(x: { standalone: boolean; hasPrompt: boolean; ios: boolean }): InstallMode {
-  if (x.standalone) return 'standalone'
+/** Which install path applies. `prompt` means beforeinstallprompt fired (Android Chrome, desktop Chromium). A native Shell counts as installed. */
+export function installMode(x: { standalone: boolean; hasPrompt: boolean; ios: boolean; shell?: boolean }): InstallMode {
+  if (x.standalone || x.shell) return 'standalone'
   if (x.hasPrompt) return 'prompt'
   if (x.ios) return 'ios'
   return 'manual'
@@ -47,7 +48,7 @@ function env(): Env {
 }
 
 export function currentInstallMode(): InstallMode {
-  return installMode({ standalone: isStandalone(), hasPrompt: installPrompt.value != null, ios: isIOSSafari(env()) })
+  return installMode({ shell: isShell, standalone: isStandalone(), hasPrompt: installPrompt.value != null, ios: isIOSSafari(env()) })
 }
 
 /** Ask the browser to install (Android Chrome). Returns false when no prompt is available. */

@@ -127,10 +127,10 @@ describe('the build in the status line and About', () => {
     expect(buildLabel('231b78e', '2026-12-10')).toBe('build 231b78e · 2026-12-10')
     expect(tag().title).toMatch(/^build \S+( · \d{4}-\d{2}-\d{2})?$/)
   })
-  it('a click copies "monkale-fm build <commit> (<date>)" and says so', async () => {
+  it('a click copies "MonkaleFM build <commit> (<date>)" and says so', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    expect(buildCopyText('231b78e', '2026-12-10')).toBe('monkale-fm build 231b78e (2026-12-10)')
+    expect(buildCopyText('231b78e', '2026-12-10')).toBe('MonkaleFM build 231b78e (2026-12-10)')
     act(() => tag().click())
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(buildCopyText()))
     await vi.waitFor(() => expect(status.value?.text).toBe(`copied: ${buildCopyText()}`))

@@ -15,7 +15,7 @@ export function InstallText() {
 /** What to say here: Android's one-tap Install, iOS's Share steps, or the generic menu text. */
 export function InstallHow() {
   const mode = (installPrompt.value, currentInstallMode())
-  if (mode === 'standalone') return <>monkale-fm is installed: it is running full-screen as an app.</>
+  if (mode === 'standalone') return <>MonkaleFM is installed: it is running full-screen as an app.</>
   if (mode === 'prompt') return <>Install it as an app. It then opens full-screen like a native app. Tap Install.</>
   if (mode === 'ios') {
     return (

@@ -34,7 +34,7 @@ export function Recovery(props: { error: unknown }) {
   const msg = props.error instanceof Error ? props.error.message : String(props.error)
   return (
     <div class="mr-recover" role="alert">
-      <h1>monkale-fm hit an error</h1>
+      <h1>MonkaleFM hit an error</h1>
       <p>Something went wrong while drawing the page. Your data is still stored. Pick one:</p>
       <pre>{msg.slice(0, 300)}</pre>
       <div class="mr-recover__act">

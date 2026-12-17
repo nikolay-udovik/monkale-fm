@@ -34,14 +34,14 @@ export function Header() {
   if (mobile.value) {
     return (
       <header class="mr-header">
-        <span class="mr-wordmark">▓ monkale-fm</span>
+        <span class="mr-wordmark">▓ MonkaleFM</span>
         <MobileHeaderRight />
       </header>
     )
   }
   return (
     <header class="mr-header">
-      <span class="mr-wordmark">▓ monkale-fm</span>
+      <span class="mr-wordmark">▓ MonkaleFM</span>
       <nav class="mr-tabs" role="tablist" aria-label="Tabs">
         {TABS.map((t, i) => (
           <button
