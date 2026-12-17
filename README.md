@@ -1,4 +1,4 @@
-# monkale-fm
+# MonkaleFM
 
 **Open it: [fm.monkale.eth.limo](https://fm.monkale.eth.limo)** or [fm.monkale.io](https://fm.monkale.io)
 
@@ -6,7 +6,7 @@ It lives on IPFS behind an ENS name (`fm.monkale.eth`), so it is available over 
 
 A console-style web radio. Vim-like keys, visualizers, a world map of stations, and an optional anonymous chat with other listeners. One html page on IPFS. No backend. No account.
 
-![monkale-fm visualizers](docs/media/viz.webp)
+![MonkaleFM visualizers](docs/media/viz.webp)
 
 ---
 
@@ -30,6 +30,21 @@ idk... a name I used for a different initiative in the past :) It stuck. Now it'
 
 ---
 
+## Install
+
+- **Web / PWA**: open [fm.monkale.io](https://fm.monkale.io) and install it from the browser menu.
+- **macOS and Linux**, with [Homebrew](https://brew.sh):
+
+  ```sh
+  brew tap nikolay-udovik/monkale-fm https://github.com/nikolay-udovik/monkale-fm
+  brew trust nikolay-udovik/monkale-fm
+  brew install --cask monkale-fm
+  ```
+
+  On macOS the app is not notarized. Open it once, then go to System Settings → Privacy & Security and click "Open Anyway".
+- **Android**: download `MonkaleFM-r<N>.apk` from the [latest GitHub Release](https://github.com/nikolay-udovik/monkale-fm/releases/latest) and open it. Later updates come from inside the app. Android Auto needs its developer option "Unknown sources" turned on.
+
+---
 
 ## What it does
 
@@ -89,11 +104,11 @@ For less power users: use the mouse :) Or touch. Everything works that way too.
 
 Same app, phone layout, bottom navigation. Install it from the browser menu (Add to Home Screen on iPhone) and it opens full screen like a native app. Media keys and the lock screen controls work. Swipe the player for the cover, the visualizer, the chat and the station's details.
 
-![monkale-fm on a phone](docs/media/mobile.png)
+![MonkaleFM on a phone](docs/media/mobile.png)
 
 ### Browser limits
 
-monkale-fm is a PWA: a web page served over https. That's what lets it open anywhere, even on a phone, but the browser brings its own rules too. My old CLI client didn't have these problems.
+MonkaleFM is a PWA: a web page served over https. That's what lets it open anywhere, even on a phone, but the browser brings its own rules too. My old CLI client didn't have these problems.
 
 - **http-only streams.** An https page isn't allowed to play an http stream (mixed content). For those stations the app shows an **↗ open stream** button that plays the stream in a new browser tab.
 - **CORS.** Visualizers, the EQ and recording need to read the audio itself, and the browser allows that only when the station's server says so. When it doesn't, the station still plays, just without them (`[AUDIO ONLY]`).
@@ -107,7 +122,7 @@ I use the app every day and honestly it doesn't bother me much. The vast majorit
 
 If you turn it on (Settings → Social), you will get:
 
-- **See what others are listening to.** Discover → Live shows the stations other monkale-fm listeners play right now, with how many are listening.
+- **See what others are listening to.** Discover → Live shows the stations other MonkaleFM listeners play right now, with how many are listening.
 - **Jump into the same radio.** One click (Join) and you tune in. No host, no sync, you just play the same station.
 - **Chat with other listeners** in the station's room. You can read any station's chat; to write, join it. Gimmick, but funny :D Totally anonymous by the way. Be polite. Follow the [code of conduct](#code-of-conduct).
 - **Optional chat notifications** when the tab is in the background. Off by default too.
@@ -196,6 +211,6 @@ Contributions are welcome. The easiest ones are a new **Theme** or a new **Visua
 
 The project is completely vibe-coded. I never looked at the code inside. Developed for personal use, with my own guides. Use at your own risk. And make sure to follow your local rules.
 
-Stations come from the community-run Radio Browser directory. monkale-fm is not affiliated with it or with any broadcaster. Stations and their content belong to their owners.
+Stations come from the community-run Radio Browser directory. MonkaleFM is not affiliated with it or with any broadcaster. Stations and their content belong to their owners.
 
 Distributed under the [MIT license](LICENSE).
