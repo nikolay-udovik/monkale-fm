@@ -9,6 +9,17 @@ version: '3'
 # Local secrets (git-ignored), e.g. PINATA_JWT for `task ipfs:remote-pin`.
 dotenv: ['.env']
 
+# Native Shells: the Electron desktop app and the Android app, each with its own tasks (desktop:*, android:*).
+includes:
+  desktop:
+    taskfile: ./desktop/Taskfile.yml
+    dir: ./desktop
+    optional: true
+  android:
+    taskfile: ./android/Taskfile.yml
+    dir: ./android
+    optional: true
+
 env:
   # Local release state (the last Release CID and its history). Outside the repo folder, so nothing to ignore or delete.
   RELEASE_DIR:
@@ -95,6 +106,46 @@ vars:
     sh: echo "${FAST:-0}"
   SKIP_BUILD:
     sh: echo "${SKIP_BUILD:-0}"
+  # task release: DRY_RUN=1 builds and packages for real but pushes, tags, uploads, deploys and pins nothing (prints the commands).
+  # ALLOW_DIRTY=1 (dry runs only) skips the clean-tree and in-sync checks. CLOBBER=1 re-uploads assets to an existing Release.
+  # RELEASE_DEVICE_TESTS=1 adds the emulator suite (task android:test) to the preflight.
+  DRY_RUN:
+    sh: echo "${DRY_RUN:-0}"
+  ALLOW_DIRTY:
+    sh: echo "${ALLOW_DIRTY:-0}"
+  CLOBBER:
+    sh: echo "${CLOBBER:-0}"
+  RELEASE_DEVICE_TESTS:
+    sh: echo "${RELEASE_DEVICE_TESTS:-0}"
+  # The Release number: the commit count (override: N=49).
+  N:
+    sh: '{{if .N}}echo {{.N}}{{else}}git rev-list --count HEAD{{end}}'
+  # Shared by the release:* tasks. STAGE is outside the repo; a dry run gets its own dir so it never mixes with a real one.
+  REL_SH: |
+    N={{.N}}
+    TAG="r$N"
+    DRY={{.DRY_RUN}}
+    CLOBBER={{.CLOBBER}}
+    ROOT="{{.ROOT_DIR}}"
+    STAGE="$RELEASE_DIR/stage/$([ "$DRY" = 1 ] && echo dry- || true)r$N"
+    ASSETS="$STAGE/assets"
+    fail() { echo "release: $*" >&2; exit 1; }
+    # A real run runs the command; a dry run only prints it.
+    # (Task's shell has no printf %q, so quote by hand.)
+    quote() {
+      case "$1" in
+        ''|*[!A-Za-z0-9_@%+=:,./-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+        *) printf '%s' "$1" ;;
+      esac
+    }
+    run() {
+      if [ "$DRY" = 1 ]; then
+        printf 'DRY RUN would run:'
+        for a in "$@"; do printf ' '; quote "$a"; done
+        printf '\n'
+      else "$@"; fi
+    }
+    ARTIFACTS="MonkaleFM-$TAG-linux-x86_64.AppImage MonkaleFM-$TAG-linux-arm64.AppImage MonkaleFM-$TAG-mac-x64.zip MonkaleFM-$TAG-mac-arm64.zip MonkaleFM-$TAG.apk"
   # `ipfs` inside the running container.
   IPFS: '{{.ENGINE}} exec {{.CONTAINER}} ipfs'
 
@@ -494,16 +545,200 @@ tasks:
         npx --yes wrangler deploy
 
   release:
-    desc: Build, pin locally, deploy to fm.monkale.io (Cloudflare), upload to Pinata (does not wait), open public links if already announced, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it
+    desc: 'Preflight, build, pin locally, deploy to fm.monkale.io (Cloudflare), upload to Pinata, package desktop and Android, publish the GitHub Release and the cask, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it. DRY_RUN=1 pushes and publishes nothing'
     interactive: true
     cmds:
+      - task: release:preflight
+      # Dry run: build the web app into a temp dir instead (see release:web:dry). Real run: the existing steps, unchanged.
+      - task: release:web:dry
+        if: '{{eq .DRY_RUN "1"}}'
       - task: ipfs:pin
+        if: '{{ne .DRY_RUN "1"}}'
       - task: cf:deploy
+        if: '{{ne .DRY_RUN "1"}}'
       - task: ipfs:remote-pin
+        if: '{{ne .DRY_RUN "1"}}'
       - task: ipfs:open:public
+        if: '{{ne .DRY_RUN "1"}}'
+      - task: release:native
+      - task: release:publish
       - task: ens:contenthash
+        if: '{{ne .DRY_RUN "1"}}'
+      - cmd: 'echo "DRY RUN would run: task ens:contenthash"'
+        silent: true
+        if: '{{eq .DRY_RUN "1"}}'
       # Only when you run it yourself in a terminal: a background or scripted run never sends a transaction.
-      - '[ -t 0 ] && [ -n "${ENS_OWNER_WALLET_KEY:-}" ] && task ens:set || echo "ens: to point ${ENS_NAME:-your ENS name} at this Release, run: task ens:set"'
+      - cmd: '[ -t 0 ] && [ -n "${ENS_OWNER_WALLET_KEY:-}" ] && task ens:set || echo "ens: to point ${ENS_NAME:-your ENS name} at this Release, run: task ens:set"'
+        if: '{{ne .DRY_RUN "1"}}'
+      # A dry run never runs ens:set, even in a terminal.
+      - cmd: 'echo "DRY RUN: ens:set is never run in a dry run. A real run offers it last, in a terminal only: task ens:set"'
+        silent: true
+        if: '{{eq .DRY_RUN "1"}}'
+
+  release:preflight:
+    silent: true
+    desc: 'Release checks: on main, clean tree, equal to origin/main, no tag r<N> yet, then task ci, desktop:test, android:test:unit (RELEASE_DEVICE_TESTS=1 adds the emulator suite). Prints N'
+    cmds:
+      - |
+        set -euo pipefail
+        {{.REL_SH}}
+        cd "$ROOT"
+        if [ "{{.ALLOW_DIRTY}}" = 1 ] && [ "$DRY" != 1 ]; then
+          fail "ALLOW_DIRTY=1 is only for DRY_RUN=1 runs"
+        fi
+        branch=$(git branch --show-current)
+        [ "$branch" = main ] || fail "not on main (on '$branch')"
+        git fetch --quiet origin
+        if [ -n "$(git status --porcelain)" ]; then
+          if [ "{{.ALLOW_DIRTY}}" = 1 ]; then echo "release: WARNING dirty tree allowed (ALLOW_DIRTY=1, dry run): the artifacts include uncommitted work"
+          else fail "working tree is not clean (commit or stash; git-ignored files do not count)"; fi
+        fi
+        if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+          if [ "{{.ALLOW_DIRTY}}" = 1 ]; then echo "release: WARNING HEAD differs from origin/main (ALLOW_DIRTY=1, dry run)"
+          else fail "HEAD is not origin/main: push or pull first"; fi
+        fi
+        if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then fail "tag $TAG already exists locally"; fi
+        if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then fail "tag $TAG already exists on origin"; fi
+        echo "release: N = $N (tag $TAG), HEAD $(git rev-parse --short HEAD)"
+      - task: ci
+      - task: desktop:test
+      - task: android:test:unit
+      - task: android:test
+        if: '{{eq .RELEASE_DEVICE_TESTS "1"}}'
+      - cmd: 'echo "release: preflight ok, N = {{.N}}"'
+        silent: true
+
+  release:web:dry:
+    silent: true
+    desc: 'Dry run only: build the web app into the staging dir (never dist/) and print the web steps a real release runs'
+    cmds:
+      - |
+        set -euo pipefail
+        {{.REL_SH}}
+        [ "$DRY" = 1 ] || fail "release:web:dry is for DRY_RUN=1 (a real release builds dist/ with ipfs:pin)"
+        cd "$ROOT"
+        rm -rf "$STAGE"; mkdir -p "$STAGE"
+        # ipfs:pin would build into dist/ and pin it to Kubo, which also overwrites the release cid state ($RELEASE_DIR/cid,
+        # history.log) that ens:contenthash and ens:set read. A dry run must not touch either, so it builds the same app
+        # (vite build) into the staging dir. The bytes are not guaranteed identical to a real dist/ build.
+        npx vite build --outDir "$STAGE/web" --emptyOutDir
+        for t in ipfs:pin cf:deploy ipfs:remote-pin ipfs:open:public; do echo "DRY RUN would run: task $t"; done
+
+  release:native:
+    silent: true
+    desc: 'Package the web build for desktop and Android (WEB_DIR is a temp copy of dist/), refuse a debug-signed APK, write SHA256SUMS into the staging dir'
+    cmds:
+      - |
+        set -euo pipefail
+        {{.REL_SH}}
+        cd "$ROOT"
+        if [ "$DRY" = 1 ]; then
+          [ -f "$STAGE/web/index.html" ] || task release:web:dry
+        else
+          test -f "$ROOT/dist/index.html" || fail "dist/index.html missing: run task ipfs:pin first"
+          rm -rf "$STAGE"; mkdir -p "$STAGE"
+          cp -a "$ROOT/dist" "$STAGE/web"
+        fi
+        rm -rf "$ASSETS"; mkdir -p "$ASSETS"
+        echo "release: packaging $STAGE/web as $TAG"
+        task desktop:dist WEB_DIR="$STAGE/web" N="$N"
+        task android:dist WEB_DIR="$STAGE/web" N="$N"
+
+        # The updater trusts only the real key: refuse an APK signed with the debug key.
+        APK="$ROOT/android/out/MonkaleFM-$TAG.apk"
+        [ -f "$APK" ] || fail "$APK missing"
+        [ -n "${ANDROID_KEYSTORE:-}" ] || fail "ANDROID_KEYSTORE is not set: the APK is debug-signed"
+        SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+        BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+        if [ -z "${ANDROID_JAVA_HOME:-}" ] && [ -d /home/linuxbrew/.linuxbrew/opt/openjdk@21 ]; then export JAVA_HOME=/home/linuxbrew/.linuxbrew/opt/openjdk@21; fi
+        [ -z "${ANDROID_JAVA_HOME:-}" ] || export JAVA_HOME="$ANDROID_JAVA_HOME"
+        certs=$("$BT/apksigner" verify --print-certs "$APK") || fail "apksigner could not verify $APK"
+        printf '%s\n' "$certs" | grep -E '^Signer #1 certificate (DN|SHA-256)' | sed 's/^/release: apk /'
+        if printf '%s\n' "$certs" | grep -qi 'Android Debug'; then fail "$APK is signed with the Android debug key: refusing"; fi
+
+        cp "desktop/out/MonkaleFM-$TAG-linux-x86_64.AppImage" "desktop/out/MonkaleFM-$TAG-linux-arm64.AppImage" \
+           "desktop/out/MonkaleFM-$TAG-mac-x64.zip" "desktop/out/MonkaleFM-$TAG-mac-arm64.zip" "$APK" "$ASSETS/"
+        (cd "$ASSETS" && sha256sum $ARTIFACTS > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
+        echo "release: staged in $ASSETS"
+        (cd "$ASSETS" && ls -l $ARTIFACTS SHA256SUMS && cat SHA256SUMS)
+
+  release:publish:
+    silent: true
+    desc: 'Tag r<N>, push the tag, gh release create with the 5 artifacts + SHA256SUMS, then update the cask, commit it and push main. Skips what exists; CLOBBER=1 re-uploads assets. Needs release:native first'
+    cmds:
+      - |
+        set -euo pipefail
+        {{.REL_SH}}
+        cd "$ROOT"
+        [ -f "$ASSETS/SHA256SUMS" ] || fail "$ASSETS/SHA256SUMS missing: run task release:native first"
+        files=()
+        for a in $ARTIFACTS SHA256SUMS; do [ -f "$ASSETS/$a" ] || fail "$ASSETS/$a missing"; files+=("$ASSETS/$a"); done
+        (cd "$ASSETS" && sha256sum -c SHA256SUMS >/dev/null) || fail "staged files do not match SHA256SUMS"
+
+        # Notes: the commit subjects since the previous r* tag, then the install lines.
+        prev=$(git tag --list 'r[0-9]*' --sort=-v:refname | grep -vx "$TAG" | head -1 || true)
+        {
+          echo "## Install"
+          echo
+          echo "- macOS and Linux: \`brew tap nikolay-udovik/monkale-fm https://github.com/nikolay-udovik/monkale-fm\`, \`brew trust nikolay-udovik/monkale-fm\`, then \`brew install --cask monkale-fm\`"
+          echo "- Android: download \`MonkaleFM-$TAG.apk\` below. Later updates come from inside the app."
+          echo
+          echo "## Changes"
+          echo
+          if [ -n "$prev" ]; then git log --no-merges --format='- %s' "$prev..HEAD"
+          else git log --no-merges --format='- %s' -n 30 HEAD; fi
+        } > "$STAGE/notes.md"
+        echo "release: notes since ${prev:-the start} (staged in $STAGE/notes.md):"
+        sed 's/^/    /' "$STAGE/notes.md"
+
+        # Tag
+        if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
+          echo "release: tag $TAG already exists, skipping the tag"
+        else
+          run git tag "$TAG" HEAD
+          run git push origin "$TAG"
+        fi
+
+        # GitHub Release
+        if gh release view "$TAG" >/dev/null 2>&1; then
+          echo "release: GitHub release $TAG already exists, skipping create"
+          have=$(gh release view "$TAG" --json assets -q '.assets[].name')
+          for a in $ARTIFACTS SHA256SUMS; do printf '%s\n' "$have" | grep -qx "$a" || echo "release: $TAG is missing asset $a"; done
+          if [ "$CLOBBER" = 1 ]; then run gh release upload "$TAG" "${files[@]}" --clobber
+          else echo "release: to upload the assets again, run: CLOBBER=1 task release:publish"; fi
+        else
+          run gh release create "$TAG" "${files[@]}" --title "MonkaleFM $TAG" --notes-file "$STAGE/notes.md" --verify-tag
+        fi
+
+        # Cask (after the assets exist, since its hashes come from the same files)
+        if [ "$DRY" = 1 ]; then
+          # Rewrite a copy only: the tracked cask is left alone.
+          cp Casks/monkale-fm.rb "$STAGE/monkale-fm.rb"
+          bun scripts/cask.ts "$N" desktop/out "$STAGE/monkale-fm.rb"
+          echo "release: cask diff (copy in $STAGE/monkale-fm.rb):"
+          diff -u Casks/monkale-fm.rb "$STAGE/monkale-fm.rb" | sed 's/^/    /' || true
+          echo "DRY RUN would run: task cask:update N=$N"
+          echo "DRY RUN would run: git add Casks/monkale-fm.rb"
+          echo "DRY RUN would run: git commit -m 'chore(cask): monkale-fm $TAG' -- Casks/monkale-fm.rb"
+          echo "DRY RUN would run: git push origin main"
+        else
+          task cask:update N="$N"
+          git add Casks/monkale-fm.rb
+          if git diff --cached --quiet -- Casks/monkale-fm.rb; then
+            echo "release: cask already at $TAG, nothing to commit"
+          else
+            git commit -m "chore(cask): monkale-fm $TAG" -- Casks/monkale-fm.rb
+          fi
+          git push origin main
+        fi
+
+  cask:update:
+    desc: 'Rewrite version and sha256 in Casks/monkale-fm.rb from the built files in desktop/out (N defaults to the commit count: task cask:update N=49)'
+    vars:
+      N:
+        sh: '{{if .N}}echo {{.N}}{{else}}git rev-list --count HEAD{{end}}'
+    cmds:
+      - bun scripts/cask.ts {{.N}} desktop/out
 
   ens:set:
     silent: true
