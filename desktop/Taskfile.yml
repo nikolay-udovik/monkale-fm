@@ -1,0 +1,91 @@
+# MonkaleFM desktop Shell (Electron). Included by the root Taskfile as `desktop:` (dir ./desktop), so run `task desktop:test`.
+version: '3'
+
+vars:
+  # The web build copy that `dist` packages. Never dist/ (that is the pinned release): the release passes its own copy.
+  WEB_LOCAL: '{{.TASKFILE_DIR}}/web'
+  WEB_DIR: '{{.WEB_DIR | default .WEB_LOCAL}}'
+  # The Release number: the commit count, as in `task release`.
+  N:
+    sh: '{{if .N}}echo {{.N}}{{else}}git rev-list --count HEAD{{end}}'
+  RCODESIGN_VERSION: 0.29.0
+  RCODESIGN_BIN: '{{.TASKFILE_DIR}}/.tools/rcodesign'
+
+tasks:
+  deps:
+    desc: Install the desktop dependencies (Electron, electron-builder) into desktop/node_modules
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci --no-audit --no-fund
+
+  icons:
+    desc: Regenerate build/ icons (png sizes, .icns) from public/icon.svg
+    cmds:
+      - bun scripts/gen-icons.ts
+
+  web:
+    desc: Build the web app into desktop/web (git-ignored). Never into dist/.
+    dir: '{{.TASKFILE_DIR}}/..'
+    cmds:
+      - rm -rf '{{.WEB_LOCAL}}'
+      - npx vite build --outDir '{{.WEB_LOCAL}}' --emptyOutDir
+
+  test:
+    desc: Headless run of the real shell against a local no-CORS ICY test stream (plays, analyser, title, traversal)
+    deps: [deps]
+    cmds:
+      - node test/run.js
+
+  rcodesign:
+    desc: Fetch the pinned rcodesign (apple-codesign) binary into desktop/.tools/ for ad-hoc signing the mac zips
+    status:
+      - test -x '{{.RCODESIGN_BIN}}'
+    cmds:
+      - |
+        set -eu
+        case "$(uname -s)-$(uname -m)" in
+          Linux-x86_64) T=x86_64-unknown-linux-musl ;;
+          Linux-aarch64|Linux-arm64) T=aarch64-unknown-linux-musl ;;
+          Darwin-arm64) T=aarch64-apple-darwin ;;
+          Darwin-x86_64) T=x86_64-apple-darwin ;;
+          *) echo "rcodesign: no build for this platform"; exit 1 ;;
+        esac
+        F="apple-codesign-{{.RCODESIGN_VERSION}}-$T.tar.gz"
+        U="https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F{{.RCODESIGN_VERSION}}"
+        D=$(mktemp -d)
+        curl -fsSL "$U/$F" -o "$D/$F"
+        curl -fsSL "$U/$F.sha256" -o "$D/$F.sha256"
+        (cd "$D" && echo "$(cut -d' ' -f1 "$F.sha256")  $F" | sha256sum -c - >/dev/null)
+        mkdir -p '{{.TASKFILE_DIR}}/.tools'
+        tar -xzf "$D/$F" -C "$D"
+        install -m 755 "$D/apple-codesign-{{.RCODESIGN_VERSION}}-$T/rcodesign" '{{.RCODESIGN_BIN}}'
+        rm -rf "$D"
+
+  dist:
+    desc: 'Package: MonkaleFM-r<N>-{linux-x86_64,linux-arm64}.AppImage and -mac-{x64,arm64}.zip in desktop/out/ (WEB_DIR, N override)'
+    deps: [deps]
+    cmds:
+      - task: web
+        if: '[ "{{.WEB_DIR}}" = "{{.WEB_LOCAL}}" ]'
+      - test -f '{{.WEB_DIR}}/index.html'
+      - rm -rf out
+      - MONKALE_N={{.N}} MONKALE_WEB_DIR='{{.WEB_DIR}}' npx electron-builder --config electron-builder.config.js --linux AppImage --mac zip --x64 --arm64
+      - task: sign-mac
+      - rm -rf out/*-unpacked out/mac out/mac-arm64 out/builder-debug.yml out/*.blockmap
+      - cmd: ls -l out/MonkaleFM-r{{.N}}-*
+
+  sign-mac:
+    desc: Ad-hoc sign the mac zips in out/ with rcodesign (skipped, with a note, when it cannot be had)
+    cmds:
+      - cmd: |
+          if [ ! -x '{{.RCODESIGN_BIN}}' ] && ! command -v rcodesign >/dev/null 2>&1; then task rcodesign || true; fi
+          RC=$(command -v rcodesign || true)
+          [ -x '{{.RCODESIGN_BIN}}' ] && RC='{{.RCODESIGN_BIN}}'
+          if [ -z "$RC" ]; then
+            echo "NOTE: rcodesign is not available: the mac zips are NOT signed (Apple Silicon may refuse them)."
+            echo "      Install it (brew/cargo install apple-codesign) or run task desktop:rcodesign, then task desktop:sign-mac."
+            exit 0
+          fi
+          scripts/sign-mac.sh "$RC" out/MonkaleFM-r{{.N}}-mac-*.zip
+        silent: true

@@ -1,0 +1,6 @@
+node_modules/
+out/
+# The copied web build (task desktop:web) and the unpacked test run data.
+web/
+.tools/
+.test-tmp/
