@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Package visibility: this client may see and bind the app's media browser service. -->
+    <queries>
+        <package android:name="io.monkale.fm" />
+    </queries>
+
+    <application android:label="MonkaleFM auto test client" android:allowBackup="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop" />
+    </application>
+</manifest>
