@@ -1,0 +1,12 @@
+# Gradle and Android build output
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+
+# The web build, copied in at build time (task android:dist, android:web)
+app/src/main/assets/www/
+
+# Finished APKs and test logs (task android:dist, android:test:*)
+out/

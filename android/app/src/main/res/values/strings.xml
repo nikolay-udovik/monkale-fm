@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MonkaleFM</string>
+    <string name="channel_playback">Playback</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
+    <string name="action_previous">Previous</string>
+    <string name="notif_idle_title">MonkaleFM</string>
+    <string name="toast_saved">Saved to Downloads: %1$s</string>
+    <string name="toast_save_failed">Could not save the file</string>
+    <string name="toast_allow_unknown">Allow MonkaleFM to install updates, then tap update again</string>
+    <string name="toast_downloading">Downloading %1$s</string>
+    <string name="toast_update_failed">Update failed: %1$s</string>
+    <string name="toast_webview_old">Update Android System WebView: this one is too old</string>
+</resources>

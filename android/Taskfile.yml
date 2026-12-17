@@ -1,0 +1,129 @@
+# MonkaleFM Android Shell. The root Taskfile includes this as `android:` (dir ./android); run `task android:<name>`.
+# Needs JDK 21 and the Android SDK. Defaults: the brew JDK 21 and ~/Android/Sdk; override with ANDROID_JAVA_HOME / ANDROID_HOME.
+#   task android:web                      build the web app into android/build/web (never dist/)
+#   task android:dist WEB_DIR=<dir> N=<n> android/out/MonkaleFM-r<n>.apk  (release signing from ANDROID_KEYSTORE* env vars)
+#   task android:test                     unit tests, then the emulator tests (device, update)
+version: '3'
+
+vars:
+  # The web build the APK packages. `task android:web` fills the default; the release pipeline passes dist/'s copy.
+  WEB_DIR: '{{.WEB_DIR | default (printf "%s/build/web" .TASKFILE_DIR)}}'
+  # Release number: the commit count, like the rest of the release pipeline.
+  N:
+    sh: 'echo "${N:-$(git rev-list --count HEAD)}"'
+  JDK:
+    sh: 'if [ -n "${ANDROID_JAVA_HOME:-}" ]; then echo "$ANDROID_JAVA_HOME"; elif [ -d /home/linuxbrew/.linuxbrew/opt/openjdk@21 ]; then echo /home/linuxbrew/.linuxbrew/opt/openjdk@21; else echo "${JAVA_HOME:-}"; fi'
+  SDK:
+    sh: 'echo "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"'
+  # The local server the update test serves "the latest Release" from; baked into the debug builds as updateUrl.
+  UPDATE_PORT: '{{.UPDATE_PORT | default "18599"}}'
+
+env:
+  JAVA_HOME: '{{.JDK}}'
+  ANDROID_HOME: '{{.SDK}}'
+
+tasks:
+  web:
+    desc: Build the web app into android/build/web (npx vite build --outDir, never dist/)
+    dir: '{{.TASKFILE_DIR}}/..'
+    cmds:
+      - npx vite build --outDir '{{.TASKFILE_DIR}}/build/web' --emptyOutDir
+
+  icons:
+    desc: Regenerate the launcher and notification vector drawables from public/icon.svg
+    cmds:
+      - node '{{.TASKFILE_DIR}}/scripts/gen-icons.mjs'
+
+  dist:
+    dir: '{{.TASKFILE_DIR}}'
+    desc: 'Build the release APK: task android:dist WEB_DIR=<web build> N=<release number> -> android/out/MonkaleFM-r<N>.apk'
+    cmds:
+      - |
+        if [ ! -f '{{.WEB_DIR}}/index.html' ]; then
+          echo "no web build in {{.WEB_DIR}} (pass WEB_DIR=<dir>, or run task android:web)" >&2
+          exit 1
+        fi
+      - ./gradlew --console=plain :app:assembleRelease -PwebDir='{{.WEB_DIR}}' -PversionCode={{.N}} -PversionName=r{{.N}}
+      - mkdir -p out
+      - cp app/build/outputs/apk/release/app-release.apk 'out/MonkaleFM-r{{.N}}.apk'
+      - |
+        BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+        echo "--- out/MonkaleFM-r{{.N}}.apk ($(du -h 'out/MonkaleFM-r{{.N}}.apk' | cut -f1), $(stat -c %s 'out/MonkaleFM-r{{.N}}.apk') bytes)"
+        # the car artwork is named only by a URI string: resource shrinking must have kept it
+        "$BT/aapt2" dump resources 'out/MonkaleFM-r{{.N}}.apk' | grep -q 'drawable/ic_artwork' || { echo "ic_artwork was stripped from the APK" >&2; exit 1; }
+        "$BT/aapt2" dump badging 'out/MonkaleFM-r{{.N}}.apk' | grep -E "^package:|^application-label:|^sdkVersion|^targetSdkVersion" | cut -c1-120
+        "$BT/apksigner" verify --print-certs 'out/MonkaleFM-r{{.N}}.apk' | grep -E "^Verified|certificate SHA-256|Signer #1 certificate DN" | head -3
+        if [ -z "${ANDROID_KEYSTORE:-}" ]; then
+          echo "!!! NOT RELEASABLE: ANDROID_KEYSTORE is not set, so this APK is signed with the DEBUG key. Do not publish it." >&2
+        fi
+
+  test:
+    desc: Unit tests, then the emulator tests (test:device, test:update, test:auto)
+    cmds:
+      - task: test:unit
+      - task: test:device
+      - task: test:update
+      - task: test:auto
+
+  test:unit:
+    desc: JVM tests (proxy header rewriting, redirects, updater parsing) and Android lint; no emulator
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - test -f '{{.WEB_DIR}}/index.html' || task web
+      - ./gradlew --console=plain testDebugUnitTest :app:lintRelease -PwebDir='{{.WEB_DIR}}'
+      - |
+        node -e '
+        const fs = require("fs"), d = "app/build/test-results/testDebugUnitTest"
+        let t = 0, f = 0, e = 0
+        for (const x of fs.readdirSync(d).filter((n) => n.endsWith(".xml"))) {
+          const m = /tests="(\d+)" skipped="\d+" failures="(\d+)" errors="(\d+)"/.exec(fs.readFileSync(d + "/" + x, "utf8"))
+          t += +m[1]; f += +m[2]; e += +m[3]
+        }
+        console.log("unit tests: " + (t - f - e) + "/" + t + " passed")
+        process.exit(f + e ? 1 : 0)'
+
+  test:device:
+    desc: 'Emulator: proxy (Athens Free Radio + a local no-CORS stream), bridge, MediaSession, service, saveFile, back (log: android/out/test-device.log)'
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - test -f '{{.WEB_DIR}}/index.html' || task web
+      # ANDROID_KEYSTORE is emptied: a test build never touches the release key (it is signed with the debug key).
+      - ANDROID_KEYSTORE= ./gradlew --console=plain assembleDebug :app:assembleRelease -PwebDir='{{.WEB_DIR}}' -PversionCode={{.N}} -PversionName=r{{.N}}
+      - APK='{{.TASKFILE_DIR}}/app/build/outputs/apk/debug/app-debug.apk' RELEASE_APK='{{.TASKFILE_DIR}}/app/build/outputs/apk/release/app-release.apk' node scripts/test/device-test.mjs
+
+  test:update:
+    desc: 'Emulator: the updater installs r<N+1> over r<N> (same key), refuses bad checksums, keeps data (log: android/out/test-update.log)'
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - test -f '{{.WEB_DIR}}/index.html' || task web
+      - mkdir -p out/update
+      - ANDROID_KEYSTORE= ./gradlew --console=plain assembleDebug -PwebDir='{{.WEB_DIR}}' -PversionCode={{.N}} -PversionName=r{{.N}} -PupdateUrl=http://10.0.2.2:{{.UPDATE_PORT}}/latest.json
+      - cp app/build/outputs/apk/debug/app-debug.apk out/update/old.apk
+      - ANDROID_KEYSTORE= ./gradlew --console=plain assembleDebug -PwebDir='{{.WEB_DIR}}' -PversionCode={{add .N 1}} -PversionName=r{{add .N 1}} -PupdateUrl=http://10.0.2.2:{{.UPDATE_PORT}}/latest.json
+      - cp app/build/outputs/apk/debug/app-debug.apk out/update/new.apk
+      - OLD_APK='{{.TASKFILE_DIR}}/out/update/old.apk' NEW_APK='{{.TASKFILE_DIR}}/out/update/new.apk' N={{.N}} PORT={{.UPDATE_PORT}} node scripts/test/update-test.mjs
+
+  test:auto:
+    desc: 'Emulator: the car side (browse tree, search, voice, native playback, handover) through a test media client (log: android/out/test-auto.log)'
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - test -f '{{.WEB_DIR}}/index.html' || task web
+      - ANDROID_KEYSTORE= ./gradlew --console=plain assembleDebug -PwebDir='{{.WEB_DIR}}' -PversionCode={{.N}} -PversionName=r{{.N}}
+      - APP_APK='{{.TASKFILE_DIR}}/app/build/outputs/apk/debug/app-debug.apk' CLIENT_APK='{{.TASKFILE_DIR}}/autotest/build/outputs/apk/debug/autotest-debug.apk' node scripts/test/auto-test.mjs
+
+  emulator:start:
+    desc: Boot the headless test emulator (emulator-5554) and leave it running, to iterate quickly
+    cmds:
+      - node '{{.TASKFILE_DIR}}/scripts/test/emulator.mjs' start
+
+  emulator:stop:
+    desc: Stop the emulator
+    cmds:
+      - node '{{.TASKFILE_DIR}}/scripts/test/emulator.mjs' stop
+
+  clean:
+    desc: Remove Gradle output, the web build copy and android/out
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - ./gradlew --console=plain clean
+      - rm -rf build/web out app/src/main/assets/www
