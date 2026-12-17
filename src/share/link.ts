@@ -1,9 +1,14 @@
 // Deep links and outbound Station pages: pure helpers.
 import type { Station } from '../core/types'
+import { shell } from '../core/shell'
 
-/** Deep link to this Station in the current Release: <origin><path>#station=<uuid>. */
+/** Where a Shell's links point: a native app has no web address of its own. */
+export const SHELL_LINK_BASE = 'https://fm.monkale.io/'
+
+/** Deep link to this Station in the current Release: <origin><path>#station=<uuid> (in a Shell, on fm.monkale.io). */
 export function stationLink(station: Pick<Station, 'uuid'>): string {
-  return `${location.origin}${location.pathname}#station=${encodeURIComponent(station.uuid)}`
+  const base = shell ? SHELL_LINK_BASE : `${location.origin}${location.pathname}`
+  return `${base}#station=${encodeURIComponent(station.uuid)}`
 }
 
 const UUID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/

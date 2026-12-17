@@ -214,7 +214,7 @@ describe('consent dialog and Settings', () => {
     const el = document.createElement('div')
     render(<SocialReadme />, el)
     const t = el.textContent ?? ''
-    for (const w of ['See which Stations other monkale-fm listeners are playing', 'join the same Station', 'chat with them', "Other listeners don't know who you are, and neither do we", 'no account, no email', 'random name and avatar', 'Others see:', 'the Station you are playing', 'country flag', 'messages you write', 'Nostr', 'like peer-to-peer', 'Those servers see your IP address', 'Other listeners never see it', 'Settings → Social']) expect(t, w).toContain(w)
+    for (const w of ['See which Stations other MonkaleFM listeners are playing', 'join the same Station', 'chat with them', "Other listeners don't know who you are, and neither do we", 'no account, no email', 'random name and avatar', 'Others see:', 'the Station you are playing', 'country flag', 'messages you write', 'Nostr', 'like peer-to-peer', 'Those servers see your IP address', 'Other listeners never see it', 'Settings → Social']) expect(t, w).toContain(w)
     // no jargon in the readme, and the IP note only in the Nostr part
     for (const w of ['Presence', 'Persona', 'Relays see it']) expect(t, w).not.toContain(w)
     render(null, el)

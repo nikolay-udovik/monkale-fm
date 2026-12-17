@@ -32,6 +32,7 @@ import { openNowPlaying, gotoTab, openSearchGuide, targetStation } from './actio
 import { setChatNotify } from './chatNotify'
 import { parseVolumeArg, volumeText } from '../audio/volume'
 import { applyUpdate } from './pwa'
+import { isShell } from '../core/shell'
 
 export class CommandError extends Error {}
 
@@ -120,7 +121,7 @@ export function findPubkey(
   return part ? part.pubkey : null
 }
 
-export const COMMANDS: readonly CommandDef[] = [
+const ALL_COMMANDS: readonly CommandDef[] = [
   {
     name: 'vol',
     aliases: ['volume'],
@@ -458,7 +459,7 @@ export const COMMANDS: readonly CommandDef[] = [
     name: 'install',
     aliases: [],
     usage: ':install',
-    summary: 'install monkale-fm as an app',
+    summary: 'install MonkaleFM as an app',
     group: 'App',
     run: () => {
       const ev = installPrompt.value as (Event & { prompt?: () => Promise<void> }) | null
@@ -490,6 +491,8 @@ export const COMMANDS: readonly CommandDef[] = [
   },
 ]
 
+/** The commands of this build. A native Shell is installed already, so it has no `:install`. */
+export const COMMANDS: readonly CommandDef[] = isShell ? ALL_COMMANDS.filter((c) => c.name !== 'install') : ALL_COMMANDS
 
 // ---------- lookup ----------
 

@@ -10,7 +10,7 @@ export function buildLabel(commit = BUILD_COMMIT, date = BUILD_DATE): string {
   return date ? `build ${commit} · ${date}` : `build ${commit}`
 }
 
-/** `monkale-fm build 231b78e (2026-12-10)` (what a click copies, for a bug report). */
+/** `MonkaleFM build 231b78e (2026-12-10)` (what a click copies, for a bug report). */
 export function buildCopyText(commit = BUILD_COMMIT, date = BUILD_DATE): string {
-  return `monkale-fm build ${commit}${date ? ` (${date})` : ''}`
+  return `MonkaleFM build ${commit}${date ? ` (${date})` : ''}`
 }

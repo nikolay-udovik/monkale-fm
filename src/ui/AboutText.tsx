@@ -13,6 +13,7 @@ import {
 } from './links'
 import { LEGAL_TEXT } from './legal'
 import { openSettingsSection } from './actions'
+import { shell } from '../core/shell'
 import './readme.css'
 
 function Ext(props: { href: string; children: string }) {
@@ -27,7 +28,7 @@ export function AboutText() {
   return (
     <div class="mr-readme mr-about">
       <p>
-        <b>What it is.</b> monkale-fm is a free, open-source web radio: a console-style client for <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext>, the open directory of internet radio Stations.
+        <b>What it is.</b> MonkaleFM is a free, open-source web radio: a console-style client for <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext>, the open directory of internet radio Stations.
       </p>
       <p>
         <b>How to use it.</b> Discover finds Stations (search, or the map). Station shows what is playing, with the Visualizer and the EQ. Library keeps your Favorites and History. Press <kbd>?</kbd> for the
@@ -41,11 +42,18 @@ export function AboutText() {
         </button>
         .
       </p>
-      <p>
-        <b>Browser limits.</b> monkale-fm is a PWA, a page served over https, so the browser's rules apply. Stations that stream only over http can't play inside the page: the ↗ open stream button plays them in a
-        new tab. The Visualizer, the EQ and recording need the Station's server to allow it (CORS); when it doesn't, the Station still plays, without them. On an iPhone, Safari gives no audio data for live
-        streams, so the Visualizer stays flat. Most Stations work fully.
-      </p>
+      {shell ? (
+        <p>
+          <b>The app.</b> This is the MonkaleFM app, not a web page, so the browser's limits don't apply: Stations that stream only over http play, and the Visualizer, the EQ and recording work on every
+          Station.
+        </p>
+      ) : (
+        <p>
+          <b>Browser limits.</b> MonkaleFM is a PWA, a page served over https, so the browser's rules apply. Stations that stream only over http can't play inside the page: the ↗ open stream button plays them
+          in a new tab. The Visualizer, the EQ and recording need the Station's server to allow it (CORS); when it doesn't, the Station still plays, without them. On an iPhone, Safari gives no audio data for
+          live streams, so the Visualizer stays flat. Most Stations work fully.
+        </p>
+      )}
       <p>
         <b>Sources.</b> Album covers come from <Ext href={ITUNES_URL}>iTunes</Ext>, <Ext href={MUSICBRAINZ_URL}>MusicBrainz</Ext>, the <Ext href={COVER_ART_ARCHIVE_URL}>Cover Art Archive</Ext> and{' '}
         <Ext href={WIKIPEDIA_URL}>Wikipedia</Ext>. Switch them off in{' '}

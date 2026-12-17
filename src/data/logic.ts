@@ -285,7 +285,7 @@ export function previewFromText(name: string, text: string, existing: FavoriteEn
     } catch {
       throw new Error('not valid JSON')
     }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not a monkale-fm backup')
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not a MonkaleFM backup')
     if (hasForbiddenKeys(raw)) throw new Error('the backup contains forbidden keys (__proto__, constructor or prototype)')
     if (isEqProfilesFile(raw)) {
       const eqProfiles = parseEqProfilesFile(raw)
@@ -295,7 +295,7 @@ export function previewFromText(name: string, text: string, existing: FavoriteEn
     const r = raw as Record<string, unknown>
     if (r.app !== undefined && r.app !== APP_ID && !LEGACY_APP_IDS.includes(String(r.app))) throw new Error(`backup is from "${String(r.app)}", not ${APP_ID}`)
     if (r.app === undefined && !Array.isArray(r.favorites) && !Array.isArray(r.history))
-      throw new Error('not a monkale-fm backup')
+      throw new Error('not a MonkaleFM backup')
     // `imported`: the settings that decide where data goes (Social mode on, relays) are never read from a file.
     const state = migrate(raw, { imported: true })
     const account = sanitizeAccountRecord(r.account ?? r.guest) ?? undefined

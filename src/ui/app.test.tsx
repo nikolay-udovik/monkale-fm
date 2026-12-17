@@ -76,7 +76,7 @@ function mount(): void {
 describe('App shell', () => {
   it('renders the header with three pages (Now playing is a sheet, not a tab), the player bar and the status line', () => {
     mount()
-    expect(root.textContent).toContain('monkale-fm')
+    expect(root.textContent).toContain('MonkaleFM')
     expect(root.querySelectorAll('.mr-tab').length).toBe(3)
     expect(root.querySelector('.mr-pbar')).toBeTruthy()
     expect(root.querySelector('.mr-status')).toBeTruthy()
@@ -86,7 +86,7 @@ describe('App shell', () => {
     expect([...root.querySelectorAll('.mr-tab .mr-tab__n')].map((e) => e.textContent)).toEqual(['1', '2', '3'])
     expect(root.querySelectorAll('.mr-header [data-key], .mr-header [data-key-always], .mr-header [data-winkey]').length).toBe(0)
     expect(root.querySelector('.mr-tab.is-active')!.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/^\d [A-Z]+$/) // reverse video for the active tab
-    expect(root.querySelector('.mr-wordmark')!.textContent).toBe('▓ monkale-fm')
+    expect(root.querySelector('.mr-wordmark')!.textContent).toBe('▓ MonkaleFM')
     expect(root.querySelector('.mr-gh')!.textContent!.trim()).toBe('[ GitHub ]')
     expect(root.querySelector('.mr-clock')).toBeNull() // no clock in the header
     expect(TAB_META.map((m) => m.id)).toEqual(['discover', 'station', 'library', 'settings'])
@@ -586,7 +586,7 @@ describe('App shell', () => {
     mount()
     const t = root.querySelector('.mr-settings__panel')?.textContent ?? ''
     for (const w of ['Count plays at Radio Browser', 'Album covers', 'Now-playing titles', "Don't touch"]) expect(t).toContain(w)
-    for (const w of ['there is no monkale-fm server', 'Station servers', 'Always', 'Optional', 'MusicBrainz', 'Covers come from', 'Server choice', 'Custom API URL', 'Nostr', 'wtfismyip.com', 'Integrations']) expect(t).not.toContain(w)
+    for (const w of ['there is no MonkaleFM server', 'Station servers', 'Always', 'Optional', 'MusicBrainz', 'Covers come from', 'Server choice', 'Custom API URL', 'Nostr', 'wtfismyip.com', 'Integrations']) expect(t).not.toContain(w)
     expect(root.querySelectorAll('.mr-settings__panel a').length).toBe(0) // links live in About
   })
 

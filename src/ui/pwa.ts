@@ -4,6 +4,8 @@ import { log } from '../core/log'
 import { refreshStorage, requestPersistence } from '../core/durability'
 import { isStandalone } from './install'
 import { detectSharedGateway, onSharedGateway } from '../core/origin'
+import { isShell } from '../core/shell'
+import { initShellUpdate } from './shellUpdate'
 
 /** Hosts that serve IPFS content through their own service worker (Service Worker Gateways). */
 const SW_GATEWAY_HOSTS = ['inbrowser.link', 'inbrowser.dev']
@@ -58,19 +60,27 @@ export async function applyUpdate(): Promise<void> {
 }
 
 export function initPwa(): void {
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault()
-    installPrompt.value = e
-    log('pwa', 'install prompt available')
-  })
-  window.addEventListener('appinstalled', () => {
-    installPrompt.value = null
-    log('pwa', 'installed')
-    void requestPersistence() // an installed app escapes eviction; ask the browser to keep the data
-  })
+  // A native Shell is installed already: no install prompt.
+  if (!isShell) {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault()
+      installPrompt.value = e
+      log('pwa', 'install prompt available')
+    })
+    window.addEventListener('appinstalled', () => {
+      installPrompt.value = null
+      log('pwa', 'installed')
+      void requestPersistence() // an installed app escapes eviction; ask the browser to keep the data
+    })
+  }
   // opened as an installed app: ask for permanent storage (a no-op once granted); otherwise just learn the state
   void refreshStorage().then(() => (isStandalone() ? requestPersistence() : undefined))
 
+  // A Shell has no service worker either (its files are local); it asks GitHub for a newer Release instead.
+  if (isShell) {
+    initShellUpdate()
+    return
+  }
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   if (onSharedGateway()) {
     log('pwa', 'service worker skipped: shared gateway path (the origin belongs to every site on it)')

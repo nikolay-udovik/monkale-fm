@@ -27,8 +27,8 @@ const MANIFEST_FILE = 'manifest.webmanifest'
 export function buildManifest(): string {
   const manifest = {
     id: './',
-    name: 'monkale-fm',
-    short_name: 'monkale',
+    name: 'MonkaleFM',
+    short_name: 'MonkaleFM',
     description: 'A console-style web radio.',
     start_url: './',
     scope: './',

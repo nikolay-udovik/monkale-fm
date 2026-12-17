@@ -19,6 +19,7 @@ import { PersonaAvatar, PersonaTag, initAccount, personaOfAccount } from '../soc
 import { log } from '../core/log'
 import { downloadBlob } from '../core/util'
 import { markBackedUp } from '../core/durability'
+import { shell } from '../core/shell'
 import { Badge, Btn, Empty, Modal } from '../ui/kit'
 import {
   backupFilename,
@@ -112,7 +113,7 @@ export function exportM3u(): void {
 }
 
 function currentShareLink(favs: FavoriteEntry[]): string {
-  return buildShareLink(favs, location)
+  return buildShareLink(favs, shell ? { origin: 'https://fm.monkale.io', pathname: '/' } : location) // a Shell links to the web app
 }
 
 async function copyText(text: string): Promise<boolean> {

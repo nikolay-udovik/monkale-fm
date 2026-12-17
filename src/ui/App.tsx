@@ -87,7 +87,7 @@ function Splash() {
   if (!splashOpen.value) return null
   return (
     <div class="mr-splash" onClick={() => (splashOpen.value = false)}>
-      <div class="mr-splash__mark">▓ monkale-fm</div>
+      <div class="mr-splash__mark">▓ MonkaleFM</div>
       <div class="tone-muted">idle · playback stopped</div>
       <div class="tone-accent">
         press any key<span class="mr-cursor"> █</span>

@@ -270,7 +270,7 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Copy `monkale-fm build <commit> (<date>)` (for a bug report) and say so in the status line. */
+/** Copy `MonkaleFM build <commit> (<date>)` (for a bug report) and say so in the status line. */
 export async function copyBuild(): Promise<void> {
   const text = buildCopyText()
   const ok = await copyText(text)

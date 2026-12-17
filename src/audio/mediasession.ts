@@ -37,7 +37,7 @@ export function initMediaSession(): void {
     ms.metadata = new MediaMetadata({
       title: np.track || name,
       artist: np.artist || name,
-      album: 'monkale-fm',
+      album: 'MonkaleFM',
       artwork: art ? [{ src: art, sizes: '512x512' }] : [{ src: new URL('./icons/icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }],
     })
     ms.playbackState = np.state === 'paused' ? 'paused' : np.state === 'error' ? 'none' : 'playing'

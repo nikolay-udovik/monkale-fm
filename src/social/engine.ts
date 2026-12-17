@@ -691,7 +691,7 @@ export function recordConsent(): void {
 /** Why Social mode cannot be turned on here, or null when it can. */
 export function socialBlockedReason(): string | null {
   if (onSharedGateway()) return 'Social mode is off on a shared gateway path: other sites on it could read your Account key. Open the subdomain link instead'
-  if (isFramed()) return 'Social mode is off inside a frame. Open monkale-fm in its own tab'
+  if (isFramed()) return 'Social mode is off inside a frame. Open MonkaleFM in its own tab'
   return null
 }
 

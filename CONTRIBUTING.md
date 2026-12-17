@@ -1,6 +1,6 @@
-# Contributing to monkale-fm
+# Contributing to MonkaleFM
 
-monkale-fm is a console-style web radio: Preact 11, `@preact/signals`, TypeScript 7 strict, Vite 8, bun. The easiest contributions are a new **Theme** or a new **Visualizer**: each is one file, found automatically, and checked by contract tests.
+MonkaleFM is a console-style web radio: Preact 11, `@preact/signals`, TypeScript 7 strict, Vite 8, bun. The easiest contributions are a new **Theme** or a new **Visualizer**: each is one file, found automatically, and checked by contract tests.
 
 ```
 bun install

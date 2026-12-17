@@ -37,7 +37,7 @@ export function closeShare(): void {
 /** What a copied link says: one line naming the Station, then the link (a messenger adds its preview under it). */
 export function shareText(station: Pick<Station, 'uuid' | 'name'>): string {
   const name = station.name.trim() || 'this station'
-  return `Listen to ${name} on monkale-fm: ${stationLink(station)}`
+  return `Listen to ${name} on MonkaleFM: ${stationLink(station)}`
 }
 
 /** Copy a Station's link, with a line naming it. */
@@ -131,7 +131,7 @@ export function ShareSheet() {
             <button
               class="mr-share__btn"
               onClick={() => {
-                navigator.share({ title: name, text: `Listen to ${name} on monkale-fm`, url: link }).catch(() => {
+                navigator.share({ title: name, text: `Listen to ${name} on MonkaleFM`, url: link }).catch(() => {
                   // cancelled by the Listener, or not allowed: nothing to report
                 })
               }}

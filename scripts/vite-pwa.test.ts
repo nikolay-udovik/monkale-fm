@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { buildCsp, buildServiceWorker, injectCsp } from './vite-pwa'
+import { buildCsp, buildManifest, buildServiceWorker, injectCsp } from './vite-pwa'
 
 describe('L2: CSP meta', () => {
   const html = '<!doctype html><html><head><meta charset="UTF-8" /><title>x</title><script type="module" crossorigin>console.log(1)</script></head><body><script src="./a.js"></script></body></html>'
@@ -72,5 +73,14 @@ describe('service worker: notificationclick', () => {
     const { click, opened } = load([])
     await fire(click, {})
     expect(opened).toEqual(['./'])
+  })
+})
+
+describe('the app is named MonkaleFM', () => {
+  it('in the manifest and the page title', () => {
+    const m = JSON.parse(buildManifest()) as { name: string; short_name: string }
+    expect(m.name).toBe('MonkaleFM')
+    expect(m.short_name).toBe('MonkaleFM')
+    expect(readFileSync('index.html', 'utf8')).toContain('<title>MonkaleFM</title>')
   })
 })
