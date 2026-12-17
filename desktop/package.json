@@ -1,0 +1,19 @@
+{
+  "name": "monkale-fm-desktop",
+  "productName": "MonkaleFM",
+  "version": "1.0.0",
+  "description": "A console-style web radio",
+  "author": "nikolay-udovik",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "desktopName": "io.monkale.fm.desktop",
+  "homepage": "https://github.com/nikolay-udovik/monkale-fm",
+  "scripts": {
+    "start": "electron . --ozone-platform-hint=auto"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1"
+  }
+}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>MonkaleFM shell test</title></head>
+<body>
+<script type="module">
+// Runs inside the real shell (app://monkale). Prints `PASS name` / `FAIL name: why` lines and DONE; run.js reads them.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const out = (m) => console.log(m)
+const pass = (name, info = '') => out(`PASS ${name}${info ? ` (${info})` : ''}`)
+const fail = (name, why) => out(`FAIL ${name}: ${why}`)
+const check = (name, ok, info) => (ok ? pass(name, info) : fail(name, info))
+
+try {
+  const cfg = await (await fetch('config.json')).json()
+
+  // 1. The Shell flag.
+  const s = window.monkaleShell
+  check('monkaleShell present', !!s, JSON.stringify(s ?? null))
+  check('monkaleShell fields', s?.platform === 'desktop' && s.release === cfg.release && s.updateHint === 'brew upgrade --cask monkale-fm',
+    `platform=${s?.platform} release=${s?.release} updateHint=${s?.updateHint}`)
+
+  // 2. Path traversal refused; a legit file served.
+  const own = await fetch('/index.html')
+  check('app://monkale serves its own file', own.status === 200)
+  for (const p of ['/..%2fsecret.txt', '/%2e%2e/secret.txt', '/..%2f..%2f..%2f..%2f..%2fetc%2fpasswd', '/..%5csecret.txt', '/%2e%2e%2fsecret.txt', '/a/..%2f..%2fsecret.txt']) {
+    const r = await fetch(p).catch(() => null)
+    const body = r ? await r.text() : ''
+    check(`path traversal refused ${p}`, !r || (r.status >= 400 && !body.includes('TOP-SECRET')), r ? `status ${r.status}` : 'request failed')
+  }
+  const other = await fetch('app://evil/index.html').catch(() => null)
+  check('other app:// host refused', !other || other.status >= 400, other ? `status ${other.status}` : 'request failed')
+
+  // 3. A crossOrigin audio element plays the no-CORS http stream; the analyser sees data.
+  const el = document.createElement('audio')
+  el.crossOrigin = 'anonymous'
+  const ctx = new AudioContext()
+  const an = ctx.createAnalyser()
+  ctx.createMediaElementSource(el).connect(an)
+  an.connect(ctx.destination)
+  el.src = cfg.streamUrl
+  try {
+    await ctx.resume()
+    await el.play()
+    for (let i = 0; i < 40 && el.readyState < 3; i++) await sleep(250)
+    const t0 = el.currentTime
+    await sleep(3000)
+    const t1 = el.currentTime
+    check('crossOrigin audio plays', el.readyState >= 3 && t1 > t0, `readyState=${el.readyState} currentTime ${t0.toFixed(2)} -> ${t1.toFixed(2)}`)
+    const buf = new Float32Array(an.fftSize)
+    let nonzero = 0, peak = 0
+    for (let i = 0; i < 20 && nonzero === 0; i++) { // a few tries: the first frames can still be silent
+      an.getFloatTimeDomainData(buf)
+      nonzero = 0
+      for (const v of buf) { if (v !== 0) nonzero++; peak = Math.max(peak, Math.abs(v)) }
+      if (nonzero === 0) await sleep(100)
+    }
+    check('analyser sees non-zero data', nonzero > 0, `${nonzero}/${buf.length} non-zero samples, peak=${peak.toFixed(4)}`)
+  } catch (e) {
+    fail('crossOrigin audio plays', `${e.name}: ${e.message}, readyState=${el.readyState}, error=${el.error?.message}`)
+  } finally {
+    el.pause(); el.removeAttribute('src'); el.load(); ctx.close()
+  }
+
+  // 4. A fetch with Icy-MetaData: 1 (a non-safelisted header: the server answers the preflight with 400) reads icy-metaint and the title.
+  const ac = new AbortController()
+  try {
+    const res = await fetch(cfg.streamUrl, { headers: { 'Icy-MetaData': '1' }, cache: 'no-store', credentials: 'omit', signal: ac.signal })
+    const metaint = parseInt(res.headers.get('icy-metaint') ?? '', 10)
+    check('fetch reads icy-metaint', res.status === 200 && metaint === cfg.metaint, `status=${res.status} icy-metaint=${res.headers.get('icy-metaint')}`)
+    const reader = res.body.getReader()
+    let acc = new Uint8Array(0), title = null
+    while (title === null && acc.length < 64 * 1024) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const next = new Uint8Array(acc.length + value.length)
+      next.set(acc); next.set(value, acc.length)
+      acc = next
+      if (acc.length > metaint) {
+        const len = acc[metaint] * 16
+        if (acc.length >= metaint + 1 + len) {
+          const m = /StreamTitle='([^']*)'/.exec(new TextDecoder().decode(acc.subarray(metaint + 1, metaint + 1 + len)))
+          title = m ? m[1] : ''
+        }
+      }
+    }
+    check('fetch reads StreamTitle', title === cfg.title, JSON.stringify(title))
+  } catch (e) {
+    fail('fetch reads icy-metaint', `${e.name}: ${e.message}`)
+  } finally {
+    ac.abort()
+  }
+} catch (e) {
+  fail('test page', `${e.name}: ${e.message}`)
+}
+console.log('DONE')
+</script>
+</body></html>
