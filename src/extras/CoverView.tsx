@@ -4,6 +4,7 @@
 // stays visible until the picture has loaded and for good when it is blocked, fails or never answers.
 // Rule (spec §10, §22): while a Station is loaded the frame is never empty; seeded art is the floor in both modes.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { signal } from '@preact/signals'
 import type { NowPlaying, Station } from '../core/types'
 import { cover, nowPlaying, palette, settings } from '../core/store'
 import { hexToRgb } from '../themes/palette'
@@ -11,6 +12,7 @@ import { safeHttpsUrl } from '../core/sanitize'
 import { gridFor, pixelateCached, type PixelArt } from './pixel'
 import { loadGrid, peekGrid } from './pixelload'
 import { seedArtCached } from './seedart'
+import { faviconFor } from './covers'
 import './cover.css'
 
 /** Square sizes in px: xs = the player bar thumbnail (fills its box; grid 32), sm = compact (40), md = sidebar (64), lg = large (80), xl = full screen (80, shrinks to fit its container). Multiples of the grid cell so cells stay square (xs is scaled by its box). */
@@ -34,11 +36,41 @@ export interface CoverArtProps {
   title?: string
 }
 
-/** The Station's current cover, from the cover signal. */
-export function CoverView(props: { size?: Size }) {
+/** The side the Listener flipped the big cover to, for one Station; otherwise Settings → Appearance → Cover shows. */
+export const coverFlip = signal<{ uuid: string; side: 'song' | 'logo' } | null>(null)
+
+/** The side the cover shows now. Pure but for the signals. */
+export function coverSide(uuid: string | undefined): 'song' | 'logo' {
+  const f = coverFlip.value
+  return f && f.uuid === uuid ? f.side : settings.value.coverShows
+}
+
+/**
+ * The Station's current cover, from the cover signal. With `flip` (the big cover on the Station page) and both a song cover
+ * and a Station logo, a click flips between them (user, 2026-12-18).
+ */
+export function CoverView(props: { size?: Size; flip?: boolean }) {
   const c = cover.value
   const np = nowPlaying.value
-  return <CoverArt size={props.size} station={np.station} url={c?.url} source={c?.source} link={c?.link} title={trackSeed(np)} />
+  const uuid = np.station?.uuid
+  const logo = faviconFor(np.station)
+  const song = c && c.source !== 'favicon' ? c : null
+  const both = !!(logo && song)
+  const side = coverSide(uuid)
+  const pick = both && side === 'logo' ? { url: logo, source: 'favicon' as const, link: undefined } : c
+  const art = <CoverArt size={props.size} station={np.station} url={pick?.url} source={pick?.source} link={pick?.link} title={trackSeed(np)} />
+  if (!props.flip || !both || !uuid) return art
+  const other = side === 'logo' ? 'song' : 'logo'
+  return (
+    <button
+      class="mr-cover-flip"
+      onClick={() => (coverFlip.value = { uuid, side: other })}
+      title={other === 'logo' ? "show the Station's logo" : "show the song's cover"}
+      aria-label={other === 'logo' ? "Cover: the song's. Show the Station's logo" : "Cover: the Station's logo. Show the song's cover"}
+    >
+      {art}
+    </button>
+  )
 }
 
 export function CoverArt(props: CoverArtProps) {

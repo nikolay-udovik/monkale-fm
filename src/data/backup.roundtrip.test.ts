@@ -74,6 +74,7 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   stationMap: false,
   trackLog: false,
   trackLogDays: 7,
+  coverShows: 'logo',
 }
 
 // keys in the order the sanitizer writes them, so a re-export is byte-identical

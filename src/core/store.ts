@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stationMap: true,
   trackLog: true,
   trackLogDays: 30,
+  coverShows: 'song',
 }
 
 export const DEFAULT_EQ: EqState = {

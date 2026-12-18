@@ -499,6 +499,21 @@ export function buildRows(): SettingsRow[] {
   rows.push(idleStationRow())
   rows.push(toggle('appearance', 'stationMap', 'Station map', 'where the Station is, on Now playing'))
   rows.push(...wallpaperSettingRows('appearance'))
+  {
+    const sides = ['song', 'logo'] as const
+    const step = (d: 1 | -1) => patch({ coverShows: stepChoice(sides, s.coverShows, d) })
+    rows.push({
+      key: 'coverShows',
+      section: 'appearance',
+      label: 'Cover shows',
+      kind: 'choice',
+      value: s.coverShows === 'logo' ? 'Station logo' : "the song's cover",
+      tone: 'accent',
+      hint: 'a click on the cover flips it',
+      adjust: step,
+      activate: () => step(1),
+    })
+  }
   rows.push(toggle('appearance', 'countPlays', 'Count plays at Radio Browser', 'anonymous, once a day per Station'))
   rows.push(...apiServerRows())
 

@@ -2,7 +2,6 @@
 // what the stream says about itself in its ICY headers. Shown next to the cover on desktop and on the phone's details page.
 import type { ComponentChildren } from 'preact'
 import type { Station } from '../core/types'
-import { flagEmoji } from '../core/flags'
 import { streamInfo } from '../audio'
 
 /** One fact line: a muted label column and the value. */
@@ -39,43 +38,57 @@ export function audioFormat(h: { sampleRate?: number; channels?: number }): stri
   return [sr, ch].filter(Boolean).join(' · ')
 }
 
+/** The Station's tags, as tags. */
+export function StationTags(props: { tags: readonly string[] }) {
+  if (props.tags.length === 0) return null
+  return (
+    <div class="st-tags">
+      {props.tags.map((t) => (
+        <span key={t} class="st-tag">
+          {t}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** The Station's tags, then its facts (the phone's details page). */
 export function StationInfo(props: { station: Station; preview?: boolean }) {
+  return (
+    <div class="st-info">
+      <StationTags tags={props.station.tags} />
+      <StationFacts station={props.station} preview={props.preview} />
+    </div>
+  )
+}
+
+/**
+ * What is known about the Station, one fact per line. The flag sits by the name and the homepage is a button, so neither is
+ * repeated here.
+ */
+export function StationFacts(props: { station: Station; preview?: boolean }) {
   const st = props.station
   const where = [st.state, st.country].filter((x) => x && x.trim()).join(', ')
   const langs = languagesOf(st)
   const sh = !props.preview && streamInfo.value?.uuid === st.uuid ? streamInfo.value : null
   const audio = [st.codec, st.bitrate ? `${st.bitrate} kbps` : '', sh ? audioFormat(sh) : '', st.hls ? 'HLS' : '', st.https ? 'https' : 'http'].filter(Boolean).join(' · ')
   const pop = [st.votes != null ? `▲ ${num(st.votes)} votes` : '', st.clickcount != null ? `${num(st.clickcount)} plays a day` : '', st.clicktrend ? `trend ${st.clicktrend > 0 ? '+' : ''}${st.clicktrend}` : ''].filter(Boolean).join(' · ')
-  const home = homepageOf(st)
   // The stream's own name only when it says more than the directory's.
   const streamName = sh?.name && sh.name.trim().toLowerCase() !== st.name.trim().toLowerCase() ? sh.name : ''
   return (
     <div class="st-details__body">
-      {where && (
-        <Fact k="where">
-          {st.countrycode ? `${flagEmoji(st.countrycode)} ` : ''}
-          {where}
-        </Fact>
-      )}
-      {langs && <Fact k={st.languages && st.languages.length > 1 ? 'languages' : 'language'}>{langs}</Fact>}
-      {audio && <Fact k="stream">{audio}</Fact>}
-      {streamName && <Fact k="on air as">{streamName}</Fact>}
-      {sh?.description && <Fact k="about">{sh.description}</Fact>}
-      {sh?.genre && <Fact k="genre">{sh.genre}</Fact>}
-      {pop && <Fact k="popularity">{pop}</Fact>}
-      {st.lastcheckok === false && (
-        <Fact k="check">
-          <span class="tone-warn">Radio Browser's last check failed</span>
-        </Fact>
-      )}
-      {st.tags.length > 0 && <Fact k="tags">{st.tags.join(' · ')}</Fact>}
-      {home && (
-        <Fact k="homepage">
-          <a href={home} target="_blank" rel="noopener noreferrer">
-            {home.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-          </a>
-        </Fact>
-      )}
+        {where && <Fact k="where">{where}</Fact>}
+        {langs && <Fact k={st.languages && st.languages.length > 1 ? 'languages' : 'language'}>{langs}</Fact>}
+        {audio && <Fact k="stream">{audio}</Fact>}
+        {streamName && <Fact k="on air as">{streamName}</Fact>}
+        {sh?.description && <Fact k="about">{sh.description}</Fact>}
+        {sh?.genre && <Fact k="genre">{sh.genre}</Fact>}
+        {pop && <Fact k="popularity">{pop}</Fact>}
+        {st.lastcheckok === false && (
+          <Fact k="check">
+            <span class="tone-warn">Radio Browser's last check failed</span>
+          </Fact>
+        )}
     </div>
   )
 }

@@ -5,6 +5,8 @@
 .st__viz { flex: 1 1 24em; min-height: 22em; display: flex; }
 .st__viz > .mr-box { flex: 1; }
 .st__eq, .st__head, .st__act { flex: none; }
+/* The cover row, then the facts across the column under it. */
+.st__head { display: flex; flex-direction: column; gap: 1em; }
 .st__room { flex: 1 1 auto; min-height: 15em; display: flex; }
 .st__room > .mr-box { flex: 1; }
 /* Chat panels hidden: the same two columns; the Station details box takes the Room's place (user, 2026-12-10). */
