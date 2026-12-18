@@ -145,7 +145,7 @@ vars:
         printf '\n'
       else "$@"; fi
     }
-    ARTIFACTS="MonkaleFM-$TAG-linux-x86_64.AppImage MonkaleFM-$TAG-linux-arm64.AppImage MonkaleFM-$TAG-mac-x64.zip MonkaleFM-$TAG-mac-arm64.zip MonkaleFM-$TAG.apk"
+    ARTIFACTS="MonkaleFM-$TAG-linux-x86_64.AppImage MonkaleFM-$TAG-linux-arm64.AppImage MonkaleFM-$TAG-mac-x64.zip MonkaleFM-$TAG-mac-arm64.zip MonkaleFM-$TAG-windows-x64.exe MonkaleFM-$TAG.apk"
   # `ipfs` inside the running container.
   IPFS: '{{.ENGINE}} exec {{.CONTAINER}} ipfs'
 
@@ -657,14 +657,15 @@ tasks:
         if printf '%s\n' "$certs" | grep -qi 'Android Debug'; then fail "$APK is signed with the Android debug key: refusing"; fi
 
         cp "desktop/out/MonkaleFM-$TAG-linux-x86_64.AppImage" "desktop/out/MonkaleFM-$TAG-linux-arm64.AppImage" \
-           "desktop/out/MonkaleFM-$TAG-mac-x64.zip" "desktop/out/MonkaleFM-$TAG-mac-arm64.zip" "$APK" "$ASSETS/"
+           "desktop/out/MonkaleFM-$TAG-mac-x64.zip" "desktop/out/MonkaleFM-$TAG-mac-arm64.zip" \
+           "desktop/out/MonkaleFM-$TAG-windows-x64.exe" "$APK" "$ASSETS/"
         (cd "$ASSETS" && sha256sum $ARTIFACTS > SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null)
         echo "release: staged in $ASSETS"
         (cd "$ASSETS" && ls -l $ARTIFACTS SHA256SUMS && cat SHA256SUMS)
 
   release:publish:
     silent: true
-    desc: 'Tag r<N>, push the tag, gh release create with the 5 artifacts + SHA256SUMS, then update the cask, commit it and push main. Skips what exists; CLOBBER=1 re-uploads assets. Needs release:native first'
+    desc: 'Tag r<N>, push the tag, gh release create with the 6 artifacts + SHA256SUMS, then update the cask, commit it and push main. Skips what exists; CLOBBER=1 re-uploads assets. Needs release:native first'
     cmds:
       - |
         set -euo pipefail
@@ -682,6 +683,7 @@ tasks:
           echo
           echo "- macOS and Linux: \`brew tap nikolay-udovik/monkale-fm https://github.com/nikolay-udovik/monkale-fm\`, \`brew trust nikolay-udovik/monkale-fm\`, then \`brew install --cask monkale-fm\`"
           echo "- Android: download \`MonkaleFM-$TAG.apk\` below. Later updates come from inside the app."
+          echo "- Windows: download \`MonkaleFM-$TAG-windows-x64.exe\` below and run it (no installer). It is not signed: on \"Windows protected your PC\" click More info, then Run anyway."
           echo
           echo "## Changes"
           echo

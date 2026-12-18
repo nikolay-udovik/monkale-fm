@@ -37,4 +37,10 @@ module.exports = {
     identity: null, // signed afterwards with rcodesign (ad-hoc), see task desktop:dist
     artifactName: `MonkaleFM-r${N}-mac-\${arch}.\${ext}`,
   },
+  // One portable .exe, no installer: it unpacks itself to a temp folder on each start. Not signed (no certificate).
+  win: {
+    target: [{ target: 'portable', arch: ['x64'] }],
+    icon: 'build/icons/256x256.png',
+    artifactName: `MonkaleFM-r${N}-windows-\${arch}.\${ext}`,
+  },
 }

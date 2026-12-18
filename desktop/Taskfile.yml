@@ -63,7 +63,7 @@ tasks:
         rm -rf "$D"
 
   dist:
-    desc: 'Package: MonkaleFM-r<N>-{linux-x86_64,linux-arm64}.AppImage and -mac-{x64,arm64}.zip in desktop/out/ (WEB_DIR, N override)'
+    desc: 'Package: MonkaleFM-r<N>-{linux-x86_64,linux-arm64}.AppImage, -mac-{x64,arm64}.zip and -windows-x64.exe in desktop/out/ (WEB_DIR, N override)'
     deps: [deps]
     cmds:
       - task: web
@@ -71,6 +71,8 @@ tasks:
       - test -f '{{.WEB_DIR}}/index.html'
       - rm -rf out
       - MONKALE_N={{.N}} MONKALE_WEB_DIR='{{.WEB_DIR}}' npx electron-builder --config electron-builder.config.js --linux AppImage --mac zip --x64 --arm64
+      # Windows: one portable x64 .exe, built here on Linux (no Wine needed for electron-builder 26).
+      - MONKALE_N={{.N}} MONKALE_WEB_DIR='{{.WEB_DIR}}' npx electron-builder --config electron-builder.config.js --win portable --x64
       - task: sign-mac
       - rm -rf out/*-unpacked out/mac out/mac-arm64 out/builder-debug.yml out/*.blockmap
       - cmd: ls -l out/MonkaleFM-r{{.N}}-*

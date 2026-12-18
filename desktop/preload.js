@@ -10,6 +10,7 @@ const updateUrl = flag('update-url') // tests only: another "latest release" URL
 contextBridge.exposeInMainWorld('monkaleShell', {
   platform: 'desktop',
   release: flag('release') ?? 'dev',
-  updateHint: 'brew upgrade --cask monkale-fm',
+  // Linux and mac update through Homebrew; the Windows .exe is downloaded again from the Releases page.
+  updateHint: process.platform === 'win32' ? 'github.com/nikolay-udovik/monkale-fm/releases' : 'brew upgrade --cask monkale-fm',
   ...(updateUrl ? { updateUrl } : {}),
 })
