@@ -1,7 +1,7 @@
 // Now-playing titles. Order of attempts for a playing Station: the ICY title in the stream; when that is not available
 // (CORS or preflight failure, no metadata, error) the streaming host's public now-playing API (radiojar, Icecast,
 // AzuraCast, Radio.co, Zeno.fm, laut.fm). Both feed the same title keeper. Call only while `settings.fetchTitles` is on.
-import { startIcyTitles } from '../icy'
+import { startIcyTitles, type StreamHeaders } from '../icy'
 import { startProviders, type EventSourceCtor } from './providers'
 
 export { plansFor, ADAPTERS } from './plans'
@@ -16,6 +16,8 @@ export interface NowPlayingOptions {
   icy: boolean
   /** `source` is `icy`, `radiojar`, `icecast`, ... `thumb` is a picture URL when the provider sent one. */
   onTitle: (raw: string, source: string, thumb?: string) => void
+  /** The stream's ICY headers (only when the ICY connection is used). */
+  onHeaders?: (h: StreamHeaders) => void
   /** Tests and the bun check only. */
   eventSource?: EventSourceCtor
 }
@@ -35,7 +37,7 @@ export function startNowPlaying(o: NowPlayingOptions): () => void {
     })
   }
   if (o.icy) {
-    stopIcy = startIcyTitles({ station: o.station, url: o.urls[0]!, onTitle: (t) => o.onTitle(t, 'icy'), onUnavailable: providers })
+    stopIcy = startIcyTitles({ station: o.station, url: o.urls[0]!, onTitle: (t) => o.onTitle(t, 'icy'), onHeaders: o.onHeaders, onUnavailable: providers })
   } else {
     providers()
   }

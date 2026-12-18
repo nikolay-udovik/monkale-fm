@@ -11,10 +11,18 @@ html.is-touch .lib__box > .mr-box__head { display: none; }
 .lib__backup { padding: 0 1ch; line-height: 1.6; }
 .lib__backup-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .lib__backup-btn:hover, .lib__backup-btn:focus-visible { background: var(--fg); color: var(--bg); text-decoration: none; }
-html.is-touch .lib__backup { padding: 6px 14px; }
+.lib__backup-btn:disabled, .lib__backup-btn:disabled:hover { background: none; color: var(--muted); cursor: default; }
+html.is-touch .lib__backup, html.is-touch .lib__songs { padding: 6px 14px; }
 html.is-touch .lib__backup-btn { min-height: 44px; padding: 0 1ch; }
 /* Desktop: the filter box over the list after `/`, like the query line on Discover. */
 .lib__find { flex: none; display: flex; align-items: center; gap: 1ch; padding: 0.15em 1ch; margin: 0 0 0.3em; border: 1px solid var(--accent); }
 .lib__find input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; padding: 0; caret-color: var(--accent); }
 .lib__find input::placeholder { color: var(--muted); }
 .lib__find input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+/* Songs (the Song log): a muted line and the export buttons over the list, then one row per song: time, song, Station. */
+.lib__songs { padding: 0 1ch; line-height: 1.6; }
+.lib-song.mr-row, .has-extra .lib-song.mr-row { --cols: 11ch minmax(12ch, 1fr) minmax(0, 30ch); cursor: pointer; }
+.lib-song__line { color: var(--fg); }
+@container mrlist (max-width: 66ch) { .lib-song.mr-row { --cols: 11ch minmax(12ch, 1fr) minmax(0, 16ch); } }
+@container mrlist (max-width: 44ch) { .lib-song.mr-row { --cols: 11ch minmax(8ch, 1fr); } .lib-song__station { display: none; } }
+html.is-touch .lib-song.mr-row { height: 44px; line-height: 44px; }

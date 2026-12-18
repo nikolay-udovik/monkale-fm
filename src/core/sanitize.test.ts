@@ -169,3 +169,12 @@ describe('account records and L12 URL secrets', () => {
     expect(stripUrlSecrets('https://s.example/live')).toBe('https://s.example/live')
   })
 })
+
+describe('sanitizeStation: languages', () => {
+  const base = { uuid: 'u', name: 'n', url: 'https://x.example/s', tags: [] }
+  it('keeps every language, cleaned and deduped, only when there is more than one', () => {
+    expect(sanitizeStation({ ...base, language: 'english', languages: ['English', 'german', 'english', 7] })?.languages).toEqual(['english', 'german'])
+    expect(sanitizeStation({ ...base, language: 'english', languages: ['english'] })?.languages).toBeUndefined()
+    expect(sanitizeStation({ ...base, languages: 'english,german' })?.languages).toBeUndefined()
+  })
+})

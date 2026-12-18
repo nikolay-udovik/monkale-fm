@@ -11,7 +11,8 @@ import { elementFor, elements, ensureGraph, getGraph, playback, recomputeAccess,
 import { ATTEMPT_TIMEOUT_MS, CORS_RECHECK_MS, buildCandidates, isHlsStation, mediaErrorText, probeCors, tryOpaqueAfterTimeout, type PathKind } from './ladder'
 import { alternateFor, findAlternates, forgetAlternate, rememberAlternate } from './alternates'
 import { RECORDING_HANDOFF_WARNING, decidePath } from './handoff'
-import { hasNoTitles, titleFields } from './icy'
+import { hasNoTitles, titleFields, type StreamHeaders } from './icy'
+import { signal } from '@preact/signals'
 import { startNowPlaying } from './nowplaying'
 import { TITLE_STALE_MS, createTitleKeeper } from './titlekeeper'
 import { isRecording, stopRecording } from './recorder'
@@ -347,6 +348,9 @@ function fail(station: Station, reason: string): void {
 
 // ---------- ICY titles ----------
 
+/** What the playing stream says about itself (its ICY headers), for the Station it came from. Null until a stream sends any. */
+export const streamInfo = signal<(StreamHeaders & { uuid: string }) | null>(null)
+
 export function refreshTitles(): void {
   stopTitles?.()
   stopTitles = null
@@ -369,6 +373,10 @@ export function refreshTitles(): void {
       titleSource = source
       titleThumb = thumb
       titleKeeper.report(t)
+    },
+    onHeaders: (h) => {
+      if (token !== gen || nowPlaying.peek().station?.uuid !== uuid) return
+      streamInfo.value = { ...h, uuid }
     },
   })
 }

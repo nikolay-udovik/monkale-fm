@@ -17,8 +17,10 @@ export interface Station {
   /** ISO 3166-1 alpha-2, upper case. */
   countrycode?: string
   state?: string
-  /** Comma-joined in Radio Browser; lower-cased, first value kept here. */
+  /** Comma-joined in Radio Browser; lower-cased, first value kept here (search, filters). */
   language?: string
+  /** Every language Radio Browser lists, lower-cased, when there is more than one (`language` is the first). */
+  languages?: string[]
   /** Lower-cased, trimmed, deduped. */
   tags: string[]
   codec?: string
@@ -236,6 +238,12 @@ export interface Settings {
   idleStation: 0 | 30 | 60 | 120
   /** Remind about a JSON backup in Library → Favorites once there are 10 or more Favorites. On by default. */
   backupReminder: boolean
+  /** A small map with the Station's own location on the Station page (when the Station has coordinates). On by default. */
+  stationMap: boolean
+  /** Song log: each resolved track title is kept on this device with the time and the Station (Library → Tracks). On by default. */
+  trackLog: boolean
+  /** Days the Song log keeps a track; 0 = forever. */
+  trackLogDays: 0 | 7 | 30 | 90
 }
 
 export interface SavedSearch {

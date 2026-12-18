@@ -178,7 +178,7 @@ describe('[ and ] are global keys', () => {
   it('every page with sub-tabs uses the same bar markup', () => {
     settings.value = { ...settings.value, socialEnabled: true } // the Discover bar exists only with Social mode on
     const shapes: string[] = []
-    const shape = () => root.querySelector('.mr-subtabs')!.outerHTML.replace(/<button[^>]*>.*?<\/button>/g, '<b/>').replace(/aria-label="[^"]*"/, '')
+    const shape = () => root.querySelector('.mr-subtabs')!.outerHTML.replace(/<button[^>]*>.*?<\/button>/g, '<b/>').replace(/(<b\/>)+/g, '<b/>').replace(/aria-label="[^"]*"/, '') // any number of tabs
     activeTab.value = 'discover'
     act(() => render(<DiscoverView />, root))
     shapes.push(shape())

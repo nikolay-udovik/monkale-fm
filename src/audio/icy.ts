@@ -2,6 +2,7 @@
 import type { Station } from '../core/types'
 import { log } from '../core/log'
 import { fetchWithTimeout, parseArtistTitle } from '../core/util'
+import { safeHttpUrl, textField } from '../core/sanitize'
 
 const MARKER = new TextEncoder().encode("StreamTitle='")
 /** Give up scanning for the first title block after this many bytes. */
@@ -157,6 +158,55 @@ export function titleFields(raw: string): { title?: string; artist?: string; tra
   return p ? { title: t, artist: p.artist, track: p.track } : { title: t, artist: undefined, track: t }
 }
 
+// ---------- stream headers ----------
+
+/** What the stream says about itself in its ICY headers (icy-name, icy-genre, icy-description, icy-url, the audio info). */
+export interface StreamHeaders {
+  name?: string
+  genre?: string
+  description?: string
+  url?: string
+  /** kbps */
+  bitrate?: number
+  /** Hz */
+  sampleRate?: number
+  channels?: number
+}
+
+/**
+ * The ICY headers of a stream response, cleaned (untrusted text: control and bidi characters dropped, length capped), or
+ * null when it sent none. A browser sees them only when the server exposes them (CORS); the native apps always do. Pure.
+ */
+export function streamHeaders(h: Pick<Headers, 'get'>): StreamHeaders | null {
+  const text = (k: string, max = 200) => textField(h.get(k) ?? undefined, max)
+  const int = (v: string | undefined, lo: number, hi: number) => {
+    const n = v == null ? NaN : parseInt(v, 10)
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined
+  }
+  // `ice-audio-info: ice-samplerate=44100;ice-bitrate=128;ice-channels=2` (Icecast), also sent as icy-audio-info.
+  const info = new Map<string, string>()
+  for (const part of (h.get('ice-audio-info') ?? h.get('icy-audio-info') ?? '').slice(0, 300).split(';')) {
+    const [k, v] = part.split('=')
+    if (k && v) info.set(k.trim().toLowerCase().replace(/^ic[ey]-/, ''), v.trim())
+  }
+  const out: StreamHeaders = {}
+  const name = text('icy-name')
+  if (name) out.name = name
+  const genre = text('icy-genre', 100)
+  if (genre) out.genre = genre
+  const description = text('icy-description', 300)
+  if (description) out.description = description
+  const url = safeHttpUrl(h.get('icy-url') ?? undefined)
+  if (url) out.url = url
+  const br = int(h.get('icy-br')?.split(',')[0] ?? info.get('bitrate'), 1, 10_000)
+  if (br) out.bitrate = br
+  const sr = int(h.get('icy-sr') ?? info.get('samplerate'), 1000, 400_000)
+  if (sr) out.sampleRate = sr
+  const ch = int(info.get('channels'), 1, 8)
+  if (ch) out.channels = ch
+  return Object.keys(out).length ? out : null
+}
+
 // ---------- fetch loop ----------
 
 const noTitles = new Set<string>()
@@ -169,6 +219,8 @@ export interface IcyOptions {
   station: Pick<Station, 'uuid' | 'name'>
   url: string
   onTitle: (title: string) => void
+  /** The stream's ICY headers, once per connection that sent any. */
+  onHeaders?: (h: StreamHeaders) => void
   /** The Station has no ICY titles for this browser (blocked, no metadata, error): the caller may try another source. */
   onUnavailable?: () => void
 }
@@ -209,6 +261,8 @@ export function startIcyTitles(opts: IcyOptions): () => void {
         unavailable(`HTTP ${res.status}`)
         return { got, end: true }
       }
+      const sh = streamHeaders(res.headers)
+      if (sh) opts.onHeaders?.(sh)
       const metaint = parseInt(res.headers.get('icy-metaint') ?? '', 10)
       const parser = new IcyParser(Number.isFinite(metaint) ? metaint : 0)
       log('audio', `ICY: connected, metaint ${parser.metaint || 'unknown (scanning)'}`)

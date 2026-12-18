@@ -3,6 +3,7 @@ import { signal, type Signal } from '@preact/signals'
 import * as share from '../share'
 import type { Station } from '../core/types'
 import { kv } from '../core/storage'
+import { stationsByUuid } from '../api'
 
 export const EQ_DRAWER_KEY = 'mr:v1:eq-drawer'
 
@@ -136,4 +137,28 @@ export function stationFacts(st: Pick<Station, 'codec' | 'bitrate' | 'country' |
 export function trackLine(np: { artist?: string; track?: string; title?: string }): string {
   if (np.artist && np.track) return `${np.artist} – ${np.track}`
   return np.title?.trim() || ''
+}
+
+// ---------- the Station as Radio Browser has it now ----------
+
+const fresh = signal<ReadonlyMap<string, Station>>(new Map())
+const asked = new Set<string>()
+
+/** Ask Radio Browser once per Station per session for its current record (a Favorite keeps the copy it was saved with). */
+export function requestFresh(st: Pick<Station, 'uuid'>): void {
+  const uuid = st.uuid
+  if (!uuid || uuid.startsWith('url:') || asked.has(uuid)) return
+  asked.add(uuid)
+  stationsByUuid([uuid]).then(
+    ([s]) => {
+      if (s && s.uuid === uuid) fresh.value = new Map(fresh.peek()).set(uuid, s)
+    },
+    () => asked.delete(uuid),
+  )
+}
+
+/** The newer record when one came back, else the Station as given. Its stream URL stays the given one. */
+export function freshStation(st: Station): Station {
+  const f = fresh.value.get(st.uuid)
+  return f ? { ...f, url: st.url } : st
 }

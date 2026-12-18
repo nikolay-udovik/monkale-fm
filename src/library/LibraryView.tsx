@@ -1,4 +1,5 @@
-// The Library page: one list, two filters. Favorites and Recent (History). Live moved to Discover (spec §20).
+// The Library page: one list, three filters. Favorites, Recent (History) and Songs (the Song log, while it is on). Live
+// moved to Discover (spec §20).
 import { favorites, history, lastBackupAt, setCursor } from '../core/store'
 import { backupDueNow, snoozeBackupReminder } from '../core/durability'
 import { exportJson } from '../data'
@@ -9,7 +10,9 @@ import { minute } from '../ui/clock'
 import { relTime } from '../ui/format'
 import { touch } from '../ui/mobile'
 import { useEffect, useRef } from 'preact/hooks'
-import { LIBRARY_FILTERS, libraryAll, libraryFilter, libraryFindOpen, libraryList, libraryQuery, type LibraryFilter } from './state'
+import { libraryAll, libraryFilter, libraryFilters, libraryFindOpen, libraryList, libraryQuery, librarySongs, shownFilter, type LibraryFilter } from './state'
+import { songLog } from './songlog'
+import { SongList, SongsBar } from './SongsView'
 import './library.css'
 
 export function setFilter(f: LibraryFilter): void {
@@ -18,14 +21,20 @@ export function setFilter(f: LibraryFilter): void {
   setCursor('library', 0)
 }
 
-/** The Library's sub-tabs: `‹[ ♥ Favorites 12 ] [ ⟲ Recent 3 ]› [ ]`. */
+const TAB_TITLES: Record<LibraryFilter, string> = {
+  favorites: 'Stations you saved',
+  recent: 'what you played, newest first',
+  tracks: 'songs you heard, newest first',
+}
+
+/** The Library's sub-tabs: `‹[ ♥ Favorites 12 ] [ ⟲ Recent 3 ] [ ♪ Songs 40 ]› [ ]` (Songs only while the Song log is on). */
 export function librarySubTabs(): SubTabItem[] {
-  const counts: Record<LibraryFilter, number> = { favorites: favorites.value.length, recent: history.value.length }
-  return LIBRARY_FILTERS.map((f) => ({
+  const counts: Record<LibraryFilter, number> = { favorites: favorites.value.length, recent: history.value.length, tracks: songLog.value.length }
+  return libraryFilters().map((f) => ({
     id: f.id,
     label: `${f.glyph} ${f.label}`,
     count: counts[f.id],
-    title: f.id === 'recent' ? 'what you played, newest first' : 'Stations you saved',
+    title: TAB_TITLES[f.id],
   }))
 }
 
@@ -69,7 +78,7 @@ function LibraryFind() {
         type="search"
         spellcheck={false}
         autocomplete="off"
-        placeholder="filter: a name, genre, country or language"
+        placeholder={shownFilter.value === 'tracks' ? 'filter: a song, artist or Station' : 'filter: a name, genre, country or language'}
         aria-label="Filter this list"
         value={libraryQuery.value}
         onInput={(e) => {
@@ -98,25 +107,45 @@ function LibraryFind() {
   )
 }
 
+function count(n: number, all: number, noun: string): string {
+  return n === all ? `${n} ${noun}` : `${n} of ${all} ${noun}`
+}
+
 export function LibraryView() {
-  const f = libraryFilter.value
+  const f = shownFilter.value
   void minute.value // Recent shows relative times
   const stations = libraryList.value
   const phone = touch.value
   const t = Date.now()
   // Recent's relative times follow the rows shown (the filter may skip some).
   const when = new Map(history.value.map((h) => [h.station.uuid, h.playedAt]))
-  const n = stations.length
-  const all = libraryAll.value.length
+  const songs = f === 'tracks'
+  const n = songs ? librarySongs.value.length : stations.length
+  const all = songs ? songLog.value.length : libraryAll.value.length
   const find = !phone && (libraryFindOpen.value || libraryQuery.value.trim() !== '')
   return (
     <div class="lib">
       <SubTabs items={librarySubTabs()} active={f} onChange={(id) => setFilter(id as LibraryFilter)} label="Library" />
       {f === 'favorites' && <BackupReminder />}
-      <Box class="lib__box" title={f === 'recent' ? 'Recent' : 'Favorites'} boxKey="s" right={<span class="tone-muted">{n === all ? `${n} Stations` : `${n} of ${all} Stations`}</span>} focused>
+      {songs && <SongsBar />}
+      <Box
+        class="lib__box"
+        title={songs ? 'Songs' : f === 'recent' ? 'Recent' : 'Favorites'}
+        boxKey="s"
+        right={<span class="tone-muted">{count(n, all, songs ? 'songs' : 'Stations')}</span>}
+        focused
+      >
         <div class="lib__body">
           {find && <LibraryFind />}
-          {f === 'recent' ? (
+          {songs ? (
+            <SongList
+              empty={
+                find
+                  ? 'No songs match. Esc clears the filter.'
+                  : 'No songs yet. When a Station sends a song title, it shows here.'
+              }
+            />
+          ) : f === 'recent' ? (
             <StationList
               tab="library"
               stations={stations}

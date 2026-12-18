@@ -8,6 +8,7 @@ import { liveChatOn, liveNowOn, discoverRegion, searching } from '../discover/ma
 import { shareTarget } from '../share'
 import { confirmRequest, consentRequest, countryPicker } from '../social/modals'
 import { eqDrawerOpen } from '../station/state'
+import { shownFilter } from '../library/state'
 import { settingsFocus, settingsSection } from './state'
 
 export type GuideFocus =
@@ -31,6 +32,7 @@ export type GuideFocus =
   | 'disclaimer'
   | 'modal'
   | 'fullscreen'
+  | 'songs'
 
 export interface GuideItem {
   /** One key or a few joined with `/`, e.g. `j/k`. */
@@ -51,6 +53,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
   // Library
+  'library:songs': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'copy'), g('/', 'filter')],
   'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],
   // Station
   'station:panel': [g('a', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
@@ -107,6 +110,7 @@ export function guideFocus(): { page: TabId; focus: GuideFocus } {
   } else if (page === 'station') focus = m === 'insert' ? (eqDrawerOpen.value ? 'edit' : 'chat') : eqDrawerOpen.value ? 'eq' : 'panel'
   else if (page === 'settings') {
     focus = m === 'insert' ? 'edit' : settingsFocus.value === 'nav' ? 'nav' : settingsSection.value === 'log' ? 'log' : settingsSection.value === 'search' ? 'guide' : 'section'
-  } else focus = 'list'
+  } else if (page === 'library' && shownFilter.value === 'tracks') focus = 'songs'
+  else focus = 'list'
   return { page, focus }
 }

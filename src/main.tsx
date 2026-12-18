@@ -7,7 +7,7 @@ import { initCovers } from './extras'
 import { initAccount, initSocial } from './social'
 import { initData } from './data'
 import { runSearch } from './search'
-import { defaultFilter, defaultPage, libraryFilter } from './library'
+import { defaultFilter, defaultPage, initLibrary, libraryFilter } from './library'
 import { initBackNav } from './ui/backNav'
 import { initGuideLink } from './ui/actions'
 import { registerBackSteps } from './ui/backSteps'
@@ -39,6 +39,7 @@ async function boot(): Promise<void> {
   initAccount()
   initSocial()
   initData()
+  initLibrary()
   initKeymap()
   startIdle()
   startIpCountry()

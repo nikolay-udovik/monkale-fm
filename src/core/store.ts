@@ -55,6 +55,9 @@ export const DEFAULT_SETTINGS: Settings = {
   countPlays: true,
   idleStation: 30,
   backupReminder: true,
+  stationMap: true,
+  trackLog: true,
+  trackLogDays: 30,
 }
 
 export const DEFAULT_EQ: EqState = {

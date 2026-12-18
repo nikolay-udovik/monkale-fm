@@ -134,6 +134,15 @@ export function sanitizeStation(raw: unknown): Station | null {
   if (state) st.state = state
   const language = textField(raw.language, 40)
   if (language) st.language = language.toLowerCase()
+  if (Array.isArray(raw.languages)) {
+    const langs: string[] = []
+    for (const l of raw.languages) {
+      const s = textField(l, 40)?.toLowerCase()
+      if (s && !langs.includes(s)) langs.push(s)
+      if (langs.length >= 8) break
+    }
+    if (langs.length > 1) st.languages = langs
+  }
   const codec = textField(raw.codec, 20)
   if (codec) st.codec = codec
   const bitrate = num(raw.bitrate, 0, 100_000)
@@ -284,6 +293,9 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   countPlays: bool,
   idleStation: (v) => (v === 0 || v === 30 || v === 60 || v === 120 ? v : undefined),
   backupReminder: bool,
+  stationMap: bool,
+  trackLog: bool,
+  trackLogDays: (v) => (v === 0 || v === 7 || v === 30 || v === 90 ? v : undefined),
 }
 
 /** Settings of removed features. An old stored value or backup that still has one loads fine: it is dropped, not carried on. */

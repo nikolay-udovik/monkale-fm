@@ -61,8 +61,9 @@ export function normalizeStation(raw: unknown): Station | null {
   if (cc) s.countrycode = cc.toUpperCase()
   const state = str(r.state)
   if (state) s.state = state
-  const language = splitList(r.language)[0]
-  if (language) s.language = language
+  const languages = splitList(r.language).slice(0, 8)
+  if (languages[0]) s.language = languages[0]
+  if (languages.length > 1) s.languages = languages
   const codec = str(r.codec)
   if (codec) s.codec = codec
   const bitrate = normBitrate(r.bitrate)
