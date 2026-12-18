@@ -19,8 +19,9 @@ import { GLYPH } from '../ui/glyphs'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { freshStation, requestFresh } from './state'
 import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
-import { StationInfo, homepageOf, radioBrowserPage } from './StationInfo'
-import { StationMap, showOnMap } from './StationMap'
+import { StationFacts, StationInfo, StationTags, homepageOf, radioBrowserPage } from './StationInfo'
+import { StationMap, hasSpot, mapTitle, showOnMap, stationSpot } from './StationMap'
+import { placeList } from '../discover/map/state'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -128,15 +129,37 @@ function PreviewCover(props: { station: Station }) {
   return <CoverArt size="lg" station={props.station} />
 }
 
+/**
+ * The line under the Station's name, one for desktop and phone: the track, or what the player is doing instead (tuning, the
+ * retry countdown, the error with its way out, paused). [EQ+VIZ] / [AUDIO ONLY] is in the player bar: not repeated here.
+ */
+function NowLine(props: { station: Station; preview: boolean }) {
+  const np = nowPlaying.value
+  if (props.preview) return <div class="st-now tone-muted">Shared with you. Press play to listen.</div>
+  if (np.state === 'error')
+    return (
+      <div class="st-now">
+        <span class="tone-error">{np.error ?? 'stream error'}</span>
+        <OpenStream station={props.station} />
+      </div>
+    )
+  if (np.state === 'loading' || np.state === 'reconnecting') return <div class="st-now tone-warn">{np.state === 'loading' ? 'tuning…' : retryLabel()}</div>
+  const line = trackLine(np)
+  return (
+    <div class="st-now" title={line || undefined}>
+      {line ? <span class="st-track">{line}</span> : <span class="tone-muted">no title</span>}
+      {np.state === 'paused' && <span class="tone-muted"> · paused</span>}
+    </div>
+  )
+}
+
 function StationHead(props: { station: Station; preview: boolean }) {
   const st = props.station
-  const np = nowPlaying.value
-  const line = props.preview ? '' : trackLine(np)
   const flag = flagEmoji(st.countrycode)
-  const busy = !props.preview && (np.state === 'loading' || np.state === 'reconnecting')
   return (
+    <>
     <div class="st-head">
-      <div class="st-head__cover">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
+      <div class="st-head__cover">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" flip />}</div>
       <div class="st-head__info">
         <div class="st-name" title={st.name.trim()}>
           {flag && (
@@ -146,30 +169,17 @@ function StationHead(props: { station: Station; preview: boolean }) {
           )}
           {st.name.trim()}
         </div>
-        {props.preview ? (
-          <div class="tone-muted">Shared with you. Press play to listen.</div>
-        ) : line ? (
-          <div class="st-track" title={line}>
-            {line}
-          </div>
-        ) : (
-          <div class="tone-muted">no title</div>
-        )}
-        <StationInfo station={st} preview={props.preview} />
-        <div class="st-state">
-          {/* [EQ+VIZ] / [AUDIO ONLY] is in the player bar right under this page: not repeated here. */}
-          {busy && <span class="tone-warn"> {np.state === 'reconnecting' ? retryLabel() : 'tuning…'}</span>}
-          {!props.preview && np.state === 'error' && <span class="tone-error"> {np.error ?? 'stream error'}</span>}
-          {!props.preview && <OpenStream station={st} />}
-          {!props.preview && np.state === 'paused' && <span class="tone-muted"> paused</span>}
-        </div>
+        <NowLine station={st} preview={props.preview} />
         {props.preview && (
           <button class="st-bigplay" onClick={playPreview} aria-label={`Play ${st.name.trim()}`}>
             <span aria-hidden="true">▶</span> Play
           </button>
         )}
+        <StationTags tags={st.tags} />
       </div>
     </div>
+    <StationFacts station={st} preview={props.preview} />
+    </>
   )
 }
 
@@ -235,10 +245,10 @@ function Actions(props: { station: Station; preview: boolean }) {
       />
       {home ? <ActionBtn glyph="⌂" label="Homepage" keyHint="o" title={`open ${home} in a new tab`} href={home} /> : <ActionBtn glyph="⌂" label="Homepage" title="this Station lists no homepage" disabled />}
       {rb && <ActionBtn glyph="↗" label="Radio Browser" title="this Station's page on radio-browser.info" href={rb} />}
-      {st.geo ? (
-        <ActionBtn glyph="◎" label="Map" keyHint="m" title="show it on the big map (m)" onClick={() => showOnMap(st)} />
+      {hasSpot(st) ? (
+        <ActionBtn glyph="◎" label="Map" keyHint="m" title={st.geo ? 'show it on the big map (m)' : 'show its city or country on the big map (m)'} onClick={() => showOnMap(st)} />
       ) : (
-        <ActionBtn glyph="◎" label="Map" title="Radio Browser has no map position for this Station" disabled />
+        <ActionBtn glyph="◎" label="Map" title="Radio Browser has no place for this Station" disabled />
       )}
     </div>
   )
@@ -310,10 +320,9 @@ function eqSummary(): string {
  */
 function AroundBox(props: { station: Station }) {
   const st = props.station
-  const map = settings.value.stationMap && !!st.geo
-  if (!map) return null
+  if (!settings.value.stationMap || !hasSpot(st)) return null
   return (
-    <Box class="st-around" title={`Map · ${[st.state, st.country].filter((x) => x && x.trim()).join(', ') || st.name.trim()}`}>
+    <Box class="st-around" title={mapTitle(st, stationSpot(st, placeList.value))}>
       <StationMap station={st} />
     </Box>
   )
@@ -387,7 +396,6 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   const STAGES = stagesFor(chat, plain)
   const at = props.preview ? 0 : Math.max(0, STAGES.indexOf(stageView.value))
   useEffect(phoneVizDefault, [])
-  const line = props.preview ? '' : trackLine(np)
   const flag = flagEmoji(st.countrycode)
   const fav = favoriteUuids.value.has(st.uuid)
   const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
@@ -438,7 +446,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             </div>
           </div>
           <section class="pp-page pp-page--cover" aria-label="Cover">
-            <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
+            <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" flip />}</div>
             {!props.preview && (
               <div class={`pp-acts${plain ? ' pp-acts--two' : ''}`}>
                 <button class={`pp-act${fav ? ' is-on' : ''}`} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
@@ -501,7 +509,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           <section class="pp-page pp-page--info" aria-label="Station">
             <div class="pp-info">
               <StationInfo station={st} preview={props.preview} />
-              {settings.value.stationMap && st.geo && <StationMap station={st} />}
+              {settings.value.stationMap && hasSpot(st) && <StationMap station={st} />}
               <Actions station={st} preview={props.preview} />
             </div>
           </section>
@@ -533,20 +541,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             {flag && <span class="st-flag">{flag}</span>}
             {st.name.trim()}
           </div>
-          {props.preview ? (
-            <div class="tone-muted">Shared with you. Press play to listen.</div>
-          ) : np.state === 'error' ? (
-            <>
-              <div class="tone-error">{np.error ?? 'stream error'}</div>
-              <OpenStream station={st} />
-            </>
-          ) : np.state === 'loading' || np.state === 'reconnecting' ? (
-            <div class="tone-warn">{np.state === 'loading' ? 'tuning…' : retryLabel()}</div>
-          ) : (
-            <div class={line ? 'st-track' : 'tone-muted'} title={line}>
-              {line || 'no title'}
-            </div>
-          )}
+          <NowLine station={st} preview={props.preview} />
         </div>
         <div class="pp-ctl">
           <button class="pp-btn" aria-label="Previous Station" disabled={props.preview} onClick={prev}>
@@ -623,7 +618,7 @@ export function StationView() {
             </div>
           ) : (
             settings.value.stationMap &&
-            station.geo && (
+            hasSpot(station) && (
               <div class="st__room">
                 <AroundBox station={station} />
               </div>

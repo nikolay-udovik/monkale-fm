@@ -12,3 +12,5 @@ a.mr-cover__via:hover { color: var(--accent); text-decoration: underline; }
 /* Player bar thumbnail: the art fills the existing 1 px box. */
 .mr-thumb--art .mr-cover__via { display: none; }
 .mr-thumb--art .mr-cover, .mr-thumb--art .mr-cover__frame { width: 100% !important; height: 100%; max-width: none; border: 0; gap: 0; }
+/* The big cover flips between the song's cover and the Station's logo when it has both (a plain button, no chrome). */
+.mr-cover-flip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: block; max-width: 100%; }

@@ -32,9 +32,11 @@ function NoSignal() {
 }
 
 export function VisualizerPanel(props: { class?: string }) {
+  // Audio only: there is no signal to draw, so nothing is drawn; the note says why (user, 2026-12-18: a made-up picture is worse).
+  const opaque = nowPlaying.value.access === 'opaque'
   return (
-    <div class={`viz-panel${props.class ? ` ${props.class}` : ''}`}>
-      <VizCanvas hint={false} />
+    <div class={`viz-panel${opaque ? ' viz-panel--off' : ''}${props.class ? ` ${props.class}` : ''}`}>
+      {!opaque && <VizCanvas hint={false} />}
       <NoSignal />
     </div>
   )

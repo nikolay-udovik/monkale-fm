@@ -88,14 +88,16 @@ describe('Station page', () => {
     expect(facts).toContain('Germany')
     expect(facts).toContain('german')
     expect(facts).toContain('MP3 · 128 kbps')
-    expect(facts).toContain('jazz · smooth')
+    // Tags look like tags; the homepage is a button only, not a fact as well
+    expect([...r.querySelectorAll('.st__head .st-tag')].map((e) => e.textContent)).toEqual(['jazz', 'smooth'])
+    expect(facts).not.toContain('jazz.example')
     const labels = [...r.querySelectorAll('.st-act__l')].map((e) => e.textContent)
     // Favorite, Share, Record and Full screen live once, in the player bar: never here (user, 2026-12-10)
     expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser', 'Map'])
     const links = [...r.querySelectorAll<HTMLAnchorElement>('a.st-act')].map((a) => a.getAttribute('href'))
     expect(links).toEqual(['https://jazz.example', 'https://www.radio-browser.info/history/u1'])
-    // No coordinates: the map button is there but off
-    expect(r.querySelector<HTMLButtonElement>('.st-act[title^="Radio Browser has no map"]')?.disabled).toBe(true)
+    // No coordinates but a country: the map button places it there
+    expect(r.querySelector<HTMLButtonElement>('.st-act[data-key="m"]')?.disabled).toBe(false)
     // EQ drawer: collapsed by default
     expect(r.querySelector('.st-eq.is-open')).toBeNull()
     expect(r.querySelector('.eq-view')).toBeNull()
