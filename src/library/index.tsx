@@ -1,26 +1,43 @@
-// Library page: Favorites and Recent (spec §17, §20). Its sub-tabs switch with `[` and `]` (spec §27).
-import type { TabModule } from '../core/types'
+// Library page: Favorites, Recent and Songs (spec §17, §20). Its sub-tabs switch with `[` and `]` (spec §27).
+import type { KeyInput, TabModule } from '../core/types'
 import { registerSubTabs } from '../ui/subtabs'
 import { LibraryView, openLibraryFind, setFilter } from './LibraryView'
 import { touch } from '../ui/mobile'
-import { LIBRARY_FILTERS, libraryFilter, type LibraryFilter } from './state'
+import { settings } from '../core/store'
+import { libraryFilters, shownFilter, watchSongsTab, type LibraryFilter } from './state'
+import { initSongLog } from './songlog'
+import { songsOnKey } from './SongsView'
 
-export { libraryFilter, libraryList, defaultFilter, defaultPage, stepFilter, LIBRARY_FILTERS } from './state'
+export { libraryFilter, libraryList, defaultFilter, defaultPage, stepFilter, libraryFilters, LIBRARY_FILTERS } from './state'
 export type { LibraryFilter } from './state'
 export { setFilter }
+export { songLog, songsAt, songText, songLine, clearSongLog, requestClearSongLog, clearArmed, exportSongs } from './songlog'
+export type { SongEntry } from './songlog'
 
 registerSubTabs('library', {
-  ids: () => LIBRARY_FILTERS.map((f) => f.id),
-  active: () => libraryFilter.peek(),
+  ids: () => libraryFilters(settings.peek().trackLog).map((f) => f.id),
+  active: () => shownFilter.peek(),
   set: (id) => setFilter(id as LibraryFilter),
 })
 
+/** Boot: the Song log (load, prune, capture) and the fall back from Songs when the log is switched off. */
+export function initLibrary(): () => void {
+  const a = initSongLog()
+  const b = watchSongsTab()
+  return () => {
+    a()
+    b()
+  }
+}
+
 /** `/` in the Library (desktop): filter this list, instead of leaving for the search on Discover. */
-function onKey(k: { key: string; ctrl: boolean; alt: boolean; meta: boolean }): boolean {
+function onKey(k: KeyInput): boolean {
   if (k.key === '/' && !k.ctrl && !k.alt && !k.meta && !touch.peek()) {
     openLibraryFind()
     return true
   }
+  // Songs lists songs, not Stations: its own cursor keys, and Enter copies instead of playing.
+  if (shownFilter.peek() === 'tracks') return songsOnKey(k)
   return false
 }
 

@@ -60,6 +60,7 @@ describe('normalizeStation', () => {
       countrycode: 'US',
       state: 'CA',
       language: 'english',
+      languages: ['english', 'german'],
       tags: ['rock', 'eclectic'],
       codec: 'AAC+',
       bitrate: 128,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IcyParser, parseMetadataBlock, startIcyTitles, titleFields } from './icy'
+import { IcyParser, parseMetadataBlock, startIcyTitles, streamHeaders, titleFields } from './icy'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 
@@ -123,5 +123,30 @@ describe('startIcyTitles: a stopped fetch reports nothing', () => {
     } finally {
       globalThis.fetch = realFetch
     }
+  })
+})
+
+describe('streamHeaders: what the stream says about itself', () => {
+  const h = (o: Record<string, string>) => new Headers(o)
+  it('reads the ICY headers and the Icecast audio info', () => {
+    expect(
+      streamHeaders(
+        h({
+          'icy-name': 'Mango Radio',
+          'icy-genre': 'Pop',
+          'icy-description': 'The best mix',
+          'icy-url': 'https://mango.example',
+          'icy-br': '128',
+          'ice-audio-info': 'ice-samplerate=44100;ice-bitrate=128;ice-channels=2',
+        }),
+      ),
+    ).toEqual({ name: 'Mango Radio', genre: 'Pop', description: 'The best mix', url: 'https://mango.example', bitrate: 128, sampleRate: 44100, channels: 2 })
+  })
+  it('null when there are none; drops a non-http url and odd numbers', () => {
+    expect(streamHeaders(h({}))).toBeNull()
+    expect(streamHeaders(h({ 'icy-url': 'javascript:alert(1)', 'icy-sr': '5', 'icy-br': 'x' }))).toBeNull()
+  })
+  it('strips control and bidi characters', () => {
+    expect(streamHeaders(h({ 'icy-name': 'A‮B' }))?.name).toBe('AB')
   })
 })

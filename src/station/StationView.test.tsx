@@ -9,6 +9,8 @@ vi.mock('../audio', async (orig) => ({ ...(await orig<typeof import('../audio')>
 
 import { DEFAULT_EQ, DEFAULT_SETTINGS, IDLE_NOW_PLAYING, account, activeTab, eq, eqProfiles, favorites, getCursor, listeners, nowPlaying, roomMessages, setCursor, settings, socialState, status } from '../core/store'
 import { EQ_PRESET_NAMES } from '../audio/eq'
+import { streamInfo } from '../audio'
+import { mapView } from '../discover/map/state'
 import { viewport } from '../ui/mobile'
 import type { Station } from '../core/types'
 import { roomStation } from '../social/engine'
@@ -75,23 +77,29 @@ describe('Station page', () => {
     expect(activeTab.value).toBe('library')
   })
 
-  it('(b) playing with Social mode off: cover, track, actions, collapsed EQ and the Station details box instead of the Room', () => {
+  it('(b) playing with Social mode off: cover, track, the facts next to the cover, actions, collapsed EQ, no Room', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors', artist: 'Miles', track: 'So What' }
     const r = mount(<StationView />)
     expect(r.querySelector('.st-name')?.textContent).toContain('Jazz FM')
     expect(r.querySelector('.st-flag')?.textContent).toBe('🇩🇪')
     expect(r.querySelector('.st-track')?.textContent).toBe('Miles – So What')
-    expect(r.querySelector('.st-facts')?.textContent).toBe('MP3 · 128 kbps · Germany · german')
-    expect(r.textContent).toContain('jazz')
+    // Every fact sits next to the cover, whatever Social mode does (user, 2026-12-18)
+    const facts = r.querySelector('.st__head .st-details__body')!.textContent
+    expect(facts).toContain('Germany')
+    expect(facts).toContain('german')
+    expect(facts).toContain('MP3 · 128 kbps')
+    expect(facts).toContain('jazz · smooth')
     const labels = [...r.querySelectorAll('.st-act__l')].map((e) => e.textContent)
     // Favorite, Share, Record and Full screen live once, in the player bar: never here (user, 2026-12-10)
-    expect(labels).toEqual(['Vote', 'Homepage'])
-    expect(r.querySelector('a.st-act')?.getAttribute('href')).toBe('https://jazz.example')
+    expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser', 'Map'])
+    const links = [...r.querySelectorAll<HTMLAnchorElement>('a.st-act')].map((a) => a.getAttribute('href'))
+    expect(links).toEqual(['https://jazz.example', 'https://www.radio-browser.info/history/u1'])
+    // No coordinates: the map button is there but off
+    expect(r.querySelector<HTMLButtonElement>('.st-act[title^="Radio Browser has no map"]')?.disabled).toBe(true)
     // EQ drawer: collapsed by default
     expect(r.querySelector('.st-eq.is-open')).toBeNull()
     expect(r.querySelector('.eq-view')).toBeNull()
-    // Social off: no Room, no explainer card, no chat input; the details box takes its place
-    expect(r.querySelector('.st-details')).not.toBeNull()
+    // Social off: no Room, no explainer card, no chat input
     expect(r.querySelector('.mr-soc__off')).toBeNull()
     expect(r.textContent).not.toContain('Turn on Social mode')
     expect(r.querySelector('.mr-soc__input')).toBeNull()
@@ -298,7 +306,7 @@ describe('Station page', () => {
       // The pages go round: an inert stand-in of the last page before the first, and of the first after the last.
       const slots = [...r.querySelector('.pp-pager')!.children]
       expect(slots[0]!.classList.contains('pp-ghost')).toBe(true)
-      expect(slots[0]!.querySelector('.st-details')).not.toBeNull()
+      expect(slots[0]!.querySelector('.st-details__body')).not.toBeNull()
       expect(slots[slots.length - 1]!.classList.contains('pp-ghost--cover')).toBe(true)
       expect(slots.filter((e) => e.classList.contains('pp-ghost')).every((e) => e.hasAttribute('inert') && e.getAttribute('aria-hidden') === 'true')).toBe(true)
       expect(r.querySelector('.pp-page--cover .pp-acts')?.textContent).toMatch(/save.*share.*rec/)
@@ -443,12 +451,12 @@ describe('Station page', () => {
 describe('Station page: hidden chat panels', () => {
   const play = () => (nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' })
 
-  it('Social off (the default): no Room, no off card; the same two columns with the Station details box in its place', () => {
-    play()
+  it('Social off (the default): no Room, no off card; the same two columns, the Station map in the Room\'s place', () => {
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: { ...ST, geo: { lat: 52.5, lon: 13.4 } }, state: 'playing', access: 'cors' }
     settings.value = { ...DEFAULT_SETTINGS, socialEnabled: false }
     const r = mount(<StationView />)
-    expect(r.querySelector('.st__room .st-details')).not.toBeNull()
-    expect(r.querySelector('.st-details')?.textContent).toContain('Germany')
+    expect(r.querySelector('.st__room .st-around .st-map canvas')).not.toBeNull()
+    expect(r.querySelector('.st-around')?.textContent).toContain('Germany')
     expect(r.querySelector('.st-room')).toBeNull()
     expect(r.querySelector('[data-winkey="i"]')).toBeNull()
     expect(r.textContent).not.toContain('Station Room')
@@ -483,8 +491,57 @@ describe('Station page: hidden chat panels', () => {
     settings.value = { ...DEFAULT_SETTINGS, socialEnabled: true }
     const r = mount(<StationView />)
     expect(r.querySelector('.st__room .mr-soc__room')).not.toBeNull()
-    expect(r.querySelector('.st-details')).toBeNull()
+    expect(r.querySelector('.st-around')).toBeNull()
     expect(r.querySelector('.st--nochat')).toBeNull()
     expect(r.querySelector('[data-winkey="i"]')).not.toBeNull()
   })
 })
+
+describe('Station page: more about the Station (user, 2026-12-18)', () => {
+  it('lists every language, and what the stream says about itself (ICY headers)', () => {
+    const st: Station = { ...ST, language: 'english', languages: ['english', 'german'] }
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
+    streamInfo.value = { uuid: 'u1', name: 'Jazz FM Berlin', description: 'Smooth jazz all day', genre: 'Jazz', sampleRate: 44100, channels: 2 }
+    try {
+      const r = mount(<StationView />)
+      const t = r.querySelector('.st__head .st-details__body')!.textContent!
+      expect(t).toContain('languages')
+      expect(t).toContain('english, german')
+      expect(t).toContain('44.1 kHz · stereo')
+      expect(t).toContain('Jazz FM Berlin')
+      expect(t).toContain('Smooth jazz all day')
+    } finally {
+      streamInfo.value = null
+    }
+  })
+
+  it('another Station\'s stream info is not shown', () => {
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
+    streamInfo.value = { uuid: 'other', description: 'not this one' }
+    try {
+      const r = mount(<StationView />)
+      expect(r.textContent).not.toContain('not this one')
+    } finally {
+      streamInfo.value = null
+    }
+  })
+
+  it('the Station map can be switched off; m and the Map button open the big map on the Station', () => {
+    const st: Station = { ...ST, geo: { lat: 52.5, lon: 13.4 } }
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
+    settings.value = { ...DEFAULT_SETTINGS, stationMap: false }
+    const r = mount(<StationView />)
+    expect(r.querySelector('.st-map')).toBeNull()
+    activeTab.value = 'station'
+    expect(stationOnKey(key('m'))).toBe(true)
+    expect(activeTab.value).toBe('discover')
+    expect(mapView.value.lat).toBeCloseTo(52.5)
+    expect(mapView.value.lon).toBeCloseTo(13.4)
+  })
+
+  it('m without coordinates is left to the shell', () => {
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
+    expect(stationOnKey(key('m'))).toBe(false)
+  })
+})
+

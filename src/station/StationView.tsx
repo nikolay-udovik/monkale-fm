@@ -1,6 +1,5 @@
 // The Station page: the room for what's playing. Visualizer panel, cover and track, action buttons, EQ drawer and the
 // Station Room. Spec §17.
-import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { activeTab, eq, favoriteUuids, favorites, isFavorite, nowPlaying, setStatus, settings, socialState } from '../core/store'
 import type { KeyInput, Station } from '../core/types'
@@ -18,7 +17,10 @@ import { LiveStrip } from '../ui/PbarLive'
 import { VolumeBar } from '../ui/VolumeControl'
 import { GLYPH } from '../ui/glyphs'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
-import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, stationFacts, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
+import { freshStation, requestFresh } from './state'
+import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
+import { StationInfo, homepageOf, radioBrowserPage } from './StationInfo'
+import { StationMap, showOnMap } from './StationMap'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -55,10 +57,7 @@ export function shareShown(): boolean {
   return true
 }
 
-export function homepageOf(st: Station): string | null {
-  const url = st.homepage?.trim()
-  return url && /^https?:\/\//i.test(url) ? url : null
-}
+export { homepageOf }
 
 export function openHomepageShown(): boolean {
   const { station } = shownStation()
@@ -105,6 +104,11 @@ export function stationOnKey(k: KeyInput): boolean {
       return shareShown()
     case 'o':
       return openHomepageShown()
+    case 'm': {
+      // The big map, centred on this Station; a Station without coordinates leaves `m` to the shell (the map as it is).
+      const { station } = shownStation()
+      return !!station && showOnMap(station)
+    }
     case 'u':
       return void voteShown(), true
     case 'v':
@@ -128,7 +132,6 @@ function StationHead(props: { station: Station; preview: boolean }) {
   const st = props.station
   const np = nowPlaying.value
   const line = props.preview ? '' : trackLine(np)
-  const facts = stationFacts(st)
   const flag = flagEmoji(st.countrycode)
   const busy = !props.preview && (np.state === 'loading' || np.state === 'reconnecting')
   return (
@@ -152,16 +155,7 @@ function StationHead(props: { station: Station; preview: boolean }) {
         ) : (
           <div class="tone-muted">no title</div>
         )}
-        {facts.length > 0 && <div class="st-facts">{facts.join(' · ')}</div>}
-        {st.tags.length > 0 && (
-          <div class="st-tags">
-            {st.tags.slice(0, 8).map((t) => (
-              <span key={t} class="st-tag">
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
+        <StationInfo station={st} preview={props.preview} />
         <div class="st-state">
           {/* [EQ+VIZ] / [AUDIO ONLY] is in the player bar right under this page: not repeated here. */}
           {busy && <span class="tone-warn"> {np.state === 'reconnecting' ? retryLabel() : 'tuning…'}</span>}
@@ -218,12 +212,13 @@ function ActionBtn(props: { glyph: string; label: string; keyHint?: string; titl
 }
 
 /**
- * Station page actions: Vote, Record and Homepage only. Favorite, Share and Full screen live once, in the player bar
+ * Station page actions: Vote, Homepage, the Station's Radio Browser page and the big map. Favorite, Share and Full screen live once, in the player bar
  * (and by the global keys a, y, f), so they are not repeated here.
  */
 function Actions(props: { station: Station; preview: boolean }) {
   const st = props.station
   const home = homepageOf(st)
+  const rb = radioBrowserPage(st)
   const [busy, setBusy] = useState(false)
   return (
     <div class="st-actions" role="toolbar" aria-label="Station actions">
@@ -239,6 +234,12 @@ function Actions(props: { station: Station; preview: boolean }) {
         }}
       />
       {home ? <ActionBtn glyph="⌂" label="Homepage" keyHint="o" title={`open ${home} in a new tab`} href={home} /> : <ActionBtn glyph="⌂" label="Homepage" title="this Station lists no homepage" disabled />}
+      {rb && <ActionBtn glyph="↗" label="Radio Browser" title="this Station's page on radio-browser.info" href={rb} />}
+      {st.geo ? (
+        <ActionBtn glyph="◎" label="Map" keyHint="m" title="show it on the big map (m)" onClick={() => showOnMap(st)} />
+      ) : (
+        <ActionBtn glyph="◎" label="Map" title="Radio Browser has no map position for this Station" disabled />
+      )}
     </div>
   )
 }
@@ -303,63 +304,17 @@ function eqSummary(): string {
   return `${eq.value.enabled ? 'on' : 'off'} · ${eqLabel()}`
 }
 
-/** One fact line of the details box: a muted label column and the value. */
-function Fact(props: { k: string; children: ComponentChildren }) {
-  return (
-    <div class="st-detail">
-      <span class="st-detail__k tone-muted">{props.k}</span>
-      <span class="st-detail__v">{props.children}</span>
-    </div>
-  )
-}
-
-const num = (n: number) => (n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
-
 /**
- * Chat panels hidden (Social mode off): the Room's place in the right column shows what Radio
- * Browser knows about the Station, so the page keeps its two-column layout (user, 2026-12-10).
+ * Chat panels hidden (Social mode off): the Room's place in the right column shows where the Station is, on a small map
+ * (Settings → Appearance → Station map), so the page keeps its two columns. The facts sit next to the cover.
  */
-function DetailsBox(props: { station: Station }) {
+function AroundBox(props: { station: Station }) {
   const st = props.station
-  const where = [st.state, st.country].filter((x) => x && x.trim()).join(', ')
-  const home = homepageOf(st)
-  const audio = [st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.hls ? 'HLS' : '', st.https ? 'https' : 'http'].filter(Boolean).join(' · ')
-  const pop = [st.votes != null ? `▲ ${num(st.votes)} votes` : '', st.clickcount != null ? `${num(st.clickcount)} plays a day` : '', st.clicktrend ? `trend ${st.clicktrend > 0 ? '+' : ''}${st.clicktrend}` : ''].filter(Boolean).join(' · ')
-  const rb = st.uuid && !st.uuid.startsWith('url:') ? `https://www.radio-browser.info/history/${encodeURIComponent(st.uuid)}` : null
+  const map = settings.value.stationMap && !!st.geo
+  if (!map) return null
   return (
-    <Box class="st-details" title="Station">
-      <div class="st-details__body">
-        {where && (
-          <Fact k="where">
-            {st.countrycode ? `${flagEmoji(st.countrycode)} ` : ''}
-            {where}
-            {!st.geo && <span class="tone-muted"> · no map position</span>}
-          </Fact>
-        )}
-        {st.language && <Fact k="language">{st.language}</Fact>}
-        {audio && <Fact k="stream">{audio}</Fact>}
-        {pop && <Fact k="popularity">{pop}</Fact>}
-        {st.lastcheckok === false && (
-          <Fact k="check">
-            <span class="tone-warn">Radio Browser's last check failed</span>
-          </Fact>
-        )}
-        {st.tags.length > 0 && <Fact k="tags">{st.tags.join(' · ')}</Fact>}
-        {home && (
-          <Fact k="homepage">
-            <a href={home} target="_blank" rel="noopener noreferrer">
-              {home.replace(/^https?:\/\//, '').replace(/\/$/, '')}
-            </a>
-          </Fact>
-        )}
-        {rb && (
-          <Fact k="directory">
-            <a href={rb} target="_blank" rel="noopener noreferrer">
-              Radio Browser page
-            </a>
-          </Fact>
-        )}
-      </div>
+    <Box class="st-around" title={`Map · ${[st.state, st.country].filter((x) => x && x.trim()).join(', ') || st.name.trim()}`}>
+      <StationMap station={st} />
     </Box>
   )
 }
@@ -479,7 +434,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           {/* Stand-in for the last page (Station), seen only while a swipe goes round from the first. */}
           <div class="pp-ghost" aria-hidden="true" inert>
             <div class="pp-info">
-              <DetailsBox station={st} />
+              <StationInfo station={st} preview={props.preview} />
             </div>
           </div>
           <section class="pp-page pp-page--cover" aria-label="Cover">
@@ -545,7 +500,8 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           )}
           <section class="pp-page pp-page--info" aria-label="Station">
             <div class="pp-info">
-              <DetailsBox station={st} />
+              <StationInfo station={st} preview={props.preview} />
+              {settings.value.stationMap && st.geo && <StationMap station={st} />}
               <Actions station={st} preview={props.preview} />
             </div>
           </section>
@@ -618,7 +574,13 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
 }
 
 export function StationView() {
-  const { station, preview } = shownStation()
+  const shown = shownStation()
+  const preview = shown.preview
+  // The Station as Radio Browser has it now: a Favorite keeps the copy from the day it was saved.
+  useEffect(() => {
+    if (shown.station) requestFresh(shown.station)
+  }, [shown.station?.uuid])
+  const station = shown.station && freshStation(shown.station)
   const m = mobile.value
   if (station && m) return <PhonePlayer station={station} preview={preview} />
   const eqOpen = eqDrawerOpen.value
@@ -655,7 +617,18 @@ export function StationView() {
           <div class="st__act">
             <Actions station={station} preview={preview} />
           </div>
-          <div class="st__room">{chat ? <RoomBox /> : <DetailsBox station={station} />}</div>
+          {chat ? (
+            <div class="st__room">
+              <RoomBox />
+            </div>
+          ) : (
+            settings.value.stationMap &&
+            station.geo && (
+              <div class="st__room">
+                <AroundBox station={station} />
+              </div>
+            )
+          )}
         </div>
       </div>
     </div>

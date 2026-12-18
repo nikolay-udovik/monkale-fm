@@ -4,23 +4,29 @@ import { act } from 'preact/test-utils'
 import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, history, listeners, nowPlaying, results, settings } from '../core/store'
 import type { Station } from '../core/types'
 
-import { LIBRARY_FILTERS, defaultFilter, defaultPage, filterStations, libraryFilter, libraryFindOpen, libraryList, libraryQuery, matchStations, stepFilter } from './state'
+import { LIBRARY_FILTERS, libraryFilters, defaultFilter, defaultPage, filterStations, libraryFilter, libraryFindOpen, libraryList, libraryQuery, matchStations, stepFilter } from './state'
 import { libraryTab } from '.'
 import { LibraryView } from './LibraryView'
 import { dispatchKey } from '../ui/keymap'
+import { songLog } from './songlog'
 
 
 const st = (uuid: string, extra: Partial<Station> = {}): Station => ({ uuid, name: `Station ${uuid}`, url: `https://${uuid}.example/s`, tags: ['jazz'], countrycode: 'DE', ...extra })
 const key = (k: string, extra: object = {}) => ({ key: k, ctrl: false, shift: false, alt: false, meta: false, count: 1, ...extra })
 
 describe('filter helpers', () => {
-  it('offers only Favorites and Recent: no Live', () => {
-    expect(LIBRARY_FILTERS.map((f) => `${f.glyph} ${f.label}`)).toEqual(['♥ Favorites', '⟲ Recent'])
+  it('offers Favorites, Recent and Songs: no Live; Songs only while the Song log is on', () => {
+    expect(LIBRARY_FILTERS.map((f) => `${f.glyph} ${f.label}`)).toEqual(['♥ Favorites', '⟲ Recent', '♪ Songs'])
+    expect(libraryFilters(false).map((f) => f.id)).toEqual(['favorites', 'recent'])
+    expect(libraryFilters(true).map((f) => f.id)).toEqual(['favorites', 'recent', 'tracks'])
   })
   it('steps and wraps', () => {
-    expect(stepFilter('favorites', 1)).toBe('recent')
-    expect(stepFilter('recent', 1)).toBe('favorites')
-    expect(stepFilter('favorites', -1)).toBe('recent')
+    expect(stepFilter('favorites', 1, true)).toBe('recent')
+    expect(stepFilter('recent', 1, true)).toBe('tracks')
+    expect(stepFilter('tracks', 1, true)).toBe('favorites')
+    expect(stepFilter('favorites', -1, true)).toBe('tracks')
+    expect(stepFilter('recent', 1, false)).toBe('favorites')
+    expect(stepFilter('favorites', -1, false)).toBe('recent')
   })
   it('opens on Library only when there is something in it', () => {
     expect(defaultPage(0, 0)).toBe('discover')
@@ -59,7 +65,8 @@ describe('Library page', () => {
     listeners.value = []
     results.value = []
     nowPlaying.value = { ...IDLE_NOW_PLAYING }
-    settings.value = { ...settings.value, socialEnabled: false }
+    settings.value = { ...settings.value, socialEnabled: false, trackLog: true }
+    songLog.value = []
     root = document.createElement('div')
     document.body.appendChild(root)
     act(() => render(<LibraryView />, root))
@@ -72,7 +79,7 @@ describe('Library page', () => {
   const chips = () => [...root.querySelectorAll('.mr-subtab')]
   const bar = () => root.querySelector('.mr-subtabs')!
   it('has the shared sub-tab bar with counts, Favorites on, and no Live tab', () => {
-    expect(chips().map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['[ ♥ Favorites 2 ]', '[ ⟲ Recent 1 ]'])
+    expect(chips().map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['[ ♥ Favorites 2 ]', '[ ⟲ Recent 1 ]', '[ ♪ Songs 0 ]'])
     expect(root.textContent).not.toContain('Live')
     expect(chips()[0]!.getAttribute('aria-selected')).toBe('true')
     expect(chips()[0]!.classList.contains('is-on')).toBe(true)
@@ -93,7 +100,11 @@ describe('Library page', () => {
     act(() => void dispatchKey(key(']')))
     expect(libraryFilter.value).toBe('recent')
     act(() => void dispatchKey(key(']')))
+    expect(libraryFilter.value).toBe('tracks')
+    act(() => void dispatchKey(key(']')))
     expect(libraryFilter.value).toBe('favorites')
+    act(() => void dispatchKey(key('[')))
+    expect(libraryFilter.value).toBe('tracks')
     act(() => void dispatchKey(key('[')))
     expect(libraryFilter.value).toBe('recent')
     act(() => void dispatchKey(key('l')))

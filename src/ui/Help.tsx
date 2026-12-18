@@ -18,7 +18,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['1', '2', '3'], 'pages: Discover, Library, Settings'],
       [['N'], 'Now playing: what plays, big, over the page you are on (N or Esc closes it; a click on the player bar opens it too)'],
       [['Tab', 'S-Tab'], 'next, previous page (Discover: query, list, map or filter column)'],
-      [['[', ']'], 'previous, next tab of the page: Discover Search | Live, Library Favorites | Recent'],
+      [['[', ']'], 'previous, next tab of the page: Discover Search | Live, Library Favorites | Recent | Songs'],
       [['?'], 'show or hide the key labels: a badge with its key on every control. Window keys always show, in brackets before the title: [s] Stations, [m] Map, [i] Chat, [v] Visualizer, [e] Equalizer, [Tab] Filters, [/] search', 'chat'],
       [['?'], 'show or hide the key labels: a badge with its key on every control. Window keys always show, in brackets before the title: [s] Stations, [m] Map, [v] Visualizer, [e] Equalizer, [Tab] Filters, [/] search', 'nochat'],
       [['Esc'], 'hide the key labels, close, leave, back to NORMAL'],
@@ -98,10 +98,11 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
   {
     title: 'Keys · Library',
     rows: [
-      [['[', ']'], 'tabs: Favorites, Recent'],
+      [['[', ']'], 'tabs: Favorites, Recent, Songs'],
       [['j', 'k'], 'move; the selected row opens its details'],
       [['Enter'], 'play'],
       [['a', 'd'], 'add, remove a Favorite'],
+      [['Enter', 'y'], 'in Songs: copy the song (Artist - Title)'],
     ],
   },
   {

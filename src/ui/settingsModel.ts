@@ -28,6 +28,7 @@ import { buildLabel } from '../core/build'
 import { copyBuild } from './actions'
 import { wallpaperSettingRows } from './wallpaper'
 import { INSTALL_IOS_TEXT, INSTALL_TEXT, currentInstallMode, promptInstall } from './install'
+import { clearArmed, requestClearSongLog, songLog } from '../library'
 export type RowKind = 'toggle' | 'choice' | 'radio' | 'action' | 'text' | 'info'
 
 export interface SettingsRow {
@@ -286,6 +287,38 @@ function storageRows(): SettingsRow[] {
   return rows
 }
 
+export const TRACK_LOG_DAYS = [7, 30, 90, 0] as const
+
+/** The label of a Song log keep time: `7 days` … `forever`. */
+export function keepLabel(days: number): string {
+  return days === 0 ? 'forever' : `${days} days`
+}
+
+/** Settings → Data: the Song log switch, how long it keeps songs (while on), and a clear that asks twice. Off keeps the log. */
+function songLogRows(): SettingsRow[] {
+  const s = settings.value
+  const rows: SettingsRow[] = [toggle('data', 'trackLog', 'Song log', 'keeps the songs you hear, on this device')]
+  if (s.trackLog) {
+    const step = (d: 1 | -1) => patch({ trackLogDays: stepChoice(TRACK_LOG_DAYS, settings.value.trackLogDays, d) })
+    rows.push({ key: 'trackLogDays', section: 'data', label: 'Keep songs for', kind: 'choice', value: keepLabel(s.trackLogDays), tone: 'accent', adjust: step, activate: () => step(1) })
+  }
+  const armed = clearArmed.value
+  const n = songLog.value.length
+  rows.push({
+    key: 'songlog:clear',
+    section: 'data',
+    label: armed ? '[ sure? clear song log ]' : '[ clear song log ]',
+    kind: 'action',
+    value: n ? `${n} songs` : 'empty',
+    tone: armed ? 'warn' : 'muted',
+    hint: armed ? 'press again to clear' : undefined,
+    activate: () => {
+      if (requestClearSongLog()) setStatus('song log cleared', 'ok')
+    },
+  })
+  return rows
+}
+
 /**
  * Settings → Social, in two groups: "Your profile" is what a Listener changes (the switch, Persona, name, New Persona, flag,
  * notifications, mutes); "Don't touch" is the technical part (Nostr relays), folded shut. The Account key itself is exported
@@ -464,6 +497,7 @@ export function buildRows(): SettingsRow[] {
   rows.push(vizDefaultRow())
   rows.push(choice('appearance', 'fps', 'Visualizer fps', [15, 30, 60] as const, 'lower saves battery'))
   rows.push(idleStationRow())
+  rows.push(toggle('appearance', 'stationMap', 'Station map', 'where the Station is, on Now playing'))
   rows.push(...wallpaperSettingRows('appearance'))
   rows.push(toggle('appearance', 'countPlays', 'Count plays at Radio Browser', 'anonymous, once a day per Station'))
   rows.push(...apiServerRows())
@@ -476,6 +510,7 @@ export function buildRows(): SettingsRow[] {
   rows.push({ key: 'export:qr', section: 'data', label: 'Show QR code', kind: 'action', activate: () => openExport('qr') })
   rows.push({ key: 'import', section: 'data', label: 'Import a backup', kind: 'action', hint: 'or drop a file anywhere', activate: () => openImport() })
   rows.push(...storageRows())
+  rows.push(...songLogRows())
 
   // The search guide: one text page (user, 2026-12-15), opened also from the search box.
   rows.push({ key: 'search:guide', section: 'search', label: 'How to search', kind: 'info', body: 'searchGuide' })
