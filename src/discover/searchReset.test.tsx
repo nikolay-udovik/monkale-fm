@@ -17,7 +17,7 @@ import { runSearch } from '../search'
 import { buildPlaceIndex } from '../search/places'
 import { decodePlaces, type Place } from './geobin'
 import { buildCountryAnchors, cityFor, stationPoint } from './map/approx'
-import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, inViewNow, mapView, mapZoomed, nearStations, onUserSearch, placeList, resultApprox, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap, viewPlace, settledView } from './map/state'
+import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, inViewNow, mapView, mapZoomed, nearStations, onUserSearch, placeList, resultApprox, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap, viewPlace, settledView, searchActive, inViewList } from './map/state'
 import { clearSearch } from './searches'
 import { SearchBar } from './SearchBar'
 
@@ -165,5 +165,29 @@ describe('the search bar names where the zoomed-in map is', () => {
     settledView.value = { zoom: 64, lat: 34.68, lon: 33.04 }
     expect(viewPlace.value).toMatch(/^\S.*, Cyprus$/) // Natural Earth names Limassol "Lemosos"
     settledView.value = WORLD_VIEW
+  })
+})
+
+describe('zoomed in, a sort reorders what is in view; it takes nothing away', () => {
+  afterEach(() => {
+    nearStations.value = []
+    lastQuery.value = ''
+  })
+  const st = (uuid: string, lat: number, clicks: number, tags: string[] = []): Station => ({ uuid, name: uuid, url: `https://${uuid}.example/`, tags, geo: { lat, lon: 33.3 }, clickcount: clicks })
+  it('sort:clicks keeps every Station of the area and orders them by plays; a filter keeps the matching ones', () => {
+    setMapSize(800, 600)
+    setView({ zoom: 64, lat: 35.1, lon: 33.3 })
+    results.value = []
+    nearStations.value = [st('near', 35.1, 5, ['rock']), st('mid', 35.15, 50), st('far', 35.2, 500, ['rock'])]
+    lastQuery.value = ''
+    expect(inViewNow().map((s) => s.uuid)).toEqual(['near', 'mid', 'far']) // nearest the centre first
+    lastQuery.value = 'sort:clicks'
+    expect(searchActive.value).toBe(false) // a sort is no search
+    expect(inViewNow().map((s) => s.uuid)).toHaveLength(3)
+    settledView.value = mapView.value
+    expect(inViewList.value.map((s) => s.uuid)).toEqual(['far', 'mid', 'near'])
+    lastQuery.value = '#rock sort:clicks'
+    expect(searchActive.value).toBe(true)
+    expect(inViewList.value.map((s) => s.uuid)).toEqual(['far', 'near']) // the area's rock Stations, by plays
   })
 })

@@ -109,7 +109,7 @@ function FindElsewhere() {
     )
   return (
     <div class="dc-fcol__note tone-muted">
-      Not listed? Type it in the search box: <span class="tone-fg">ukr</span> finds Ukraine, Tab adds it.
+      Not listed? Type a country, genre or language in the search box.
     </div>
   )
 }
