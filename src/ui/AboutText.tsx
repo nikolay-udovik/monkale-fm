@@ -5,7 +5,6 @@ import {
   GITHUB_URL,
   IPFS_URL,
   ITUNES_URL,
-  LICENSE_URL,
   MUSICBRAINZ_URL,
   NOSTR_URL,
   PINATA_URL,
@@ -29,15 +28,19 @@ export function AboutText() {
   return (
     <div class="mr-readme mr-about">
       <p>
-        <b>What it is.</b> MonkaleFM is a free, open-source radio: a console-style client for <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext>, the open directory of internet radio Stations.
+        <b>What it is.</b> MonkaleFM is a free, open-source web radio: a console-style client for <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext>, the open directory of internet radio Stations.
       </p>
       <p>
-        <b>How to use it.</b> Discover finds Stations (search, or the map). Now playing shows what plays, big, with the Visualizer and the EQ. Library keeps your Favorites and Recent. Press{' '}
-        <kbd>?</kbd> to see the keys; everything also works by mouse and touch.
+        <b>How to use it.</b> Discover finds Stations (search, or the map). Station shows what is playing, with the Visualizer and the EQ. Library keeps your Favorites and History. Press <kbd>?</kbd> for the
+        keys and <kbd>:</kbd> for commands; everything also works by mouse and touch.
       </p>
       <p>
-        <b>Ways to run it.</b> The simplest: in a browser, nothing to install, with the browser's limits. On Linux and mac: the desktop app, from Homebrew (it's Electron, ~120 MB). On Windows: one
-        portable .exe. On Android: the APK, ~2 MB, with Android Auto. No iPhone app: use the browser, or Add to Home Screen.
+        <b>How it is built.</b> One page hosted on <Ext href={IPFS_URL}>IPFS</Ext>: no backend, no server of ours. Your Favorites and settings stay in this browser, under this address; back them up in Data. The optional Social mode runs on
+        Nostr, see{' '}
+        <button class="mr-readme__link" onClick={() => openSettingsSection('social')}>
+          Social
+        </button>
+        .
       </p>
       {shell ? (
         <p>
@@ -47,19 +50,10 @@ export function AboutText() {
       ) : (
         <p>
           <b>Browser limits.</b> MonkaleFM is a PWA, a page served over https, so the browser's rules apply. Stations that stream only over http can't play inside the page: the ↗ open stream button plays them
-          in a new tab. The Visualizer, the EQ and recording need the Station's server to allow it (CORS); when it doesn't, the Station still plays, without them. On iPhone and iPad it's a plain player: no
-          Visualizer, EQ or recording. Most Stations work fully.
+          in a new tab. The Visualizer, the EQ and recording need the Station's server to allow it (CORS); when it doesn't, the Station still plays, without them. On an iPhone, Safari gives no audio data for
+          live streams, so the Visualizer stays flat. Most Stations work fully.
         </p>
       )}
-      <p>
-        <b>How it is built.</b> No registration, no login, no ads. There is no backend: MonkaleFM is only a client. It talks straight to <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext> and to the
-        stations, and I don't run any server, so nothing collects your data. No statistics, no analytics, no tracking. Your favorites and settings are stored on this device; export them to a file and
-        import them back in Data. Social mode is optional and runs on Nostr, see{' '}
-        <button class="mr-readme__link" onClick={() => openSettingsSection('social')}>
-          Social
-        </button>
-        .
-      </p>
       <p>
         <b>Sources.</b> Album covers come from <Ext href={ITUNES_URL}>iTunes</Ext>, <Ext href={MUSICBRAINZ_URL}>MusicBrainz</Ext>, the <Ext href={COVER_ART_ARCHIVE_URL}>Cover Art Archive</Ext> and{' '}
         <Ext href={WIKIPEDIA_URL}>Wikipedia</Ext>. Switch them off in{' '}
@@ -69,14 +63,14 @@ export function AboutText() {
         .
       </p>
       <p>
-        <b>Thanks.</b> To <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext> and its volunteers for the Station directory, to <Ext href={NOSTR_URL}>Nostr</Ext> for an open network nobody owns, to{' '}
+        <b>Thanks.</b> To <Ext href={RADIO_BROWSER_URL}>Radio Browser</Ext> and its volunteers for the Station directory, to <Ext href={NOSTR_URL}>Nostr</Ext> for an open network nobody owns, and to{' '}
         <Ext href={IPFS_URL}>IPFS</Ext> for hosting without a server, and to <Ext href={PINATA_URL}>Pinata</Ext> for pinning it for free.
       </p>
       <p>
         <b>Legal.</b> {LEGAL_TEXT}
       </p>
       <p>
-        <b>License.</b> <Ext href={LICENSE_URL}>MIT</Ext>.{' '}
+        <b>License.</b> MIT.{' '}
         {GITHUB_URL ? (
           <>
             Source: <Ext href={GITHUB_URL}>GitHub</Ext>.

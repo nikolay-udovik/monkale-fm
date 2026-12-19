@@ -2,7 +2,6 @@
 export const GITHUB_URL = 'https://github.com/nikolay-udovik/monkale-fm'
 
 export const GITHUB_SOON = 'source link coming soon'
-export const LICENSE_URL = 'https://github.com/nikolay-udovik/monkale-fm/blob/main/LICENSE'
 
 export function openGithub(): void {
   if (GITHUB_URL) window.open(GITHUB_URL, '_blank', 'noopener,noreferrer')
