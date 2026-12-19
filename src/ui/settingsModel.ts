@@ -3,6 +3,7 @@ import {
   DEFAULT_RELAYS,
   account,
   disclaimerOpen,
+  history,
   lastBackupAt,
   installPrompt,
   mutes,
@@ -30,6 +31,7 @@ import { wallpaperSettingRows } from './wallpaper'
 import { INSTALL_IOS_TEXT, INSTALL_TEXT, currentInstallMode, promptInstall } from './install'
 import { confirmClearSongLog, songLog } from '../library'
 import { confirmEraseEverything } from '../data/erase'
+import { confirmClearRecent } from '../library/recent'
 import { shell } from '../core/shell'
 export type RowKind = 'toggle' | 'choice' | 'radio' | 'action' | 'text' | 'info'
 
@@ -292,6 +294,16 @@ function recentRows(): SettingsRow[] {
   if (s.recentOn) {
     const step = (d: 1 | -1) => patch({ recentDays: stepChoice(RECENT_DAYS, settings.value.recentDays, d) })
     rows.push({ key: 'recentDays', section: 'data', label: 'Keep recent for', kind: 'choice', value: keepLabel(s.recentDays), tone: 'accent', adjust: step, activate: () => step(1) })
+    const n = history.value.length
+    rows.push({
+      key: 'recent:clear',
+      section: 'data',
+      label: '[ clear Recent ]',
+      kind: 'action',
+      value: n ? `${n} Stations` : 'empty',
+      tone: 'muted',
+      activate: () => void confirmClearRecent().then((ok) => ok && setStatus('Recent cleared', 'ok')),
+    })
   }
   return rows
 }

@@ -8,6 +8,11 @@ export interface Candidates {
 }
 
 export const ATTEMPT_TIMEOUT_MS = 7000
+/**
+ * A Station's own listed URL that timed out gets one more try with this long (user, 2026-12-19: RMC Running's one server
+ * sometimes takes 4 s just to accept the connection, so a 7 s try failed and the https guess after it never plays).
+ */
+export const OWN_RETRY_TIMEOUT_MS = 12_000
 
 /** Shown when a Station offers only http and the page is https (the upgrade to https found nothing). */
 export const HTTP_ONLY_TEXT = 'this Station only offers http, which browsers block on a secure page'

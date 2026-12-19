@@ -21,7 +21,7 @@ import { logEntries } from '../core/log'
 import { elements } from './graph'
 import { playStation, stop } from './engine'
 import { clearAlternates, alternateFor } from './alternates'
-import { HTTPS_REFUSED_TEXT } from './ladder'
+import { ATTEMPT_TIMEOUT_MS, HTTPS_REFUSED_TEXT } from './ladder'
 import type { Station } from '../core/types'
 
 const mk = (over: Partial<Station> & { uuid: string; name: string; url: string }): Station => ({
@@ -42,6 +42,8 @@ const BAD = (id: string, votes: number) => mk({ uuid: id, name: 'Eco 99fm', url:
 /** Hosts whose streams play. Everything else errors like a refused stream (media error 4). */
 let playable: string[]
 let played: string[]
+/** Hosts that stay silent (a slow server: no event, the attempt times out) on their first try, then play. */
+let slowOnce: string[] = []
 
 function fakeElement(el: HTMLAudioElement): void {
   let paused = true
@@ -59,6 +61,11 @@ function fakeElement(el: HTMLAudioElement): void {
       const src = el.src
       played.push(src)
       queueMicrotask(() => {
+        const slow = slowOnce.find((h) => src.includes(h))
+        if (slow) {
+          slowOnce = slowOnce.filter((h) => h !== slow)
+          return // silent: the attempt's timer ends it
+        }
         if (playable.some((h) => src.includes(h))) el.dispatchEvent(new Event('playing'))
         else {
           paused = true
@@ -209,6 +216,28 @@ describe('session cache', () => {
     expect(nowPlaying.value.playingUrl).toBe(ORIG.url)
     expect(alternateFor('orig')).toBeUndefined()
     expect(JSON.stringify(status.value)).not.toContain('another listing')
+  })
+})
+
+describe('a slow server', () => {
+  it("the Station's own address that timed out gets one more, longer try before any guess, and plays", async () => {
+    vi.stubGlobal('location', { protocol: 'http:' })
+    try {
+      api.search.mockImplementation(async () => [])
+      slowOnce = ['edge.example']
+      playable = ['edge.example']
+      const started = playStation(mk({ uuid: 'rmc', name: 'RMC Running', url: 'http://edge.example/rmcweb021' }))
+      await vi.advanceTimersByTimeAsync(ATTEMPT_TIMEOUT_MS + 100) // the first try times out; the second plays at once
+      await started
+      await settle()
+      expect(nowPlaying.value.state).toBe('playing')
+      expect(nowPlaying.value.playingUrl).toBe('http://edge.example/rmcweb021')
+      expect(played.filter((u) => u.startsWith('http://edge.example'))).toHaveLength(2)
+      expect(played.some((u) => u.startsWith('https://'))).toBe(false) // no https guess was needed
+    } finally {
+      vi.unstubAllGlobals()
+      slowOnce = []
+    }
   })
 })
 

@@ -8,7 +8,7 @@ import { isIOS } from '../ui/install'
 import { countClick } from '../api'
 import { applyEqToGraph } from './eq'
 import { elementFor, elements, ensureGraph, getGraph, playback, recomputeAccess, type Graph } from './graph'
-import { ATTEMPT_TIMEOUT_MS, CORS_RECHECK_MS, buildCandidates, isHlsStation, mediaErrorText, probeCors, tryOpaqueAfterTimeout, type PathKind } from './ladder'
+import { ATTEMPT_TIMEOUT_MS, CORS_RECHECK_MS, OWN_RETRY_TIMEOUT_MS, buildCandidates, isHlsStation, mediaErrorText, probeCors, tryOpaqueAfterTimeout, type PathKind } from './ladder'
 import { alternateFor, findAlternates, forgetAlternate, rememberAlternate } from './alternates'
 import { RECORDING_HANDOFF_WARNING, decidePath } from './handoff'
 import { hasNoTitles, titleFields, type StreamHeaders } from './icy'
@@ -400,7 +400,7 @@ async function loadHls(el: HTMLAudioElement, url: string, onFatal: (why: string)
   return hls
 }
 
-function attempt(kind: Kind, url: string, hlsStation: boolean, signal: AbortSignal, onLate: (why: string) => void, upgraded = false): Promise<AttemptResult> {
+function attempt(kind: Kind, url: string, hlsStation: boolean, signal: AbortSignal, onLate: (why: string) => void, upgraded = false, timeoutMs = ATTEMPT_TIMEOUT_MS): Promise<AttemptResult> {
   const el = elementFor(kind)
   resetElement(el)
   return new Promise<AttemptResult>((resolve) => {
@@ -434,8 +434,8 @@ function attempt(kind: Kind, url: string, hlsStation: boolean, signal: AbortSign
     const onAbort = () => finish({ ok: false, aborted: true, reason: 'cancelled' })
     const timer = setTimeout(
       // readyState is read here: finish() resets the element, which zeroes it.
-      () => finish({ ok: false, timeout: true, readyState: el.readyState, reason: `no audio within ${ATTEMPT_TIMEOUT_MS / 1000} s` }),
-      ATTEMPT_TIMEOUT_MS,
+      () => finish({ ok: false, timeout: true, readyState: el.readyState, reason: `no audio within ${timeoutMs / 1000} s` }),
+      timeoutMs,
     )
     if (signal.aborted) return onAbort()
     signal.addEventListener('abort', onAbort, { once: true })
@@ -545,12 +545,24 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
     }
   })()
   let corsFailure: string | null = null
+  let ownRetried = false
   for (const [ui, url] of urls.entries()) {
-    for (const kind of kinds) {
+    for (let ki = 0; ki < kinds.length; ki++) {
+      const kind = kinds[ki]!
       const t0 = performance.now()
-      const r = await attempt(kind, url, hlsStation, signal, (why) => {
+      // The listed URL's second try, after it timed out once, waits longer (OWN_RETRY_TIMEOUT_MS).
+      const retryingOwn = ownRetried && url === listed
+      let r = await attempt(kind, url, hlsStation, signal, (why) => {
         if (token === gen) reconnect(why)
-      }, upgraded)
+      }, upgraded, retryingOwn ? OWN_RETRY_TIMEOUT_MS : ATTEMPT_TIMEOUT_MS)
+      if (!r.ok && r.timeout && url === listed && !ownRetried && token === gen) {
+        // A slow server, not a refusal: the Station's own address gets one more, longer try before any guess.
+        ownRetried = true
+        log('audio', `${kind} attempt timed out for ${url}: one more try, ${OWN_RETRY_TIMEOUT_MS / 1000} s`, 'info')
+        r = await attempt(kind, url, hlsStation, signal, (why) => {
+          if (token === gen) reconnect(why)
+        }, upgraded, OWN_RETRY_TIMEOUT_MS)
+      }
       if (token !== gen) return { ok: false, stop: true, tried: urls, reasons }
       const ms = Math.round(performance.now() - t0)
       if (r.ok) {

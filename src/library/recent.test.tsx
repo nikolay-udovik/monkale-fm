@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, history, settings } from '../core/store'
 import type { HistoryEntry } from '../core/types'
 import { kv, setMemoryOnly } from '../core/storage'
-import { initRecent, pruneRecent } from './recent'
+import { confirmClearRecent, initRecent, pruneRecent } from './recent'
 import { libraryFilter, libraryFilters, shownFilter, watchSongsTab } from './state'
 import { sectionRows } from '../ui/settingsModel'
 import { confirmRequest } from '../social/modals'
@@ -59,6 +59,22 @@ describe('Recent: how long it keeps a Station', () => {
     expect(settings.value.recentDays).toBe(90)
     row('recentOn')!.activate!()
     expect(row('recentDays')).toBeUndefined()
+  })
+})
+
+describe('[ clear Recent ]', () => {
+  it('asks first; Cancel keeps the list, Clear empties it; nothing to clear asks nothing', async () => {
+    history.value = [h('a', 1), h('b', 2)]
+    const no = confirmClearRecent()
+    expect(confirmRequest.value?.body.join(' ')).toContain('2 Stations')
+    confirmRequest.value!.resolve(false)
+    expect(await no).toBe(false)
+    expect(history.value).toHaveLength(2)
+    const yes = confirmClearRecent()
+    confirmRequest.value!.resolve(true)
+    expect(await yes).toBe(true)
+    expect(history.value).toEqual([])
+    expect(await confirmClearRecent()).toBe(false)
   })
 })
 
