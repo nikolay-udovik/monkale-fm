@@ -126,14 +126,11 @@ export function showFilters(): void {
 }
 
 /**
- * A search the Listener ran (Enter in the query, a saved search, `:search`): the map goes back to the world view, so the
- * list shows the results and the map shows where they are, not the region zoomed into before (user, 2026-12-19: a search
- * for a German Station while zoomed into California showed neither). A `near:` search keeps the map: the place is the point.
+ * A search the Listener ran (Enter in the query, a saved search, `:search`). The map stays where it is: zoomed into an area,
+ * the search is in that area, and the search bar says so ("◎ in view · Warsaw, Poland"); `[ × reset ]` searches the whole
+ * world (user, 2026-12-19: "I need to look at exactly this area; if I don't, I can reset"). A `near:` search moves the map.
  */
-export function onUserSearch(query: string): void {
-  if (discoverView.peek() !== 'search' || parseQuery(query).near) return
-  resetView()
-}
+export function onUserSearch(_query: string): void {}
 export const selectedUuid = signal<string | null>(null)
 export const hoverUuid = signal<string | null>(null)
 export const mapNow = signal(Date.now())

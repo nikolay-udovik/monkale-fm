@@ -229,14 +229,14 @@ describe('selecting a list row never changes the zoom', () => {
 })
 
 describe('searching mode swaps the map for the filter column', () => {
-  it('running a search no longer collapses the map (desktop); a phone still resets the view', () => {
+  it('running a search no longer collapses the map, and keeps its area (phone too): the search is in the view', () => {
     onUserSearch('jazz #lounge')
     expect(searching.value).toBe(false)
     expect(mapOpen.value).toBe(true)
     viewport.value = { w: 390, h: 844, coarse: true }
     setView(BERLIN)
     onUserSearch('jazz')
-    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom) // the list shows the results
+    expect(mapView.value.zoom).toBe(24) // still Berlin: [ × reset ] searches the whole world
     setView(BERLIN)
     onUserSearch('near:Berlin r:50')
     expect(mapView.value.zoom).toBe(24) // near: keeps the map
