@@ -1,7 +1,7 @@
 // ICY (Shoutcast/Icecast) in-band titles. Spec §5. The parser is pure and byte-level.
 import type { Station } from '../core/types'
 import { log } from '../core/log'
-import { fetchWithTimeout, parseArtistTitle } from '../core/util'
+import { cleanStreamTitle, fetchWithTimeout, parseArtistTitle } from '../core/util'
 import { safeHttpUrl, textField } from '../core/sanitize'
 
 const MARKER = new TextEncoder().encode("StreamTitle='")
@@ -152,7 +152,7 @@ export class IcyParser {
 
 /** nowPlaying fields for a raw title. Unsplittable titles go to `track`. */
 export function titleFields(raw: string): { title?: string; artist?: string; track?: string } {
-  const t = raw.trim()
+  const t = cleanStreamTitle(raw)
   if (!t) return { title: undefined, artist: undefined, track: undefined }
   const p = parseArtistTitle(t)
   return p ? { title: t, artist: p.artist, track: p.track } : { title: t, artist: undefined, track: t }

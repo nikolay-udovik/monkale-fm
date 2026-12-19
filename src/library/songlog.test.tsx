@@ -13,12 +13,11 @@ import {
   SONGLOG_MAX,
   addSong,
   captureSong,
-  clearArmed,
   csvCell,
   initSongLog,
   loadSongLog,
   pruneSongs,
-  requestClearSongLog,
+  clearSongLog,
   sanitizeSongs,
   songLog,
   songOf,
@@ -35,6 +34,7 @@ import { libraryFilter, shownFilter } from './state'
 import { keepText, rowTime } from './SongsView'
 import { dispatchKey } from '../ui/keymap'
 import { sectionRows } from '../ui/settingsModel'
+import { confirmRequest } from '../social/modals'
 
 const DAY = 86_400_000
 const st = (uuid: string, name = `Station ${uuid}`): Station => ({ uuid, name, url: `https://${uuid}.example/s`, tags: [] })
@@ -51,7 +51,6 @@ beforeEach(() => {
   settings.value = { ...DEFAULT_SETTINGS }
   nowPlaying.value = { ...IDLE_NOW_PLAYING }
   songLog.value = []
-  clearArmed.value = false
 })
 afterEach(() => {
   setMemoryOnly(null)
@@ -127,8 +126,7 @@ describe('capture (initSongLog)', () => {
     nowPlaying.value = { ...nowPlaying.value, state: 'paused' }
     nowPlaying.value = { ...nowPlaying.value, state: 'playing' }
     expect(songLog.value).toHaveLength(1)
-    requestClearSongLog()
-    expect(requestClearSongLog()).toBe(true)
+    clearSongLog()
     expect(songLog.value).toEqual([])
     expect(kv.getItem(SONGLOG_KEY)).toBeNull()
     nowPlaying.value = { ...nowPlaying.value, thumb: 'https://x/2.jpg' }
@@ -297,14 +295,17 @@ describe('Library → Songs', () => {
     expect(calls.map((c) => c[1])).toEqual([expect.stringMatching(/^monkalefm-songs-\d{4}-\d\d-\d\d\.csv$/), expect.stringMatching(/\.txt$/)])
     expect(calls[0]![0].type).toContain('text/csv')
   })
-  it('clear asks twice, with no browser dialog', () => {
+  it("clear asks in the app's own dialog (no browser dialog); Cancel keeps the log, Clear empties it", async () => {
     const confirm = vi.fn(() => true)
     vi.stubGlobal('confirm', confirm)
     act(() => void (libraryFilter.value = 'tracks'))
     act(() => btn('[ clear ]').click())
+    expect(confirmRequest.value?.title).toBe('Clear the song log?')
+    expect(confirmRequest.value?.body.join(' ')).toContain('2 songs')
+    await act(async () => confirmRequest.value!.resolve(false))
     expect(songLog.value).toHaveLength(2)
-    expect(btn('sure? clear')).toBeTruthy()
-    act(() => btn('sure? clear').click())
+    act(() => btn('[ clear ]').click())
+    await act(async () => confirmRequest.value!.resolve(true))
     expect(songLog.value).toEqual([])
     expect(root.textContent).toContain('No songs yet')
     expect(confirm).not.toHaveBeenCalled()
@@ -326,7 +327,7 @@ describe('Library → Songs', () => {
 
 describe('Settings → Data: Song log rows', () => {
   const row = (k: string) => sectionRows('data').find((r) => r.key === k)
-  it('a switch, the keep time (only while on), and a clear that asks twice', () => {
+  it('a switch, the keep time (only while on), and a clear that asks first', async () => {
     expect(row('trackLog')!.value).toBe('on')
     expect(row('trackLogDays')!.value).toBe('30 days')
     row('trackLogDays')!.adjust!(1)
@@ -339,8 +340,9 @@ describe('Settings → Data: Song log rows', () => {
     expect(row('trackLogDays')).toBeUndefined()
     songLog.value = [entry(1, 'a', 'x')]
     row('songlog:clear')!.activate!()
-    expect(row('songlog:clear')!.label).toBe('[ sure? clear song log ]')
-    row('songlog:clear')!.activate!()
+    expect(confirmRequest.value?.body.join(' ')).toContain('the song kept on this device')
+    confirmRequest.value!.resolve(true)
+    await Promise.resolve()
     expect(songLog.value).toEqual([])
   })
 })

@@ -628,7 +628,8 @@ function onSuccess(
     if (g) kickContext(g)
   }
   if (!reconnecting) {
-    history.value = [{ station, playedAt: Date.now() }, ...history.peek().filter((h) => h.station.uuid !== station.uuid)].slice(
+    // Library → Recent, unless it is off (Settings → Data → Recent Stations)
+    if (settings.peek().recentOn) history.value = [{ station, playedAt: Date.now() }, ...history.peek().filter((h) => h.station.uuid !== station.uuid)].slice(
       0,
       HISTORY_LIMIT,
     )

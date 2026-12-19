@@ -95,6 +95,23 @@ export function downloadBlob(blob: Blob, filename: string): void {
 }
 
 /** Split "Artist - Track" using the legacy separators. */
+/**
+ * A stream title packed with track data in `~`-separated fields, as Radio Monte Carlo's streams send it:
+ * `Let's Go~Jaden Bojsen & David Guetta~~2024~UKWLG2400097~158~2026-12-19T09:09:19~2026-12-19T09:11:00~Radio Monte Carlo Running~101.68~<uuid>`
+ * (title, artist, …, ISRC, duration, start and end times, Station, …). The times change on every update, so the raw text
+ * would be a new song each time. Returns `Artist - Title`; any other title comes back as it was (trimmed). Pure.
+ */
+export function cleanStreamTitle(raw: string): string {
+  const t = raw.trim()
+  if (!t.includes('~')) return t
+  const f = t.split('~').map((x) => x.trim())
+  const [title, artist] = f
+  // Only the packed format: several fields, and a date-time or an ISRC among them (a lone `~` in a name stays as it is).
+  const packed = f.length >= 4 && f.some((x) => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(x) || /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(x))
+  if (!packed || !title) return t
+  return artist ? `${artist} - ${title}` : title
+}
+
 export function parseArtistTitle(raw: string): { artist: string; track: string } | null {
   const t = raw.trim()
   if (!t) return null

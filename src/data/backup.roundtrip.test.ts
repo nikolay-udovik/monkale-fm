@@ -74,6 +74,8 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   trackLog: false,
   trackLogDays: 7,
   keepLiked: false,
+  recentOn: false,
+  recentDays: 7,
   coverShows: 'logo',
 }
 
