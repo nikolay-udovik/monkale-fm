@@ -74,7 +74,7 @@ describe('expansion state', () => {
 })
 
 describe('what the expanded row shows', () => {
-  it('facts: country (no second flag), language, bitrate and codec, votes as ▲ (not a Favorite ♥)', () => {
+  it('facts: country (no second flag), language, bitrate and codec, votes as ▲ (not a Favorite ★)', () => {
     const f = stationFacts(st('a'))
     expect(f.map((x) => x.key)).toEqual(['country', 'language', 'quality', 'votes'])
     expect(f[0]!.text).toBe('Germany')
@@ -98,7 +98,7 @@ describe('what the expanded row shows', () => {
     const el = mount([st('a')])
     const d = el.querySelector('.mr-row__detail')!
     const labels = [...d.querySelectorAll('button')].map((b) => b.textContent)
-    expect(labels).toEqual(['▶ play', '♡', '⤴ share', '⌂ homepage'])
+    expect(labels).toEqual(['▶ play', '☆', '⤴ share', '⌂ homepage'])
     expect(d.textContent).toContain('[jazz] [lounge]')
   })
 
@@ -114,7 +114,7 @@ describe('what the expanded row shows', () => {
     const s = st('a')
     const el = mount([s])
     const btn = (t: string) => [...el.querySelectorAll('.mr-row__detail button')].find((x) => x.textContent === t) as HTMLButtonElement
-    act(() => btn('♡').click())
+    act(() => btn('☆').click())
     expect(favorites.value.map((f) => f.station.uuid)).toEqual(['a'])
     act(() => btn('⤴ share').click())
     expect(shareTarget.value?.uuid).toBe('a')

@@ -244,6 +244,8 @@ export interface Settings {
   trackLog: boolean
   /** Days the Song log keeps a track; 0 = forever. */
   trackLogDays: 0 | 7 | 30 | 90
+  /** Liked songs (♥) stay in the Song log past the keep time. On by default. */
+  keepLiked: boolean
   /** What the big cover shows first when there is both: the song's art or the Station's logo (a click flips it). */
   coverShows: 'song' | 'logo'
 }

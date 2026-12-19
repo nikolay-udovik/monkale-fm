@@ -108,12 +108,12 @@ describe('stepSubTab', () => {
 })
 
 describe('[ and ] are global keys', () => {
-  it('resolve to the sub-tab actions (and L, h/l are not bound)', () => {
+  it('resolve to the sub-tab actions (L and h are not bound; l likes the song)', () => {
     expect(resolveGlobal(key('['))).toBe('subtab.prev')
     expect(resolveGlobal(key(']'))).toBe('subtab.next')
     expect(resolveGlobal(key('L', { shift: true }))).toBeNull()
     expect(resolveGlobal(key('h'))).toBeNull()
-    expect(resolveGlobal(key('l'))).toBeNull()
+    expect(resolveGlobal(key('l'))).toBe('song.like')
   })
 
   it('Settings has no sub-tabs: the keys do nothing there', () => {

@@ -9,3 +9,9 @@ export const GLYPH = {
   prev: `|◀${TEXT}`,
   next: `▶${TEXT}|`,
 } as const
+
+/** A Favorite Station: ★ saved, ☆ not. */
+export const favGlyph = (on: boolean): string => (on ? '★' : '☆')
+
+/** A liked song (Song log): ♥ liked, ♡ not. */
+export const likeGlyph = (on: boolean): string => (on ? '♥' : '♡')

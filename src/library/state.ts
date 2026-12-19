@@ -9,7 +9,7 @@ import { songLog, songLine, type SongEntry } from './songlog'
 export type LibraryFilter = 'favorites' | 'recent' | 'tracks'
 
 export const LIBRARY_FILTERS: readonly { id: LibraryFilter; glyph: string; label: string }[] = [
-  { id: 'favorites', glyph: '♥', label: 'Favorites' },
+  { id: 'favorites', glyph: '★', label: 'Favorites' },
   { id: 'recent', glyph: '⟲', label: 'Recent' },
   { id: 'tracks', glyph: '♪', label: 'Songs' },
 ]
@@ -86,8 +86,11 @@ export function matchSongs(list: readonly SongEntry[], q: string): SongEntry[] {
   })
 }
 
-/** The Song log narrowed by the typed text, newest first. The Songs tab's cursor walks this list. */
-export const librarySongs = computed<SongEntry[]>(() => matchSongs(songLog.value, libraryQuery.value))
+/** The Songs tab shows (and exports) only the liked songs. */
+export const likedOnly = signal(false)
+
+/** The Song log, only the liked songs when `likedOnly`, narrowed by the typed text, newest first. The Songs tab's cursor walks this list. */
+export const librarySongs = computed<SongEntry[]>(() => matchSongs(likedOnly.value ? songLog.value.filter((e) => e.liked) : songLog.value, libraryQuery.value))
 
 /** The Stations of the current filter, narrowed by the typed text, in row order. The shell's cursor keys walk this list. */
 export const libraryList = computed<Station[]>(() => matchStations(libraryAll.value, libraryQuery.value))

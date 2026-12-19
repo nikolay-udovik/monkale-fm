@@ -3,7 +3,7 @@ import { defineTheme } from './types'
 // Anime pastel: soft pink, cyan and lavender on deep plum. Light text on translucent dark panels over the procedural dusk scene.
 export default defineTheme({
   id: 'sakura',
-  name: 'sakura',
+  name: 'Sakura',
   description: 'anime pastel on a pixel-art cherry-blossom dusk',
   author: 'monkale-fm',
   dark: true,

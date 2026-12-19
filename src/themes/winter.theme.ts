@@ -4,7 +4,7 @@ import { defineTheme } from './types'
 // panels over the procedural snowfall scene (a village, a lit tree, falling snow).
 export default defineTheme({
   id: 'winter',
-  name: 'winter',
+  name: 'Winter',
   description: 'snowy night village, falling snow, a lit tree',
   author: 'monkale-fm',
   dark: true,

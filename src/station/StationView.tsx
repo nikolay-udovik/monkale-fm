@@ -15,7 +15,8 @@ import { toggleFavorite } from '../ui/actions'
 import { feelLucky, luckyBusy } from '../discover'
 import { LiveStrip } from '../ui/PbarLive'
 import { VolumeBar } from '../ui/VolumeControl'
-import { GLYPH } from '../ui/glyphs'
+import { GLYPH, favGlyph, likeGlyph } from '../ui/glyphs'
+import { canLike, likePlaying, nowLiked } from '../library/songlog'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { freshStation, requestFresh } from './state'
 import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
@@ -380,7 +381,7 @@ const STAGE_LABEL: Record<StageView, string> = { cover: 'Cover', viz: 'Visualize
 
 /**
  * The phone's Station page is the player, one screen with no page scroll. Pages you swipe with a finger (native scroll
- * snapping): the cover with ♡ share and record; the Visualizer, edge to edge, a tap switches it; the Station Room's chat over the
+ * snapping): the cover with ☆ ♡ share and record; the Visualizer, edge to edge, a tap switches it; the Station Room's chat over the
  * whole page (only while Social mode shows chat); the Station's details. Under them, on every page: the page dots (with a
  * "swipe" hint until the first swipe), the name and track, ⏮ ▶ ⏭, and the volume across the whole width with the small live
  * bars beside it (a tap opens the EQ). The small player bar is hidden on this tab.
@@ -398,6 +399,8 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   useEffect(phoneVizDefault, [])
   const flag = flagEmoji(st.countrycode)
   const fav = favoriteUuids.value.has(st.uuid)
+  const likes = settings.value.trackLog
+  const liked = nowLiked.value
   const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
   const rec = !!np.recording
   const canRec = np.access === 'cors'
@@ -448,10 +451,15 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           <section class="pp-page pp-page--cover" aria-label="Cover">
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" flip />}</div>
             {!props.preview && (
-              <div class={`pp-acts${plain ? ' pp-acts--two' : ''}`}>
+              <div class="pp-acts">
                 <button class={`pp-act${fav ? ' is-on' : ''}`} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
-                  <span aria-hidden="true">{fav ? '♥' : '♡'}</span> {fav ? 'saved' : 'save'}
+                  <span aria-hidden="true">{favGlyph(fav)}</span> {fav ? 'saved' : 'save'}
                 </button>
+                {likes && (
+                  <button class={`pp-act${liked ? ' is-on' : ''}`} aria-pressed={liked} disabled={!canLike.value} title={canLike.value ? 'like this song: it is marked in Library → Songs' : 'no song title to like'} onClick={likePlaying}>
+                    <span aria-hidden="true">{likeGlyph(liked)}</span> {liked ? 'liked' : 'like'}
+                  </button>
+                )}
                 <button class="pp-act" onClick={() => openShare(st)}>
                   <span aria-hidden="true">⤴</span> share
                 </button>
@@ -518,8 +526,9 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" />}</div>
             {!props.preview && (
               // The same row as the Cover page's, so the cover keeps its size as the swipe lands.
-              <div class={`pp-acts${plain ? ' pp-acts--two' : ''}`}>
-                <span class="pp-act">{fav ? '♥ saved' : '♡ save'}</span>
+              <div class="pp-acts">
+                <span class="pp-act">{favGlyph(fav)} {fav ? 'saved' : 'save'}</span>
+                {likes && <span class="pp-act">{likeGlyph(liked)} {liked ? 'liked' : 'like'}</span>}
                 <span class="pp-act">⤴ share</span>
                 {!plain && <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>}
               </div>

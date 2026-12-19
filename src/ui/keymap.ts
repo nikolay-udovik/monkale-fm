@@ -12,6 +12,7 @@ import { TAB_IDS } from '../core/types'
 import { next, prev, stop, toggleMute, togglePause, toggleRecording } from '../audio'
 import { VOLUME_STEP } from '../audio/volume'
 import { refreshSearch } from '../search'
+import { likePlaying } from '../library/songlog'
 import { cycleViz, fsOnKey, setVizDefault, setVizFullscreen, toggleAutoCycle, toggleVizFullscreen } from '../viz'
 import { dataModal } from '../data'
 import { copyStationLink } from '../share'
@@ -100,6 +101,7 @@ export type GlobalAction =
   | 'nowplaying.toggle'
   | 'list.focus'
   | 'viz.fullscreen'
+  | 'song.like'
 
 const PLAIN: Readonly<Record<string, GlobalAction>> = {
   j: 'cursor.down',
@@ -129,6 +131,7 @@ const PLAIN: Readonly<Record<string, GlobalAction>> = {
   R: 'rec.toggle',
   a: 'fav.toggle',
   A: 'fav.addPlaying',
+  l: 'song.like',
   d: 'fav.remove',
   v: 'viz.next',
   V: 'viz.prev',
@@ -219,6 +222,8 @@ export function runAction(a: GlobalAction, k: KeyInput): void {
       return addPlaying()
     case 'fav.remove':
       return removeSelected()
+    case 'song.like':
+      return likePlaying()
     case 'viz.next':
       return cycleViz(1)
     case 'viz.prev':

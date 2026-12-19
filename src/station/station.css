@@ -72,13 +72,12 @@ html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 .pp-pager::-webkit-scrollbar { display: none; }
 /* .pp-ghost: the stand-ins at both ends that let the pages go round; laid out like a page. */
 .pp-page, .pp-ghost { flex: 0 0 100%; min-width: 0; min-height: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; gap: 10px; padding: 0 12px; }
-/* The cover: the biggest square that fits, then ♡ share rec. */
+/* The cover: the biggest square that fits, then ☆ ♡ share rec. */
 .pp-art { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
 .pp-art .mr-cover { width: min(100cqw, 100cqh - 1.6em); }
 .pp-art .mr-cover__frame { width: 100% !important; }
-.pp-acts { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-/* iPhone: no recording (plain audio only), so ♡ and share share the row. */
-.pp-acts--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp-acts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+/* One cell per action: ☆ ♡ share rec, or fewer (no ♡ while the Song log is off, no rec on iPhone). */
 .pp-act { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
 .pp-act.is-on { color: var(--warn); border-color: var(--warn); }
 .pp-act.is-rec { color: var(--error); border-color: var(--error); }

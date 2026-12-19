@@ -163,7 +163,7 @@ describe('full screen: now-playing card', () => {
     expect(card.querySelector('.viz-np__meta')!.textContent).toBe('MP3 · 128k · Germany')
     expect(card.querySelector('.viz-np__time')!.textContent).toMatch(/^\d+:\d\d$/)
     expect(card.textContent).toContain('EQ+VIZ')
-    expect([...card.querySelectorAll('.viz-np__act')].map((b) => b.getAttribute('data-key'))).toEqual(['a', 'y', 'R'])
+    expect([...card.querySelectorAll('.viz-np__act')].map((b) => b.getAttribute('data-key'))).toEqual(['a', 'l', 'y', 'R'])
   })
 
   it('says "no title" when the stream sends none, and wraps instead of clipping', () => {

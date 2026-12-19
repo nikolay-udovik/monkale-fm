@@ -37,6 +37,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['a'], 'toggle Favorite on the selected Station'],
       [['A'], 'add the playing Station to Favorites'],
       [['d'], 'remove the selected one from Favorites'],
+      [['l'], 'like the song playing (Song log on): it is marked in Library → Songs'],
       [['y'], 'copy the link of the selected or playing Station'],
       [['Y'], 'copy its stream URL'],
       [['o'], 'open its homepage'],
@@ -103,6 +104,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['Enter'], 'play'],
       [['a', 'd'], 'add, remove a Favorite'],
       [['Enter', 'y'], 'in Songs: copy the song (Artist - Title)'],
+      [['l'], 'in Songs: like or unlike the song'],
     ],
   },
   {

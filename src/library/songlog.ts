@@ -1,9 +1,9 @@
 // The Song log: each song title a Station resolves is kept on this device with the time and the Station, so a Listener can
 // look a song up later without Shazam, and export the list to build a playlist in another app (CSV or plain text).
-// On by default (Settings → Data → Song log); kept 30 days by default, or 7, 90 or forever. Stored under its own key,
-// mr:v1:songlog, never in the JSON backup.
-import { effect, signal } from '@preact/signals'
-import { nowPlaying, settings } from '../core/store'
+// On by default (Settings → Data → Song log); kept 30 days by default, or 7, 90 or forever. A liked song (♥) stays past
+// the keep time (Keep liked songs, on by default), and can be exported on its own. Stored under its own key, mr:v1:songlog, never in the JSON backup.
+import { computed, effect, signal } from '@preact/signals'
+import { nowPlaying, setStatus, settings } from '../core/store'
 import type { NowPlaying, Settings } from '../core/types'
 import { readJSON, writeJSON } from '../core/persist'
 import { kv } from '../core/storage'
@@ -29,6 +29,8 @@ export interface SongEntry {
   track?: string
   /** The raw title as the Station sent it. */
   title: string
+  /** The Listener liked it (♥): it stays past the keep time. */
+  liked?: true
 }
 
 /** The log, newest first. */
@@ -68,10 +70,10 @@ export function songOf(np: Pick<NowPlaying, 'station' | 'state' | 'title' | 'art
   return { at, uuid: st.uuid, station: st.name.trim() || st.uuid, ...(split ?? {}), title }
 }
 
-/** Entries younger than `days` (0 keeps all), at most SONGLOG_MAX. Pure. */
-export function pruneSongs(list: readonly SongEntry[], days: Settings['trackLogDays'], now: number): SongEntry[] {
+/** Entries younger than `days` (0 keeps all), or liked while `keepLiked`, at most SONGLOG_MAX. Pure. */
+export function pruneSongs(list: readonly SongEntry[], days: Settings['trackLogDays'], now: number, keepLiked = true): SongEntry[] {
   const from = days > 0 ? now - days * DAY_MS : -Infinity
-  const out = list.filter((e) => e.at >= from)
+  const out = list.filter((e) => (keepLiked && e.liked) || e.at >= from)
   return out.length > SONGLOG_MAX ? out.slice(0, SONGLOG_MAX) : out
 }
 
@@ -110,7 +112,7 @@ export function sanitizeSongs(raw: unknown): SongEntry[] {
     if (at == null || !uuid || !station || !title) continue
     const artist = textField(o.artist)
     const track = textField(o.track, MAX_TITLE)
-    out.push({ at, uuid, station, ...(artist && track ? { artist, track } : {}), title })
+    out.push({ at, uuid, station, ...(artist && track ? { artist, track } : {}), title, ...(o.liked === true ? { liked: true as const } : {}) })
   }
   return out.sort((a, b) => b.at - a.at).slice(0, SONGLOG_MAX)
 }
@@ -128,7 +130,8 @@ function setLog(next: SongEntry[]): void {
 /** Read the stored log and drop what is older than the setting allows. */
 export function loadSongLog(now = Date.now()): void {
   const stored = sanitizeSongs(readJSON<unknown>(SONGLOG_KEY, []))
-  const kept = pruneSongs(stored, settings.peek().trackLogDays, now)
+  const s = settings.peek()
+  const kept = pruneSongs(stored, s.trackLogDays, now, s.keepLiked)
   songLog.value = kept
   if (kept.length !== stored.length) save(kept)
 }
@@ -142,8 +145,72 @@ export function captureSong(now = Date.now()): boolean {
   const cur = songLog.peek()
   const next = addSong(cur, e)
   if (next === cur) return false
-  setLog(pruneSongs(next, s.trackLogDays, now))
+  setLog(pruneSongs(next, s.trackLogDays, now, s.keepLiked))
   return true
+}
+
+// ---------- like ----------
+
+/**
+ * Where the song nowPlaying holds sits in `list`: the newest line of its Station, when that line is this song (playing or
+ * paused). -1 when nothing plays, the Station sent no song, or the song is not logged. Pure.
+ */
+export function currentSongIndex(list: readonly SongEntry[], np: Pick<NowPlaying, 'station' | 'state' | 'title' | 'artist' | 'track'>): number {
+  const e = songOf(np.state === 'paused' ? { ...np, state: 'playing' } : np, 0)
+  if (!e) return -1
+  const i = list.findIndex((x) => x.uuid === e.uuid)
+  if (i < 0) return -1
+  const ek = keysOf(e)
+  return keysOf(list[i]!).some((k) => ek.includes(k)) ? i : -1
+}
+
+/** A song plays now that the Listener can like: the Song log is on and the Station sent a song. */
+export const canLike = computed(() => settings.value.trackLog && currentSongIndex(songLog.value, nowPlaying.value) >= 0)
+
+/** The song playing now is liked. */
+export const nowLiked = computed(() => {
+  const list = songLog.value
+  const i = currentSongIndex(list, nowPlaying.value)
+  return i >= 0 && !!list[i]!.liked
+})
+
+/** `e` liked or not. Pure. */
+function withLike(e: SongEntry, on: boolean): SongEntry {
+  if (on) return { ...e, liked: true }
+  const { liked: _, ...rest } = e
+  return rest
+}
+
+/** Like or unlike one line of the log (found by its time and Station). The new state, or null when it is not in the log. */
+export function toggleLike(e: Pick<SongEntry, 'at' | 'uuid'>): boolean | null {
+  const list = songLog.peek()
+  const i = list.findIndex((x) => x.at === e.at && x.uuid === e.uuid)
+  if (i < 0) return null
+  const on = !list[i]!.liked
+  const next = list.slice()
+  next[i] = withLike(list[i]!, on)
+  setLog(next)
+  return on
+}
+
+/** Like or unlike the song playing now. The new state, or null when there is no song to like (or the log is off). */
+export function toggleLikeNow(now = Date.now()): boolean | null {
+  if (!settings.peek().trackLog) return null
+  captureSong(now)
+  const list = songLog.peek()
+  const i = currentSongIndex(list, nowPlaying.peek())
+  return i < 0 ? null : toggleLike(list[i]!)
+}
+
+/** `l` and the ♡ buttons: like or unlike the song playing now, and say so. */
+export function likePlaying(): void {
+  if (!settings.peek().trackLog) return setStatus('the Song log is off: turn it on in Settings → Data to like songs', 'warn')
+  const on = toggleLikeNow()
+  if (on == null) return setStatus('no song to like: the Station sent no title', 'warn')
+  const list = songLog.peek()
+  const e = list[currentSongIndex(list, nowPlaying.peek())]
+  const t = e ? songText(e) : ''
+  setStatus(on ? `♥ liked: ${t}` : `unliked: ${t}`, on ? 'ok' : 'info')
 }
 
 /** The songs logged for one Station, newest first; `limit` caps how many. */
@@ -223,30 +290,30 @@ export function songsText(list: readonly SongEntry[]): string {
   return lines.length ? lines.join('\n') + '\n' : ''
 }
 
-/** `monkalefm-songs-YYYY-MM-DD.csv` / `.txt`. Pure. */
-export function songsFileName(kind: 'csv' | 'txt', now = new Date()): string {
-  return `monkalefm-songs-${dayKey(now)}.${kind}`
+/** `monkalefm-songs-YYYY-MM-DD.csv` / `.txt`, `monkalefm-liked-songs-…` for the liked ones only. Pure. */
+export function songsFileName(kind: 'csv' | 'txt', now = new Date(), liked = false): string {
+  return `monkalefm-${liked ? 'liked-' : ''}songs-${dayKey(now)}.${kind}`
 }
 
-/** Download the log as CSV or text. False when there is nothing to export. */
-export function exportSongs(kind: 'csv' | 'txt'): boolean {
-  const list = songLog.peek()
+/** Download the log, or only the liked songs, as CSV or text. False when there is nothing to export. */
+export function exportSongs(kind: 'csv' | 'txt', liked = false): boolean {
+  const list = liked ? songLog.peek().filter((e) => e.liked) : songLog.peek()
   if (list.length === 0) return false
   const body = kind === 'csv' ? songsCsv(list) : songsText(list)
-  downloadBlob(new Blob([body], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' }), songsFileName(kind))
+  downloadBlob(new Blob([body], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' }), songsFileName(kind, new Date(), liked))
   return true
 }
 
-/** The Song log's life: load and prune once, then log each new song, and prune again when the keep time changes. */
+/** The Song log's life: load and prune once, then log each new song, and prune again when the keep time or Keep liked songs changes. */
 export function initSongLog(): () => void {
   loadSongLog()
-  let days = settings.peek().trackLogDays
+  let rule = `${settings.peek().trackLogDays}|${settings.peek().keepLiked}`
   const stopPrune = effect(() => {
-    const d = settings.value.trackLogDays
-    if (d === days) return
-    days = d
+    const { trackLogDays: d, keepLiked } = settings.value
+    if (`${d}|${keepLiked}` === rule) return
+    rule = `${d}|${keepLiked}`
     const cur = songLog.peek()
-    const kept = pruneSongs(cur, d, Date.now())
+    const kept = pruneSongs(cur, d, Date.now(), keepLiked)
     if (kept.length !== cur.length) setLog(kept)
   })
   // Only a change of song (or of the switch) logs: a new cover, a pause or a [ clear ] does not bring the same song back.

@@ -19,7 +19,7 @@ describe('Settings → Data: the storage line', () => {
   const row = (k: string) => sectionRows('data').find((r) => r.key === k)
   it('permanent: green, no button', () => {
     storagePersisted.value = true
-    expect(row('storage')).toMatchObject({ label: 'storage', value: 'permanent', tone: 'accent2' })
+    expect(row('storage')).toMatchObject({ label: 'Storage', value: 'permanent', tone: 'accent2' })
     expect(row('storage:keep')).toBeUndefined()
   })
   it('may be cleared: warn colour, and the [ keep permanently ] button asks again', async () => {

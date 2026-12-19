@@ -24,7 +24,7 @@ export interface ThemeTokens {
 export interface ThemeDef {
   /** Lowercase letters, digits and `-`. Must equal the file name without `.theme.ts`. This is what `:theme <id>` takes. */
   id: string
-  /** Display name for pickers. */
+  /** Display name for pickers (the Settings Theme rows): each word capitalized, like `Tokyo Night`. */
   name: string
   /** One line for pickers. Optional. */
   description?: string

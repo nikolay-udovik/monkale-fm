@@ -3,7 +3,7 @@ import { defineTheme } from './types'
 // Pastel pink, teal, lavender and peach on deep indigo. Light text on translucent dark panels over the procedural sunset scene.
 export default defineTheme({
   id: 'vaporwave',
-  name: 'vaporwave',
+  name: 'Vaporwave',
   description: 'pastel sunset, grid floor and a marble bust, pixel art',
   author: 'monkale-fm',
   dark: true,

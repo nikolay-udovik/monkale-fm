@@ -27,13 +27,13 @@ describe('keyGuide', () => {
   })
 
   it('Discover list: `[ ] tabs · j/k move · Enter play · …` and `/ search` while browsing', () => {
-    expect(text('discover', 'list')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a ♥ · y share · \/ search · m map/)
+    expect(text('discover', 'list')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a ★ · y share · \/ search · m map/)
     expect(text('discover', 'list')).not.toContain('Esc map')
     expect(text('discover', 'list')).not.toContain('L live')
   })
 
   it('Discover while searching: `Esc map` instead of `/ search`', () => {
-    expect(text('discover', 'search')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a ♥ · Tab filters · Esc map/)
+    expect(text('discover', 'search')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a ★ · Tab filters · Esc map/)
     expect(text('discover', 'search')).not.toContain('/ search')
     expect(text('discover', 'query')).toContain('Esc map')
     expect(text('discover', 'filters')).toContain('Enter toggle')
@@ -64,7 +64,7 @@ describe('keyGuide', () => {
   })
 
   it('Library, Station and Settings have their own guides', () => {
-    expect(text('library', 'list')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a\/d ♥/)
+    expect(text('library', 'list')).toMatch(/^\[ \] tabs · j\/k move · Enter play · a\/d ★/)
     expect(text('station', 'panel')).toContain('e EQ')
     expect(text('station', 'panel')).toContain('f full screen')
     expect(text('station', 'eq')).toContain('h/l band')

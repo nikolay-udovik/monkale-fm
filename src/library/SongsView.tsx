@@ -1,5 +1,6 @@
 // Library → Songs: the Song log, newest first. A row copies its `Artist - Title` (click, tap, or Enter on the cursor row);
-// the bar above exports the list as CSV or text for a playlist elsewhere, and clears it (press twice).
+// its ♡ likes it (or l on the cursor row). The bar above shows only the liked songs, exports what it shows as CSV or text
+// for a playlist elsewhere, and clears the log (press twice).
 import { getCursor, setCursor, setStatus, settings } from '../core/store'
 import type { KeyInput } from '../core/types'
 import { Empty } from '../ui/kit'
@@ -9,8 +10,9 @@ import { copyText } from '../ui/actions'
 import { touch as touchUi } from '../ui/mobile'
 import { viewRows } from '../ui/state'
 import { dayKey, pad2 } from '../core/util'
-import { clearArmed, exportSongs, requestClearSongLog, songLog, songLine, songText, songTime, type SongEntry } from './songlog'
-import { librarySongs } from './state'
+import { likeGlyph } from '../ui/glyphs'
+import { clearArmed, exportSongs, requestClearSongLog, songLog, songLine, songText, songTime, toggleLike, type SongEntry } from './songlog'
+import { librarySongs, likedOnly } from './state'
 
 /** Touch rows: tall enough for a finger. */
 const TOUCH_SONG_H = 44
@@ -23,9 +25,10 @@ export function rowTime(at: number, now = Date.now()): string {
 }
 
 /** The muted line over the list, with the actual keep time. Pure. */
-export function keepText(days: number): string {
+export function keepText(days: number, keepLiked = false): string {
   const kept = days === 0 ? 'kept' : `kept ${days} days`
-  return `Songs you heard, ${kept} on this device. Export them to build a playlist in another app.`
+  const liked = days > 0 && keepLiked ? ' (liked ones stay)' : ''
+  return `Songs you heard, ${kept} on this device${liked}. Export them to build a playlist in another app.`
 }
 
 export async function copySong(e: SongEntry): Promise<void> {
@@ -35,7 +38,14 @@ export async function copySong(e: SongEntry): Promise<void> {
 }
 
 function onExport(kind: 'csv' | 'txt'): void {
-  if (!exportSongs(kind)) setStatus('no songs to export yet', 'warn')
+  const liked = likedOnly.peek()
+  if (!exportSongs(kind, liked)) setStatus(liked ? 'no liked songs to export yet' : 'no songs to export yet', 'warn')
+}
+
+/** Like or unlike a song of the list, and say so. */
+export function likeSong(e: SongEntry): void {
+  const on = toggleLike(e)
+  if (on != null) setStatus(on ? `${likeGlyph(true)} liked: ${songText(e)}` : `unliked: ${songText(e)}`, on ? 'ok' : 'info')
 }
 
 function onClear(): void {
@@ -45,19 +55,28 @@ function onClear(): void {
   } else setStatus('press clear again to empty the song log', 'warn')
 }
 
-/** The line over the Songs list: what it is, and `[ export CSV ] [ export text ] [ clear ]`. */
+/** The line over the Songs list: what it is, and `[ ♥ liked only ] [ export CSV ] [ export text ] [ clear ]`. */
 export function SongsBar() {
   const days = settings.value.trackLogDays
   const armed = clearArmed.value
-  const empty = songLog.value.length === 0
+  const liked = likedOnly.value
+  const empty = (liked ? songLog.value.filter((e) => e.liked) : songLog.value).length === 0
   return (
     <div class="lib__songs" role="group" aria-label="Song log">
-      <div class="tone-muted">{keepText(days)}</div>
+      <div class="tone-muted">{keepText(days, settings.value.keepLiked)}</div>
       <div>
-        <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('csv')} title="download time, Station, artist and title as CSV">
+        <button
+          class={`lib__backup-btn ${liked ? 'tone-accent2' : 'tone-muted'}`}
+          aria-pressed={liked}
+          onClick={() => (likedOnly.value = !liked)}
+          title={liked ? 'show every song' : 'show and export only the songs you liked'}
+        >
+          [ {likeGlyph(liked)} liked only ]
+        </button>{' '}
+        <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('csv')} title={`download time, Station, artist and title${liked ? ' of the liked songs' : ''} as CSV`}>
           [ export CSV ]
         </button>{' '}
-        <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('txt')} title="download one 'Artist - Title' per line">
+        <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('txt')} title={`download one 'Artist - Title' per line${liked ? ', liked songs only' : ''}`}>
           [ export text ]
         </button>{' '}
         <button class={`lib__backup-btn ${armed ? 'tone-warn' : 'tone-muted'}`} disabled={empty && !armed} onClick={onClear} title="empty the song log on this device">
@@ -83,16 +102,21 @@ export function SongList(props: { empty: string }) {
         rowH={touch ? TOUCH_SONG_H : undefined}
         reveal={cur}
         onRows={(r) => (viewRows.value = r)}
-        onRowClick={(i) => {
+        onRowClick={(i, ev) => {
           setCursor('library', i)
           const e = list[i]
-          if (e) void copySong(e)
+          if (!e) return
+          if ((ev.target as Element | null)?.closest?.('.lib-song__like')) likeSong(e)
+          else void copySong(e)
         }}
         renderRow={(i) => {
           const e = list[i]!
           const sel = i === cur
           return (
-            <div class={`mr-row lib-song${sel ? ' is-sel' : ''}`} title={`${songTime(e.at)} · ${e.station} · click to copy`}>
+            <div class={`mr-row lib-song${sel ? ' is-sel' : ''}${e.liked ? ' is-liked' : ''}`} title={`${songTime(e.at)} · ${e.station} · click to copy`}>
+              <button class="lib-song__like" aria-pressed={!!e.liked} aria-label={e.liked ? `Unlike ${songText(e)}` : `Like ${songText(e)}`} title={e.liked ? 'unlike' : 'like'} tabIndex={-1}>
+                {likeGlyph(!!e.liked)}
+              </button>
               <span class="lib-song__time tone-muted">{rowTime(e.at, now)}</span>
               <span class="lib-song__line" data-key={sel ? 'Enter' : undefined}>
                 {songLine(e)}
@@ -108,7 +132,7 @@ export function SongList(props: { empty: string }) {
 
 /**
  * Keys on the Songs tab (desktop): j/k and the arrows move, g/G and Home/End jump, PageUp/PageDown and Ctrl-d/u page,
- * Enter and y copy the song under the cursor. Other keys fall through to the shell.
+ * Enter and y copy the song under the cursor, l likes or unlikes it. Other keys fall through to the shell.
  */
 export function songsOnKey(k: KeyInput): boolean {
   if (k.alt || k.meta) return false
@@ -142,6 +166,11 @@ export function songsOnKey(k: KeyInput): boolean {
     case 'y': {
       const e = list[at]
       if (e) void copySong(e)
+      return true
+    }
+    case 'l': {
+      const e = list[at]
+      if (e) likeSong(e)
       return true
     }
     default:

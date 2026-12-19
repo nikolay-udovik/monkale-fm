@@ -46,6 +46,7 @@ describe.each(THEME_ENTRIES.map((e) => [e.file, e] as const))('Theme %s', (file,
 
   it('has a display name and a dark flag', () => {
     expect(typeof def.name === 'string' && def.name.trim().length > 0, fail('name is required')).toBe(true)
+    expect(def.name, fail('name: capitalize each word, like Tokyo Night')).toMatch(/^[A-Z0-9][^ ]*( [A-Z0-9][^ ]*)*$/)
     expect(typeof def.dark, fail('dark must be true or false')).toBe('boolean')
   })
 

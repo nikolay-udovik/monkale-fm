@@ -46,12 +46,12 @@ function frame(layers: Partial<Layers>) {
 }
 
 describe('map renderer', () => {
-  it('draws Stations as text glyphs: ● results, ♥ Favorites, ◆ Listeners', () => {
+  it('draws Stations as text glyphs: ● results, ★ Favorites, ◆ Listeners', () => {
     const a = st('a', 50, 8)
     const b = st('b', 51, 10)
     const c = st('c', 52, 9)
     const f = frame({ results: [a], favorites: [b], listeners: [{ station: c, count: 3 }] })
-    expect(f.text()).toEqual(expect.arrayContaining(['●', '♥', '◆', '3']))
+    expect(f.text()).toEqual(expect.arrayContaining(['●', '★', '◆', '3']))
     expect(f.hits).toHaveLength(3)
   })
 

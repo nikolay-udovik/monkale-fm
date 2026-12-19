@@ -1,5 +1,5 @@
 // Canvas rendering of the Discover map as character-cell art (spec §18.8): a dot grid (land, sea, a dimmer night shade),
-// faint dotted coast and border lines, city labels, and Stations as text glyphs (● ♥ ◆ ▶, clusters as [12]).
+// faint dotted coast and border lines, city labels, and Stations as text glyphs (● ★ ◆ ▶, clusters as [12]).
 // Flat colour only: no glow, no circles, no gradient, no translucency. Nothing here animates or loops on its own.
 import type { Palette, Station } from '../../core/types'
 import type { Place } from '../geobin'
@@ -504,7 +504,7 @@ function drawStations(a: DrawArgs, layout: Layout): void {
   for (const p of layout.near) glyph(ctx, pal, layout, p, '●', near)
   for (const p of layout.results) glyph(ctx, pal, layout, p, '●', pal.accent)
   ctx.font = font(true)
-  for (const p of layout.favorites) glyph(ctx, pal, layout, p, '♥', pal.accent2)
+  for (const p of layout.favorites) glyph(ctx, pal, layout, p, '★', pal.accent2)
 
   // Clusters: a bracketed count as text, [12].
   for (const c of layout.clusters) {

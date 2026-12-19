@@ -4,7 +4,7 @@ import { defineTheme } from './types'
 // noon, orange at sunset, a pastel night). The text colours never change; only the picture behind the panels does.
 export default defineTheme({
   id: 'daylight',
-  name: 'daylight',
+  name: 'Daylight',
   description: 'bright hills under a sky that follows your clock',
   author: 'monkale-fm',
   dark: false,

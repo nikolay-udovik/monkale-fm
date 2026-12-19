@@ -3,7 +3,7 @@ import { defineTheme } from './types'
 // Rainy cyberpunk alley: hot pink, cyan and violet on near-black blue. Light text on translucent dark panels over the procedural scene.
 export default defineTheme({
   id: 'neon-alley',
-  name: 'neon alley',
+  name: 'Neon Alley',
   description: 'hot pink and cyan neon over a rainy pixel-art alley',
   author: 'monkale-fm',
   dark: true,
