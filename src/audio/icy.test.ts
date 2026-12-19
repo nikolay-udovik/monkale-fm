@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { IcyParser, parseMetadataBlock, startIcyTitles, streamHeaders, titleFields } from './icy'
+import { describe, expect, it, vi } from 'vitest'
+import { ICY_RETRY_MS, IcyParser, hasNoTitles, parseMetadataBlock, startIcyTitles, streamHeaders, titleFields } from './icy'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 
@@ -148,5 +148,58 @@ describe('streamHeaders: what the stream says about itself', () => {
   })
   it('strips control and bidi characters', () => {
     expect(streamHeaders(h({ 'icy-name': 'A‮B' }))?.name).toBe('AB')
+  })
+})
+
+describe('startIcyTitles: a slow server is tried again, a refusing one is not', () => {
+  const titleChunk = () => {
+    const meta = new TextEncoder().encode("StreamTitle='Artist - Song';")
+    const block = new Uint8Array(1 + 32)
+    block[0] = 2
+    block.set(meta, 1)
+    const chunk = new Uint8Array(64 + block.length)
+    chunk.set(block, 64)
+    return chunk
+  }
+  it('a timeout before any title: tried again after ICY_RETRY_MS, titles come, the Station is not marked titleless', async () => {
+    vi.useFakeTimers()
+    const realFetch = globalThis.fetch
+    let calls = 0
+    globalThis.fetch = (async () => {
+      calls++
+      if (calls === 1) throw new DOMException('timeout', 'TimeoutError')
+      return new Response(new ReadableStream({ start: (c) => (c.enqueue(titleChunk()), c.close()) }), { headers: { 'icy-metaint': '64' } })
+    }) as typeof fetch
+    try {
+      const titles: string[] = []
+      const stop = startIcyTitles({ station: { uuid: 'slow', name: 'Slow FM' }, url: 'http://slow.example/s', onTitle: (t) => titles.push(t) })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(hasNoTitles('slow')).toBe(false)
+      await vi.advanceTimersByTimeAsync(ICY_RETRY_MS + 10)
+      expect(calls).toBe(2)
+      expect(titles).toEqual(['Artist - Song'])
+      stop()
+    } finally {
+      globalThis.fetch = realFetch
+      vi.useRealTimers()
+    }
+  })
+  it('refused at once (CORS, blocked): no retry, the Station is marked titleless so the now-playing APIs take over', async () => {
+    const realFetch = globalThis.fetch
+    let calls = 0
+    globalThis.fetch = (async () => {
+      calls++
+      throw new TypeError('Failed to fetch')
+    }) as typeof fetch
+    try {
+      let unavailable = false
+      startIcyTitles({ station: { uuid: 'cors', name: 'Blocked FM' }, url: 'https://b.example/s', onTitle: () => {}, onUnavailable: () => (unavailable = true) })
+      await new Promise((r) => setTimeout(r, 10))
+      expect(unavailable).toBe(true)
+      expect(hasNoTitles('cors')).toBe(true)
+      expect(calls).toBe(1)
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

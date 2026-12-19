@@ -232,8 +232,9 @@ export const ICY_MAX_RETRIES = 3
 
 /**
  * Opens the second connection with `Icy-MetaData: 1`. Returns a function that aborts it.
- * A Station that never delivers metadata (HTTP error, no block found) is remembered as `noTitles`. A connection that
- * delivered titles and then dropped is not: it reconnects a few times, so one network hiccup does not end the titles.
+ * A Station that answers but has no metadata (HTTP error, no block found, a stream with none) is remembered as `noTitles`.
+ * A connection that fails before any title (a slow server, a timeout: user, 2026-12-19, RMC Running) or that delivered titles
+ * and then dropped is not: it reconnects a few times, so a slow or flaky server does not end the titles for the session.
  */
 export function startIcyTitles(opts: IcyOptions): () => void {
   const ctl = new AbortController()
@@ -253,7 +254,7 @@ export function startIcyTitles(opts: IcyOptions): () => void {
       const res = await fetchWithTimeout(opts.url, {
         headers: { 'Icy-MetaData': '1' },
         signal: ctl.signal,
-        timeoutMs: 8000,
+        timeoutMs: 12_000,
         cache: 'no-store',
         credentials: 'omit',
       })
@@ -298,11 +299,14 @@ export function startIcyTitles(opts: IcyOptions): () => void {
       return { got, end: false }
     } catch (e) {
       if (ctl.signal.aborted) return { got, end: true }
-      if (!got) {
+      // Refused at once (CORS, blocked): no titles here, the now-playing APIs take over. A timeout is a slow server and says
+      // nothing about its titles: try again (the loop gives up after a few).
+      const timedOut = e instanceof DOMException && e.name === 'TimeoutError'
+      if (!got && !timedOut) {
         unavailable(e instanceof Error ? e.message : String(e))
         return { got, end: true }
       }
-      log('audio', `ICY: connection dropped (${e instanceof Error ? e.message : String(e)})`, 'info')
+      log('audio', `ICY: connection ${got ? 'dropped' : 'timed out'} (${e instanceof Error ? e.message : String(e)})`, 'info')
       return { got, end: false }
     }
   }
