@@ -67,18 +67,27 @@ describe('SearchBar', () => {
       expect(sugs()).toEqual(['♪ genrejazz1,423', '♪ genrejalisco74', '♪ genresmooth jazz245'])
     })
 
-    it('a plain word: the filters it may be, and the search in Station names; the exact one on top', () => {
+    it('a plain word: the filters it may be, and the search in Station names; the exact one on top, never marked for Enter', () => {
       focus()
       type('germ')
       expect(sugs()).toEqual(['⌕ name“germ”in Station names', '⚑ country🇩🇪 Germany6,642', '¶ languagegerman · deutsch5,000'])
       type('jazz')
-      expect(sugs()[0]).toBe('♪ genrejazz1,423↵') // "jazz" names the genre exactly: Enter takes it
+      expect(sugs()[0]).toBe('♪ genrejazz1,423') // suggested on top, but Enter runs the words (user, 2026-12-19)
       expect(sugs()[1]).toBe('⌕ name“jazz”in Station names')
     })
 
-    it('Enter: a word that names a genre exactly is the genre; any other words search Station names, never completed', () => {
+    it('Enter runs the words as typed, never a completion: "jazz" and "radio" stay words; Tab or ↓ picks the genre', () => {
       focus()
       type('jazz')
+      key('Enter')
+      expect(runSearch).toHaveBeenLastCalledWith('jazz')
+      focus()
+      type('radio')
+      key('Enter')
+      expect(runSearch).toHaveBeenLastCalledWith('radio')
+      focus()
+      type('jazz')
+      key('ArrowDown')
       key('Enter')
       expect(runSearch).toHaveBeenLastCalledWith('#jazz')
       focus()
@@ -91,10 +100,10 @@ describe('SearchBar', () => {
       act(() => void (vocab.value = { ...vocab.value, languages: [...vocab.value.languages, { value: 'rock', label: 'rock', count: 4 }], tags: [...vocab.value.tags, { value: 'rock', label: 'rock', count: 2942 }] }))
       focus()
       type('rock')
-      expect(sugs()[0]).toBe('♪ genrerock2,942↵')
+      expect(sugs()[0]).toBe('♪ genrerock2,942')
       expect(sugs().some((t) => t.startsWith('¶ language'))).toBe(false)
       key('Enter')
-      expect(runSearch).toHaveBeenLastCalledWith('#rock')
+      expect(runSearch).toHaveBeenLastCalledWith('rock')
     })
 
     it('a Station name that ends in a genre word runs as a name: "radio swiss jazz" stays words', () => {

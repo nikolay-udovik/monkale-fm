@@ -355,10 +355,10 @@ export function suggest(text: string, caret: number, vocab: Vocab, limit = MAX_S
     const tok = phrase?.token ?? token
     const found = phrase?.found ?? findFilters(typed, vocab, limit, false)
     if (found.length > 0) {
-      // The words may be a filter, or part of a Station's name: both are offered, and the list says which is which. The one
-      // on top is what Enter takes: the filter when the words name it exactly and are all there is to the search ("jazz",
-      // "cc:DE france"), else the name search. With other name words before them they are part of a name: "athens free
-      // radio" is a Station, not "athens free" with the genre radio.
+      // The words may be a filter, or part of a Station's name: both are offered, and the list says which is which. The
+      // filter that names the words exactly goes on top ("jazz", "cc:DE france"), else the name search. Only a suggestion:
+      // Enter runs the words as typed, a pick (Tab, ↓, a click) takes a row. With other name words before them they are part
+      // of a name: "athens free radio" is a Station, not "athens free" with the genre radio.
       const words = text.slice(tok.start, Math.min(caret, tok.end))
       const filters = found.map(filterSuggestion)
       const name: Suggestion = { kind: 'name', label: parseQuery(text.slice(0, Math.min(caret, tok.end))).name || words, detail: 'in Station names', insert: tok.raw, done: true }

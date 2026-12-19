@@ -147,10 +147,11 @@ describe('search journeys (query bar → pipeline → fake Radio Browser)', () =
     expect(sent.every((p) => !p.tagList)).toBe(true)
   })
 
-  it('"hip hop" + Enter is the genre in every spelling (any case), never a name word, never "chip"', async () => {
+  it('"hip hop" + Tab is the genre in every spelling (any case), never "chip"; Enter alone keeps the words', async () => {
     focus()
     typeMore('hip hop')
-    expect(rows()[0]).toBe('♪ genrehip hop771↵')
+    expect(rows()[0]).toBe('♪ genrehip hop771') // suggested, never taken by Enter alone
+    press('Tab')
     press('Enter')
     await settled()
     expect(lastQuery.value).toBe('#"hip hop"')
@@ -179,6 +180,7 @@ describe('search journeys (query bar → pipeline → fake Radio Browser)', () =
     press('Tab')
     expect(input().value).toBe('cc:UA cc:PL ')
     typeMore('jazz')
+    press('Tab')
     press('Enter')
     await settled()
     expect(lastQuery.value).toBe('cc:UA cc:PL #jazz')
@@ -192,6 +194,7 @@ describe('search journeys (query bar → pipeline → fake Radio Browser)', () =
     typeMore('jazz')
     press('Tab')
     typeMore('blues')
+    press('Tab')
     press('Enter')
     await settled()
     expect(lastQuery.value).toBe('cc:UA #jazz #blues')
@@ -201,10 +204,11 @@ describe('search journeys (query bar → pipeline → fake Radio Browser)', () =
   it('"русский" finds the language russian (its own name), not the stray value; with rock it is Russian rock', async () => {
     focus()
     typeMore('русский')
-    expect(rows()[0]).toBe('¶ languagerussian · русский1,461↵')
+    expect(rows()[0]).toBe('¶ languagerussian · русский1,461')
     press('Tab')
     expect(input().value).toBe('lang:russian ')
     typeMore('rock')
+    press('Tab')
     press('Enter')
     await settled()
     expect(lastQuery.value).toBe('lang:russian #rock')
@@ -232,12 +236,13 @@ describe('search journeys (query bar → pipeline → fake Radio Browser)', () =
     expect(input().value).toBe('jazz #"hip hop" ')
   })
 
-  it('after a filter a genre word alone is the genre: cc:GR then jazz is Greek jazz, not the name "jazz"', async () => {
+  it('after a filter, Tab on a genre word makes it the genre: cc:GR then jazz is Greek jazz', async () => {
     focus()
     typeMore('greece')
     press('Tab')
     typeMore('jazz')
-    expect(rows()[0]).toBe('♪ genrejazz3,000↵')
+    expect(rows()[0]).toBe('♪ genrejazz3,000')
+    press('Tab')
     press('Enter')
     await settled()
     expect(lastQuery.value).toBe('cc:GR #jazz')
