@@ -53,7 +53,7 @@ describe('keyGuide', () => {
     expect(text('library', 'list')).toContain('m map')
     expect(text('station', 'panel')).not.toMatch(/\bw\b/)
     expect(text('station', 'panel')).toContain('c auto')
-    expect(text('discover', 'query')).toContain('Enter take the top row')
+    expect(text('discover', 'query')).toContain('Enter search')
     settings.value = { ...DEFAULT_SETTINGS }
   })
 

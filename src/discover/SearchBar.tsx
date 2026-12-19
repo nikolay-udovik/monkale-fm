@@ -6,6 +6,7 @@ import { lastQuery, results, savedSearches, search } from '../core/store'
 import { parseQuery, type GeoQuery } from '../search'
 import { applySuggestion, chipsOf, removeLastChip, removeToken, stepHistory, suggest, tokenAt, type Chip, type SuggestKind, type Suggestion, type TokenRange } from '../search/suggest'
 import { ensureVocab, vocab } from '../search/vocab'
+import { genreKey } from '../search/genres'
 import { WinKey } from '../ui/kit'
 import { mobile, touch } from '../ui/mobile'
 import { focusQuery } from '../ui/state'
@@ -38,6 +39,13 @@ export function chipsToShow(draft: string, active: string, editing?: TokenRange 
   // The token being typed is not a chip yet: `#ja` becomes one when it is finished.
   const chips = chipsOf(draft).filter((c) => !editing || c.start !== editing.start)
   return { chips, source: 'draft' }
+}
+
+/** The typed words are this filter's own name, not the start of it: "rock" is #rock, "germany" is Germany; "#ja" is not #jazz. */
+function namesExactly(it: Suggestion, typed: string): boolean {
+  const words = genreKey(typed.replace(/^(#|cc:|country:|lang:)/i, ''))
+  // A language row reads "russian · русский": either of its names counts.
+  return !!words && it.label.split(' · ').some((n) => genreKey(n.trim()) === words)
 }
 
 export function SearchBar() {
@@ -131,11 +139,23 @@ export function SearchBar() {
     el()?.focus()
   }
   /** Enter: the row picked, else the top one (it is on screen, so nothing is guessed): a filter is put in and run, a name search runs the words. */
+  // Enter runs what was typed, never a completion of it (user, 2026-12-19: "rock" became lang:rock). What it takes without a
+  // pick: the guide when `?` is all there is, and a filter the words name exactly ("rock" is #rock). Any other row only when
+  // picked (↑/↓ to it, Tab, a click).
+  const enterRow = (): number => {
+    if (!listOpen) return -1
+    if (sel >= 0) return sel
+    const top = items[0]
+    if (!top) return -1
+    if (top.kind === 'guide' && items.length === 1) return 0
+    return top.kind === 'tag' || top.kind === 'country' || top.kind === 'lang' ? (namesExactly(top, sug.token.raw) ? 0 : -1) : -1
+  }
   const enter = (input: HTMLInputElement) => {
-    const it = listOpen ? items[sel >= 0 ? sel : 0] : undefined
+    const at = enterRow()
+    const it = at >= 0 ? items[at] : undefined
     if (it?.kind === 'guide') return openSearchGuide(guidePart ?? undefined)
     if (!it || it.kind === 'name') return run(input.value)
-    if (!it.done) return accept(sel >= 0 ? sel : 0) // a keyword like cc: wants its value next
+    if (!it.done) return accept(at) // a keyword like cc: wants its value next
     const r = applySuggestion(input.value, sug.token, it)
     put(r.text, r.caret)
     run(r.text.trim())
@@ -354,7 +374,7 @@ export function SearchBar() {
                 {it.kind === 'name' ? `“${it.label}”` : it.label}
               </span>
               {it.detail && <span class="dc-sug__detail">{it.detail}</span>}
-              {i === (sel >= 0 ? sel : 0) && !touch.value && <span class="dc-sug__enter" aria-hidden="true">↵</span>}
+              {i === enterRow() && !touch.value && <span class="dc-sug__enter" aria-hidden="true">↵</span>}
             </button>
           ))}
         </div>

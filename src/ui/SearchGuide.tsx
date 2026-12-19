@@ -49,7 +49,7 @@ export function SearchGuide() {
           each suggestion is: <span class="tone-accent2">♪ genre</span>, <span class="tone-accent">⚑ country</span>,{' '}
           <span class="tone-warn">¶ language</span>, or <span class="tone-muted">⌕ name</span> (your words searched in station names).
         </p>
-        <Row ex="Enter">takes the top row (it is marked ↵)</Row>
+        <Row ex="Enter">searches what you typed; ↓ to a row first and Enter takes it (it is marked ↵)</Row>
         <Row ex="Tab">puts a genre, country or language in and stays, so you can add another</Row>
         <Row ex="hip hop">the genre, in every spelling (hiphop, hip-hop)</Row>
         <Row ex="athens free radio">a station by its name</Row>

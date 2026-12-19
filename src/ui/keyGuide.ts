@@ -52,7 +52,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:chat': [g('Enter', 'send'), g('Ctrl-e', 'emoji'), g('Esc', 'leave')],
   'discover:map': [g('←↑↓→', 'pan'), g('+/-', 'zoom'), g('j/k', 'step'), g('Enter', 'play'), g('0', 'reset'), g('P', 'playing'), g('L', 'lucky'), g('s', 'list'), g('f', 'filters')],
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
-  'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
+  'discover:query': [g('Enter', 'search'), g('↑/↓', 'pick a row, Enter takes it'), g('Tab', 'add a filter'), g('Esc', 'map')],
   // Library
   'library:songs': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'copy'), g('l', '♥'), g('/', 'filter')],
   'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '★'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],

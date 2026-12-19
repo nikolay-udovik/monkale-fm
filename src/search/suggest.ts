@@ -200,7 +200,9 @@ export function findFilters(q: string, vocab: Vocab, limit = MAX_SUGGESTIONS, lo
   }
   const g = genresOf(vocab.tags)
   add('tags', 2, g.entries, (e) => [...(g.spellings.get(genreKey(e.value)) ?? [e.value])], (e) => e.value)
-  out.sort((a, b) => a.rank - b.rank || a.order - b.order || b.f.count - a.f.count)
+  // Equally good matches: the one more Stations carry first (the genre rock, 2,942, before the stray language "rock", 4);
+  // the kind decides only a tie.
+  out.sort((a, b) => a.rank - b.rank || b.f.count - a.f.count || a.order - b.order)
   return out.slice(0, limit).map((x) => x.f)
 }
 
