@@ -281,6 +281,14 @@ html.is-mobile .mr-notice li { margin: 0.7em 0; }
 html.is-mobile .mr-notice__act { position: sticky; bottom: -12px; padding: 10px 0 4px; background: var(--surface); }
 html.is-mobile .mr-notice__act .mr-btn { width: 100%; background: var(--accent); color: var(--on-accent, var(--bg)); border-color: var(--accent); font-weight: 700; justify-content: center; }
 html.is-mobile .mr-notice__act .mr-btn:hover, html.is-mobile .mr-notice__act .mr-btn:focus-visible { background: var(--fg); color: var(--bg); }
+/* Welcome on a phone: the buttons inside a line (Install, [ off ], GitHub) are plain accent text in the line, not 44px boxes that
+   break it; "I agree" is one full-width filled button pinned to the bottom, always in reach (user, 2026-12-19). */
+html.is-mobile .mr-welcome { gap: 0.5em; }
+html.is-mobile .mr-welcome__body .mr-btn { min-height: 0; padding: 0; border: 0; margin-left: 0.5ch; color: var(--accent); }
+html.is-mobile .mr-welcome__act { position: sticky; bottom: -12px; margin-top: 0.6em; padding: 10px 0 4px; background: var(--surface); }
+html.is-mobile .mr-welcome__act .mr-btn { flex: 1; background: var(--accent); color: var(--on-accent, var(--bg)); border-color: var(--accent); font-weight: 700; justify-content: center; }
+html.is-mobile .mr-welcome__act .mr-btn:hover, html.is-mobile .mr-welcome__act .mr-btn:focus-visible { background: var(--fg); color: var(--bg); }
+html.is-mobile .mr-welcome__act .mr-cursor { display: none; }
 html.is-mobile .mr-data__actions { gap: 8px; }
 html.is-mobile .mr-data__row { white-space: normal; }
 html.is-touch .mr-soc__actions { gap: 8px; }
