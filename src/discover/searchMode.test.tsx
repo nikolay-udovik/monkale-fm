@@ -305,23 +305,26 @@ describe('Discover search mode', () => {
       act(() => void (viewport.value = { w: 390, h: 844, coarse: true }))
     })
 
-    it('shows a filters toggle; it opens the column as a sheet, ✕ and Esc close it', () => {
-      expect(root.querySelector('.dc-sheet')).toBeNull()
-      const toggle = root.querySelector('.dc-filtertoggle') as HTMLButtonElement
-      expect(toggle.textContent).toBe('filters')
-      act(() => toggle.click())
+    const tab = (id: string) => root.querySelector(`[data-subtab="${id}"]`) as HTMLButtonElement
+    it('List | Map | Filters: Filters shows the column in place of the list (no sheet over the page); Esc and List go back', () => {
+      expect(tab('list').getAttribute('aria-selected')).toBe('true')
+      act(() => tab('filters').click())
       expect(filtersOpen.value).toBe(true)
-      expect(root.querySelector('.dc-sheet .dc-fcol')).toBeTruthy()
-      act(() => (root.querySelector('.dc-sheet__x') as HTMLButtonElement).click())
+      expect(root.querySelector('.dc-mpane .dc-sheet--pane .dc-fcol')).toBeTruthy()
+      expect(root.querySelector('.dc-sheet__x')).toBeNull()
+      act(() => tab('list').click())
       expect(root.querySelector('.dc-sheet')).toBeNull()
-      act(() => toggle.click())
-      expect(root.querySelector('.dc-sheet')).toBeTruthy()
+      act(() => tab('filters').click())
       esc()
       expect(root.querySelector('.dc-sheet')).toBeNull()
+      act(() => tab('map').click())
+      expect(root.querySelector('.dc-mpane .dc-map')).toBeTruthy()
+      expect(tab('map').getAttribute('aria-selected')).toBe('true')
+      act(() => tab('list').click())
     })
 
-    it('the sheet says how it works, marks values [ ] / [x], and "Show Stations" closes it', () => {
-      act(() => (root.querySelector('.dc-filtertoggle') as HTMLButtonElement).click())
+    it('Filters says how it works, marks values [ ] / [x], and "N Stations ›" goes to the list', () => {
+      act(() => tab('filters').click())
       expect(root.querySelector('.dc-sheet__how')!.textContent).toContain('tap again to remove')
       const marks = [...root.querySelectorAll('.dc-sheet .dc-frow:not([data-kind="sort"]) .dc-frow__mark')].map((m) => m.textContent)
       for (const m of marks) expect(['[ ]', '[x]']).toContain(m)
@@ -337,7 +340,7 @@ describe('Discover search mode', () => {
       })
       expect(searching.value).toBe(false)
       expect(root.querySelector('.dc-sheet')).toBeNull()
-      act(() => (root.querySelector('.dc-filtertoggle') as HTMLButtonElement).click())
+      act(() => tab('filters').click())
       act(() => rows().find((r) => rowText(r)!.includes('Germany'))!.click())
       expect(runSearch).toHaveBeenLastCalledWith('jazz cc:DE')
     })

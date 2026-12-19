@@ -467,52 +467,67 @@ function MobileBar() {
 }
 
 /**
- * The phone's filter sheet: full screen over the page, closed by ✕, Esc or "Show Stations". A line says how it works; values are
- * [x] / [ ] rows (a tap adds the filter to the search, a second tap removes it), sort keys a row of chips. Clear keeps typed words.
+ * The phone's Filters view, in place of the list or the map (the search box stays over it). A line says how it works; values
+ * are [x] / [ ] rows (a tap adds the filter to the search, a second tap removes it), sort keys a row of chips. Clear keeps typed
+ * words; "Show N Stations" goes to the list.
  */
-function FilterSheet() {
+function FilterPane() {
   const q = search.value.query
   const pq = parseQuery(q)
   const n = results.value.length
-  const close = () => (filtersOpen.value = false)
   const busy = search.value.status === 'loading'
   return (
-    <div class="dc-sheet" role="dialog" aria-label="Filters">
-      <div class="dc-sheet__head">
-        <span class="tone-accent">FILTERS</span>
-        <button class="mr-btn dc-sheet__x" aria-label="Close filters" onClick={close}>
-          ✕
-        </button>
-      </div>
+    <div class="dc-sheet dc-sheet--pane" aria-label="Filters">
       <div class="dc-sheet__how tone-muted">Tap to add a filter, tap again to remove it.</div>
       <FilterColumn />
       <div class="dc-sheet__foot">
         <button class="mr-btn dc-sheet__clear" disabled={q.trim() === pq.name.trim()} onClick={() => void runSearch(pq.name)}>
           Clear filters
         </button>
-        <button class="mr-btn dc-sheet__go" onClick={close}>
-          {busy ? 'searching…' : n === 0 ? 'Show list' : 'Show Stations'}
+        <button class="mr-btn dc-sheet__go" onClick={() => (filtersOpen.value = false)}>
+          {busy ? 'searching…' : n === 0 ? 'List ›' : `${n} Stations ›`}
         </button>
       </div>
     </div>
   )
 }
 
+/** Phone, Search view: the three views of one search. */
+type PhoneView = 'list' | 'map' | 'filters'
+
+/** Which of them shows: the filters while they are open, else the list or the map. */
+function phoneView(): PhoneView {
+  return filtersOpen.value ? 'filters' : mobilePane.value === 'map' ? 'map' : 'list'
+}
+
 /**
- * Phone, Search view: one filled pill at the bottom centre, where the thumb is (user, 2026-12-19: "why no map on Android?").
- * Over the list `◎ map` opens the map of the results; over the map `☰ list` goes back (so does the back button).
+ * Phone, Search view: `[ ☰ List ] [ ◎ Map ] [ ⚙ Filters ]` under the search box, one even bar, the view on screen lit
+ * (user, 2026-12-19: a sheet for filters, a pill for the map and the page for the list was three ways to do one thing).
+ * Switching keeps the map where it is: zoomed in, the list is what the map shows ([ × ] in the search box zooms out).
  */
-function MapPill() {
-  const onMap = mobilePane.value === 'map'
+function PhoneViewTabs() {
+  const n = filterCount(search.value.query)
   return (
-    <button
-      class="dc-pill"
-      aria-label={onMap ? 'Back to the list' : 'Show the Stations on a map'}
-      onClick={() => (onMap ? backToList() : (mobilePane.value = 'map'))}
-    >
-      {onMap ? '☰ list' : '◎ map'}
-    </button>
+    <SubTabs
+      items={[
+        { id: 'list', label: '☰ List' },
+        { id: 'map', label: '◎ Map' },
+        { id: 'filters', label: '⚙ Filters', count: n || undefined },
+      ]}
+      active={phoneView()}
+      onChange={(id) => {
+        filtersOpen.value = id === 'filters'
+        if (id !== 'filters') mobilePane.value = id as 'list' | 'map'
+      }}
+      label="List, map or filters"
+    />
   )
+}
+
+/** How many filters the query holds (country, genre, language, codec, bitrate, sort): the Filters tab's count. Pure. */
+export function filterCount(query: string): number {
+  const q = parseQuery(query)
+  return q.countrycodes.length + (q.country ? 1 : 0) + q.tags.length + q.languages.length + q.codecs.length + (q.bitrateMin != null || q.bitrateMax != null ? 1 : 0) + q.sort.length
 }
 
 /** Phone layout: the sub-tabs and query on top (Search only), then one of List | Map. Only the visible pane is mounted. */
@@ -523,13 +538,16 @@ function MobileDiscover() {
   const pane = mobilePane.value
   const chat = live && chatPanelsOn.value
   return (
-    <div class={`dc dc--m${live ? '' : ' has-pill'}`}>
+    <div class="dc dc--m">
       <DiscoverSubTabs />
       {!live && <SearchBar />}
+      {!live && <PhoneViewTabs />}
       <MobileBar />
       <div class="dc-mpane">
         {chat && pane === 'chat' ? (
           <LiveChat />
+        ) : !live && filtersOpen.value ? (
+          <FilterPane />
         ) : pane === 'map' ? (
           <div class="dc-mapwrap">
             <MapCanvas />
@@ -540,14 +558,12 @@ function MobileDiscover() {
           <StationList
             tab="discover"
             stations={list}
-            empty={inview ? 'No Stations in view. Open the Map, zoom in on a city, or pan.' : <NothingFound />}
+            empty={inview ? 'No Stations in view. Zoom out on the map, or pan.' : <NothingFound />}
             onNearEnd={inview ? undefined : nextPage}
             onMap={showOnMap}
           />
         )}
-        {!live && pane !== 'chat' && <MapPill />}
       </div>
-      {!live && filtersOpen.value && <FilterSheet />}
     </div>
   )
 }

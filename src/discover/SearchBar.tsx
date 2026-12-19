@@ -12,7 +12,7 @@ import { focusQuery } from '../ui/state'
 import { openSearchGuide } from '../ui/actions'
 import { guidePartFor } from '../ui/SearchGuide'
 import { nextRegion } from './logic'
-import { filtersOpen, leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
 import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
 
@@ -287,12 +287,6 @@ export function SearchBar() {
             onClick={() => void feelLucky()}
           >
             {small ? '⚄' : '[ ⚄ lucky ]'}
-          </button>
-        )}
-        {small && (
-          // Phone: the filters open from the search row itself (no row of their own).
-          <button type="button" class="mr-btn dc-filtertoggle" tabIndex={-1} onMouseDown={noFocus} onClick={() => (filtersOpen.value = !filtersOpen.value)} title="Sort and filter the results">
-            filters
           </button>
         )}
         {phone && !small && (

@@ -71,9 +71,8 @@ export function showOnMap(st: { uuid: string; geo?: { lat: number; lon: number }
   mobilePane.value = 'map'
 }
 
-/** Phone: back from the map or a chat to the list. From the map, the world view comes back, so the list is the results again. */
+/** Phone: back from the map or a chat to the list. The map stays where it is: zoomed in, the list is what it shows ([ × ] zooms out). */
 export function backToList(): void {
-  if (mobilePane.peek() === 'map') resetView()
   mobilePane.value = 'list'
 }
 export type Region = 'query' | 'list' | 'map' | 'filters' | 'chat'
