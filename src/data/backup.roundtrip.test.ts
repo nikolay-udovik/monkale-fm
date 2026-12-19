@@ -74,6 +74,7 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   stationMap: false,
   trackLog: false,
   trackLogDays: 7,
+  keepLiked: false,
   coverShows: 'logo',
 }
 

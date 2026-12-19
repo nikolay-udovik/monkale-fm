@@ -22,6 +22,8 @@ import { favorites, isFavorite, nowPlaying, setStatus, settings, vizFullscreen }
 import type { KeyInput, Station } from '../core/types'
 import { PANEL_ID, VIZ } from './modes'
 import { formatElapsed } from '../core/util'
+import { favGlyph, likeGlyph } from '../ui/glyphs'
+import { canLike, likePlaying, nowLiked } from '../library/songlog'
 import './viz.css'
 
 /** Open or close the full-screen Visualizer; keeps the browser Fullscreen API in step when it is available. */
@@ -107,6 +109,7 @@ function NowPlayingCard() {
     : ''
   const flag = st ? flagEmoji(st.countrycode) : ''
   const fav = !!st && isFavorite(st.uuid)
+  const liked = nowLiked.value
   const rec = np.recording
   const canRecord = !!st && np.access === 'cors'
   return (
@@ -140,7 +143,10 @@ function NowPlayingCard() {
             {np.state === 'paused' && <div class="tone-muted">paused</div>}
             {/* The one exception to "each action in one place": the player bar is hidden in full screen, so this card keeps its own Favorite, Share and Record row. */}
             <div class="viz-np__acts" role="toolbar" aria-label="Station actions">
-              <NpAction glyph={fav ? '♥' : '♡'} label="Favorite" keyHint="a" pressed={fav} title={fav ? 'remove from Favorites' : 'add to Favorites'} onClick={() => toggleFavorite(st)} />
+              <NpAction glyph={favGlyph(fav)} label="Favorite" keyHint="a" pressed={fav} title={fav ? 'remove from Favorites' : 'add to Favorites'} onClick={() => toggleFavorite(st)} />
+              {settings.value.trackLog && (
+                <NpAction glyph={likeGlyph(liked)} label="Like" keyHint="l" pressed={liked} disabled={!canLike.value} title={canLike.value ? (liked ? 'unlike this song' : 'like this song: it is marked in Library → Songs') : 'no song title to like'} onClick={likePlaying} />
+              )}
               <NpAction glyph="⤴" label="Share" keyHint="y" title="copy the Station link" onClick={() => copyStationLink(st)} />
               <NpAction
                 glyph="●"
@@ -183,6 +189,7 @@ function RoomCard() {
 export function fsOnKey(k: KeyInput): boolean {
   if (!vizFullscreen.value || mobile.value || k.ctrl || k.meta || k.alt) return false
   if (k.key === 'h') return toggleFsSide(), true
+  if (k.key === 'l') return likePlaying(), true
   if (k.key === 'a' || k.key === 'y') {
     const st = nowPlaying.peek().station
     if (!st) return false

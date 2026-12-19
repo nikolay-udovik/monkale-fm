@@ -3,7 +3,7 @@ import { defineTheme } from './types'
 // Anime summer: saturated blue, white cloud, green fields and warm sunlight. Light text on translucent deep-blue panels over the scene.
 export default defineTheme({
   id: 'natsu',
-  name: 'natsu',
+  name: 'Natsu',
   description: 'anime summer afternoon: cumulus, power lines, rice fields',
   author: 'monkale-fm',
   dark: true,

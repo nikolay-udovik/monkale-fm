@@ -271,9 +271,9 @@ describe('Library → Songs', () => {
   const btn = (label: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement
 
   it('the tab shows with its count while on, and hides when off', () => {
-    expect(chips()).toEqual(['[ ♥ Favorites 0 ]', '[ ⟲ Recent 0 ]', '[ ♪ Songs 2 ]'])
+    expect(chips()).toEqual(['[ ★ Favorites 0 ]', '[ ⟲ Recent 0 ]', '[ ♪ Songs 2 ]'])
     act(() => void (settings.value = { ...settings.value, trackLog: false }))
-    expect(chips()).toEqual(['[ ♥ Favorites 0 ]', '[ ⟲ Recent 0 ]'])
+    expect(chips()).toEqual(['[ ★ Favorites 0 ]', '[ ⟲ Recent 0 ]'])
   })
   it('lists the songs newest first with the Station muted, and the keep line', () => {
     act(() => void (libraryFilter.value = 'tracks'))

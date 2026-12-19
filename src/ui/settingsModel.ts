@@ -17,7 +17,7 @@ import { validRelayUrl } from '../core/sanitize'
 import { onSharedGateway } from '../core/origin'
 import { countryLabel, countryPicker, myCountry, requestNewPersona, setListenerCountry, setNick, setSocialEnabled, socialBlockedReason, unmutePubkey, validCc } from '../social'
 import { displayFlag } from '../core/flags'
-import { THEMES, THEME_IDS, setTheme, stepTheme } from './themes'
+import { THEMES, THEME_IDS, setTheme, stepTheme, themeName } from './themes'
 import { setVizDefault } from '../viz'
 import { VIZ_IDS } from '../viz/modes'
 import { chatNotifyValue, notifyPermission, setChatNotify } from './chatNotify'
@@ -259,7 +259,7 @@ function storageRows(): SettingsRow[] {
     {
       key: 'storage',
       section: 'data',
-      label: 'storage',
+      label: 'Storage',
       kind: 'info',
       value: persisted === true ? `permanent${usedText}` : persisted === false ? `may be cleared by the browser${usedText}` : `unknown${usedText}`,
       tone: persisted === true ? 'accent2' : persisted === false ? 'warn' : 'muted',
@@ -294,13 +294,15 @@ export function keepLabel(days: number): string {
   return days === 0 ? 'forever' : `${days} days`
 }
 
-/** Settings → Data: the Song log switch, how long it keeps songs (while on), and a clear that asks twice. Off keeps the log. */
+/** Settings → Data: the Song log switch, how long it keeps songs and whether liked ones stay (while on), and a clear that asks twice. Off keeps the log. */
 function songLogRows(): SettingsRow[] {
   const s = settings.value
   const rows: SettingsRow[] = [toggle('data', 'trackLog', 'Song log', 'keeps the songs you hear, on this device')]
   if (s.trackLog) {
     const step = (d: 1 | -1) => patch({ trackLogDays: stepChoice(TRACK_LOG_DAYS, settings.value.trackLogDays, d) })
     rows.push({ key: 'trackLogDays', section: 'data', label: 'Keep songs for', kind: 'choice', value: keepLabel(s.trackLogDays), tone: 'accent', adjust: step, activate: () => step(1) })
+    // Forever keeps every song: then there is nothing for this switch to do.
+    if (s.trackLogDays > 0) rows.push(toggle('data', 'keepLiked', 'Keep liked songs', 'liked songs stay past that time'))
   }
   const armed = clearArmed.value
   const n = songLog.value.length
@@ -469,7 +471,7 @@ export function buildRows(): SettingsRow[] {
     rows.push({
       key: `theme:${id}`,
       section: 'appearance',
-      label: id,
+      label: themeName(id),
       kind: 'radio',
       active: s.theme === id,
       swatch: THEMES[id],

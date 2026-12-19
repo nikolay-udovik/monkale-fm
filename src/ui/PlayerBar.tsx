@@ -1,5 +1,5 @@
 // The player bar: on every page, bottom of the desktop window and above the phone's bottom navigation.
-// ❚❚ ⏮ ⏭ (each with its key while the key labels are on), cover, flag + Station — track, access badge, volume, ♥, share, ⛶. Clicking the name opens the Station page.
+// ❚❚ ⏮ ⏭ (each with its key while the key labels are on), cover, flag + Station — track, access badge, volume, ★, ♡ (the song), share, ⛶. Clicking the name opens the Station page.
 import { useEffect, useState } from 'preact/hooks'
 import { activeTab, cover, favoriteUuids, nowPlaying, settings } from '../core/store'
 import type { NowPlaying, PlayState, Station } from '../core/types'
@@ -14,8 +14,9 @@ import { openNowPlaying, toggleFavorite } from './actions'
 import { mobile, touch } from './mobile'
 import { CoverArt, trackSeed } from '../extras'
 import { LiveStrip, Marquee } from './PbarLive'
-import { GLYPH } from './glyphs'
+import { GLYPH, favGlyph, likeGlyph } from './glyphs'
 import { reducedMotion } from './pbarMotion'
+import { canLike, likePlaying, nowLiked } from '../library/songlog'
 
 /** "Artist — Track", else the raw stream title, else ''. */
 export function trackText(np: Pick<NowPlaying, 'artist' | 'track' | 'title'>): string {
@@ -117,6 +118,7 @@ export function PlayerBar() {
   // The phone's Station page is the full player (PhonePlayer in src/station/StationView.tsx): no second, small one under it.
   if (phone && (!st || activeTab.value === 'station')) return null
   const fav = st ? favoriteUuids.value.has(st.uuid) : false
+  const liked = nowLiked.value
   const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
   const sub = barSubtitle(np)
   const flag = flagEmoji(st?.countrycode)
@@ -184,11 +186,24 @@ export function PlayerBar() {
           <VolText />
         </span>
       )}
-      {/* The phone has ♡, share and record on its Station page (the player); full screen is a desktop and tablet thing. */}
+      {/* The phone has ☆, ♡, share and record on its Station page (the player); full screen is a desktop and tablet thing. */}
       {!phone && <span class="mr-pbar__acts">
         <Btn label={fav ? 'Remove from Favorites' : 'Add to Favorites'} title={fav ? 'remove from Favorites' : 'add to Favorites'} hint="a" disabled={!st} pressed={fav} onClick={() => toggleFavorite(st)} class="mr-pb--fav">
-          {fav ? '♥' : '♡'}
+          {favGlyph(fav)}
         </Btn>
+        {settings.value.trackLog && (
+          <Btn
+            label={liked ? 'Unlike this song' : 'Like this song'}
+            title={canLike.value ? (liked ? 'unlike this song' : 'like this song: it is marked in Library → Songs') : 'no song title to like'}
+            hint="l"
+            disabled={!canLike.value}
+            pressed={liked}
+            onClick={likePlaying}
+            class="mr-pb--like"
+          >
+            {likeGlyph(liked)}
+          </Btn>
+        )}
         <Btn label="Share this Station" title="share this Station" hint="y" disabled={!st} onClick={() => st && openShare(st)}>
           ⤴
         </Btn>

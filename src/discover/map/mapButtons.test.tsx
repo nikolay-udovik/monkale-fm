@@ -85,7 +85,7 @@ describe('map buttons and legend', () => {
   })
 
   it('the symbol legend is restored, with the Listeners symbol whether or not Social mode is on', () => {
-    const want = '● Stations ♥ Favorites ▶ playing ◆ Listeners [n] cluster'
+    const want = '● Stations ★ Favorites ▶ playing ◆ Listeners [n] cluster'
     settings.value = { ...settings.value, socialEnabled: false }
     expect(clean(root.querySelector('.dc-map__bl')!.textContent)).toBe(want)
     act(() => void (settings.value = { ...settings.value, socialEnabled: true }))

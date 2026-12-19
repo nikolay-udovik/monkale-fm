@@ -10,7 +10,7 @@ import { minute } from '../ui/clock'
 import { relTime } from '../ui/format'
 import { touch } from '../ui/mobile'
 import { useEffect, useRef } from 'preact/hooks'
-import { libraryAll, libraryFilter, libraryFilters, libraryFindOpen, libraryList, libraryQuery, librarySongs, shownFilter, type LibraryFilter } from './state'
+import { libraryAll, libraryFilter, libraryFilters, libraryFindOpen, libraryList, libraryQuery, librarySongs, likedOnly, shownFilter, type LibraryFilter } from './state'
 import { songLog } from './songlog'
 import { SongList, SongsBar } from './SongsView'
 import './library.css'
@@ -27,7 +27,7 @@ const TAB_TITLES: Record<LibraryFilter, string> = {
   tracks: 'songs you heard, newest first',
 }
 
-/** The Library's sub-tabs: `‹[ ♥ Favorites 12 ] [ ⟲ Recent 3 ] [ ♪ Songs 40 ]› [ ]` (Songs only while the Song log is on). */
+/** The Library's sub-tabs: `‹[ ★ Favorites 12 ] [ ⟲ Recent 3 ] [ ♪ Songs 40 ]› [ ]` (Songs only while the Song log is on). */
 export function librarySubTabs(): SubTabItem[] {
   const counts: Record<LibraryFilter, number> = { favorites: favorites.value.length, recent: history.value.length, tracks: songLog.value.length }
   return libraryFilters().map((f) => ({
@@ -121,7 +121,7 @@ export function LibraryView() {
   const when = new Map(history.value.map((h) => [h.station.uuid, h.playedAt]))
   const songs = f === 'tracks'
   const n = songs ? librarySongs.value.length : stations.length
-  const all = songs ? songLog.value.length : libraryAll.value.length
+  const all = songs ? (likedOnly.value ? songLog.value.filter((e) => e.liked).length : songLog.value.length) : libraryAll.value.length
   const find = !phone && (libraryFindOpen.value || libraryQuery.value.trim() !== '')
   return (
     <div class="lib">
@@ -130,7 +130,7 @@ export function LibraryView() {
       {songs && <SongsBar />}
       <Box
         class="lib__box"
-        title={songs ? 'Songs' : f === 'recent' ? 'Recent' : 'Favorites'}
+        title={songs ? (likedOnly.value ? 'Liked songs' : 'Songs') : f === 'recent' ? 'Recent' : 'Favorites'}
         boxKey="s"
         right={<span class="tone-muted">{count(n, all, songs ? 'songs' : 'Stations')}</span>}
         focused
@@ -142,6 +142,8 @@ export function LibraryView() {
               empty={
                 find
                   ? 'No songs match. Esc clears the filter.'
+                  : likedOnly.value
+                  ? 'No liked songs yet. Like the song playing with ♡ in the player, or here with l.'
                   : 'No songs yet. When a Station sends a song title, it shows here.'
               }
             />
@@ -160,8 +162,8 @@ export function LibraryView() {
                 find
                   ? 'No Stations match. Esc clears the filter.'
                   : phone
-                  ? 'No Stations. Tap the ♡ on a Station to save it. Find Stations on the Discover page.'
-                  : 'No Favorites yet. Favorite a Station with ♥ in the player bar or on the Station page. Find Stations on the Discover page.'
+                  ? 'No Stations. Tap the ☆ on a Station to save it. Find Stations on the Discover page.'
+                  : 'No Favorites yet. Favorite a Station with ★ in the player bar or on the Station page. Find Stations on the Discover page.'
               }
             />
           )}

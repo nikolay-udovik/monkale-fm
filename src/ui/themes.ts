@@ -14,6 +14,11 @@ export const THEME_IDS: readonly ThemeId[] = REGISTRY_IDS
 /** The Palette of every registered Theme. */
 export const THEMES: Record<ThemeId, Palette> = Object.fromEntries(THEME_DEFS.map((t) => [t.id, derivePalette(t.tokens)]))
 
+/** A Theme's display name (`Tokyo Night`), or its id when unknown. */
+export function themeName(id: ThemeId): string {
+  return THEME_DEFS.find((t) => t.id === id)?.name ?? id
+}
+
 /** Settings pickers: id, display name and Palette of every Theme, in picker order. */
 export function listThemes(): { id: ThemeId; name: string; dark: boolean; palette: Palette }[] {
   return THEME_DEFS.map((t) => ({ id: t.id, name: t.name, dark: t.dark, palette: THEMES[t.id] }))
@@ -90,5 +95,5 @@ export function stepTheme(id: ThemeId, dir: 1 | -1): ThemeId {
 export function cycleTheme(dir: 1 | -1): void {
   const next = stepTheme(settings.value.theme, dir)
   setTheme(next)
-  setStatus(`theme ${next}`, 'ok')
+  setStatus(`theme ${themeName(next)}`, 'ok')
 }

@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stationMap: true,
   trackLog: true,
   trackLogDays: 30,
+  keepLiked: true,
   coverShows: 'song',
 }
 

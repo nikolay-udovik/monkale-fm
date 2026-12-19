@@ -5,7 +5,7 @@ import { defineTheme } from './types'
 // fg and accent are LCD green; accent2 -> warn -> error is the Visualizer ramp: green, then yellow, then red.
 export default defineTheme({
   id: 'amp',
-  name: 'amp',
+  name: 'Amp',
   description: 'charcoal chrome, black LCD, bright green text, a green to red spectrum',
   author: 'monkale-fm',
   dark: true,

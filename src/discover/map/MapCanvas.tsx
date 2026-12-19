@@ -9,6 +9,7 @@ import { playStation } from '../../audio'
 import { Icon } from '../../ui/Icon'
 import { WinKey } from '../../ui/kit'
 import { toggleFavorite } from '../../ui/actions'
+import { favGlyph } from '../../ui/glyphs'
 import { isDoubleTap, isTap, pinchStep, type Pt, type TapAt, TAP_SLOP } from '../../ui/gestures'
 import { mobile, touch } from '../../ui/mobile'
 import { kbps } from '../../ui/format'
@@ -135,7 +136,7 @@ function Legend() {
   const you = liveNowOn.value && !!liveSelf.value?.station
   return (
     <>
-      <span class="dc-key k-results">●</span> Stations <span class="dc-key k-fav">♥</span> Favorites{' '}
+      <span class="dc-key k-results">●</span> Stations <span class="dc-key k-fav">★</span> Favorites{' '}
       {you ? (
         <>
           <span class="dc-key k-you">◉</span> you
@@ -182,7 +183,7 @@ function PlayChip() {
         <span class="dc-chip-play__meta">{meta || 'no stream info'}</span>
       </span>
       <button class={`dc-chip-play__fav${fav ? ' is-on' : ''}`} aria-label={fav ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
-        {fav ? '♥' : '♡'}
+        {favGlyph(fav)}
       </button>
       <button class="dc-chip-play__go" disabled={live} onClick={play}>
         <Icon name="play" size={18} /> {live ? 'Playing' : 'Play'}

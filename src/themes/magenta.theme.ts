@@ -2,7 +2,7 @@ import { defineTheme } from './types'
 
 export default defineTheme({
   id: 'magenta',
-  name: 'magenta',
+  name: 'Magenta',
   author: 'monkale-fm',
   dark: true,
   order: 20,

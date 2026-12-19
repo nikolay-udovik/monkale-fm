@@ -12,7 +12,7 @@ import { compact, kbps } from './format'
 import { homepageUrl, openHomepageOf, queueSourceFor, toggleFavorite } from './actions'
 import { touch as touchUi } from './mobile'
 import { viewRows } from './state'
-import { GLYPH } from './glyphs'
+import { GLYPH, favGlyph } from './glyphs'
 
 /** The marker in the play column. Only the Station that is actually being played gets one; selection is drawn separately. */
 export const PLAY_MARK: Record<PlayState, string> = { idle: '', loading: '…', playing: '▶', paused: '❚', reconnecting: '↻', error: '✖' }
@@ -43,7 +43,7 @@ function Row(props: { st: Station; sel: boolean; playing: boolean; state: PlaySt
   const { st } = props
   return (
     <div class={`mr-row${props.sel ? ' is-sel' : ''}${props.playing ? ` is-playing is-${props.state}` : ''}`}>
-      <span class="c-fav">{props.fav ? '★' : ''}</span>
+      <span class="c-fav">{props.fav ? favGlyph(true) : ''}</span>
       <span class="c-play" title={props.playing ? props.state : undefined}>{props.playing ? PLAY_MARK[props.state] : ''}</span>
       <NameCell st={st} k={props.sel ? 'Enter' : undefined} />
       <span class="c-cc">{st.countrycode ?? ''}</span>
@@ -60,7 +60,7 @@ function Row(props: { st: Station; sel: boolean; playing: boolean; state: PlaySt
 /** Row height on touch: two lines, tall enough for a finger. */
 export const TOUCH_ROW_H = 54
 
-/** Phone row: ▶ button, name over a meta line, ♥ toggle. The row itself selects; a second tap plays. */
+/** Phone row: ▶ button, name over a meta line, ☆ toggle. The row itself selects; a second tap plays. */
 function TouchRow(props: {
   st: Station
   sel: boolean
@@ -104,7 +104,7 @@ function TouchRow(props: {
           props.onFav()
         }}
       >
-        {props.fav ? '♥' : '♡'}
+        {favGlyph(props.fav)}
       </button>
     </div>
   )
@@ -185,7 +185,7 @@ export function StationDetail(props: { st: Station; fav: boolean; live: boolean;
           title={props.fav ? 'remove from Favorites' : 'add to Favorites'}
           onClick={stop(() => toggleFavorite(st))}
         >
-          {props.fav ? '♥' : '♡'}
+          {favGlyph(props.fav)}
         </button>
         <button class="mr-act mr-act--icon" tabIndex={-1} onMouseDown={noFocus} data-key="y" title="share this Station" aria-label="Share" onClick={stop(() => openShare(st))}>
           ⤴<span class="mr-act__l"> share</span>

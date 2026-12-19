@@ -296,6 +296,7 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   stationMap: bool,
   trackLog: bool,
   trackLogDays: (v) => (v === 0 || v === 7 || v === 30 || v === 90 ? v : undefined),
+  keepLiked: bool,
   coverShows: (v) => (v === 'song' || v === 'logo' ? v : undefined),
 }
 

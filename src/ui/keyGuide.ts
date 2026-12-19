@@ -1,6 +1,6 @@
 // The context keys shown in the status line while the key labels are on (desktop): the keys that work for the current
 // page and focused region. `keyGuide` and `fitGuide` are pure; `guideFocus` reads the signals. Spec §28.
-import { activeTab, disclaimerOpen, helpOpen, mode, vizFullscreen } from '../core/store'
+import { activeTab, disclaimerOpen, helpOpen, mode, settings, vizFullscreen } from '../core/store'
 import type { TabId } from '../core/types'
 import { dataModal } from '../data'
 import { chatPanelsOn } from '../social/panels'
@@ -44,8 +44,8 @@ const g = (keys: string, label: string): GuideItem => ({ keys, label })
 
 const GUIDES: Record<string, readonly GuideItem[]> = {
   // Discover
-  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('f', 'filters'), g('→', 'filters'), g('L', 'lucky'), g('N', 'now playing')],
-  'discover:search': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '♥'), g('Tab', 'filters'), g('Esc', 'map'), g('L', 'lucky')],
+  'discover:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '★'), g('y', 'share'), g('/', 'search'), g('m', 'map'), g('f', 'filters'), g('→', 'filters'), g('L', 'lucky'), g('N', 'now playing')],
+  'discover:search': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a', '★'), g('Tab', 'filters'), g('Esc', 'map'), g('L', 'lucky')],
   'discover:live': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'join'), g('r', 'refresh'), g('i', 'chat'), g('L', 'lucky'), g('y', 'share'), g('m', 'map')],
   'discover:room': [g('j/k', 'message'), g('i', 'write'), g('x', 'mute'), g('Enter', 'join'), g('Tab', 'next')],
   'discover:chat': [g('Enter', 'send'), g('Ctrl-e', 'emoji'), g('Esc', 'leave')],
@@ -53,10 +53,10 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
   // Library
-  'library:songs': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'copy'), g('/', 'filter')],
-  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '♥'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],
+  'library:songs': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'copy'), g('l', '♥'), g('/', 'filter')],
+  'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '★'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],
   // Station
-  'station:panel': [g('a', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
+  'station:panel': [g('a', '★'), g('l', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
   'station:eq': [g('h/l', 'band'), g('j/k', 'gain'), g('0', 'reset'), g('P', 'preset'), g('s', 'save as'), g('r/d', 'rename/delete'), g('x', 'export'), g('Esc', 'close')],
   'station:edit': [g('Enter', 'save'), g('Esc', 'leave')],
   'station:chat': [g('Enter', 'send'), g('Esc', 'leave')],
@@ -71,14 +71,15 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   help: [g('Esc', 'close')],
   disclaimer: [g('Enter', 'accept')],
   modal: [g('Esc', 'close'), g('Tab', 'next'), g('Enter', 'press')],
-  fullscreen: [g('v/V', 'mode'), g('c', 'auto'), g('D', 'default viz'), g('h', 'hide side'), g('i', 'chat'), g('a', '♥'), g('f', 'exit')],
+  fullscreen: [g('v/V', 'mode'), g('c', 'auto'), g('D', 'default viz'), g('h', 'hide side'), g('i', 'chat'), g('a', '★'), g('l', '♥'), g('f', 'exit')],
 }
 
 /** The keys for a page and its focused region. An unknown pair falls back to the page's default region, so the result is never empty. */
 export function keyGuide(page: TabId, focus: GuideFocus): GuideItem[] {
   const own = GUIDES[`${page}:${focus}`] ?? GUIDES[focus] ?? GUIDES[`${page}:${page === 'settings' ? 'nav' : page === 'station' ? 'panel' : 'list'}`] ?? []
-  // The chat key (`i`) is not offered while the chat panels are hidden.
-  return chatPanelsOn.value ? [...own] : own.filter((it) => it.keys !== 'i')
+  // The chat key (`i`) is not offered while the chat panels are hidden, nor like (`l`) while the Song log is off.
+  const likes = settings.value.trackLog
+  return own.filter((it) => (chatPanelsOn.value || it.keys !== 'i') && (likes || it.keys !== 'l'))
 }
 
 /** Width in character cells: the key in a bordered cell, a space, the label, and a ` · ` separator between items. */

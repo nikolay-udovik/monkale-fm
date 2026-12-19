@@ -127,7 +127,7 @@ html.is-touch .mr-fact--quality, html.is-touch .mr-fact--tags { display: none; }
 html.is-touch .mr-fact--country { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html.is-touch .mr-detail__acts { height: 44px; gap: 6px; }
 html.is-touch .mr-act { min-height: 44px; flex: 1 1 0; min-width: 0; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
-/* Phone: ▶ play takes the width, ♡ ⤴ ⌂ are square cells (their names are in aria-label and title). */
+/* Phone: ▶ play takes the width, ☆ ⤴ ⌂ are square cells (their names are in aria-label and title). */
 html.is-mobile .mr-act--icon { flex: 0 0 56px; }
 html.is-mobile .mr-act--icon .mr-act__l { display: none; }
 

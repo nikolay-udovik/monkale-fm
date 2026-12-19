@@ -3,7 +3,7 @@ import { defineTheme } from './types'
 // Warm amber on deep blue, like a desk lamp in a rainy night room. Light text on translucent dark panels over the procedural scene.
 export default defineTheme({
   id: 'lofi',
-  name: 'lofi',
+  name: 'Lofi',
   description: 'a cozy rainy room, desk lamp amber on deep blue',
   author: 'monkale-fm',
   dark: true,
