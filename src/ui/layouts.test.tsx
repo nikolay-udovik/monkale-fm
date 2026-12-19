@@ -3,11 +3,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
-import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, nowPlaying, results, settings, setStatus, status } from '../core/store'
+import { IDLE_NOW_PLAYING, activeTab, cursors, favorites, installPrompt, nowPlaying, results, settings, setStatus, status } from '../core/store'
 import type { Station } from '../core/types'
 import { App } from './App'
 import { VizDefaultChip } from './VizDefaultChip'
 import { layout, mobile, tablet, touch, viewport } from './mobile'
+import { installHeaderHidden } from './MobileShell'
 
 vi.hoisted(() => {
   globalThis.fetch = () => Promise.resolve(new Response('', { status: 404 }))
@@ -104,6 +105,23 @@ describe('DOM structure per layout', () => {
     viewport.value = { w: 390, h: 844, coarse: true }
     mount()
     expect(root!.querySelector('.mr-header .mr-gh:not(.mr-gh--install)')).toBeNull()
+  })
+
+  it('phone: Install has a ✕ that hides it for good and gives the name its room', () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    installHeaderHidden.value = false
+    installPrompt.value = new Event('beforeinstallprompt')
+    try {
+      mount()
+      expect(root!.querySelector('.mr-header .mr-gh--install')).not.toBeNull()
+      act(() => (root!.querySelector('.mr-header .mr-installx__x') as HTMLButtonElement).click())
+      expect(root!.querySelector('.mr-header .mr-gh--install')).toBeNull()
+      expect(installHeaderHidden.value).toBe(true)
+      expect(status.value?.text).toContain('Settings → About')
+    } finally {
+      installPrompt.value = null
+      installHeaderHidden.value = false
+    }
   })
 
   it('phone: a quiet status (a search count) stays out of the toast; a normal one shows', () => {

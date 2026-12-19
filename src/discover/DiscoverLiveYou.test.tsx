@@ -112,6 +112,21 @@ describe('Discover Live: you are in it', () => {
     expect(shareTarget.value?.uuid).toBe(U1)
   })
 
+  it('phone: only what the row needs: no "playing", no "(you)", no "only you here" note; others still listed', () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    results.value = [st(U1, { name: 'Jazz FM' })]
+    play(st(U1, { name: 'Jazz FM' }))
+    open()
+    const row = rows()[0]!
+    expect(row.textContent).toContain('◆ 1 listening')
+    expect(row.querySelector('.dc-live__now')).toBeNull()
+    expect(row.querySelector('.dc-live__who')).toBeNull()
+    expect(row.querySelector('.dc-live__alone')).toBeNull()
+    act(() => void (listeners.value = [pres('b'.repeat(64), U1, 5)]))
+    expect(rows()[0]!.querySelector('.dc-live__who')!.textContent).toContain('Name' + 'b'.repeat(64))
+    expect(rows()[0]!.textContent).not.toContain('(you)')
+  })
+
   it('alone: its chat is the Station Room, so we can chat', () => {
     results.value = [st(U1, { name: 'Jazz FM' })]
     play(st(U1, { name: 'Jazz FM' }))

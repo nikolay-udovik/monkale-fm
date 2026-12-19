@@ -1,7 +1,9 @@
 // The phone shell: bottom navigation (text labels), toasts and the one-time install hint. The player bar is PlayerBar.tsx.
 // Rendered only while `mobile` is true (ui/mobile.ts). Spec §16, §17, phone layout.
 import { useEffect, useState } from 'preact/hooks'
-import { account, disclaimerOpen, installPrompt, settings, status, vizFullscreen } from '../core/store'
+import { signal } from '@preact/signals'
+import { readJSON, writeJSON } from '../core/persist'
+import { account, disclaimerOpen, installPrompt, setStatus, settings, status, vizFullscreen } from '../core/store'
 import type { PageId, TabId } from '../core/types'
 import { InstallButton, InstallHow } from './InstallNote'
 import { gotoTab, pageUnder } from './actions'
@@ -35,12 +37,28 @@ export function BottomNav() {
   )
 }
 
+const INSTALL_HEADER_KEY = 'mr:v1:installHeaderHidden'
+/** The header's Install button was hidden with its ✕: a browser user who does not want the app (user, 2026-12-19). */
+export const installHeaderHidden = signal(readJSON<boolean>(INSTALL_HEADER_KEY, false) === true)
+export function hideHeaderInstall(): void {
+  writeJSON(INSTALL_HEADER_KEY, true)
+  installHeaderHidden.value = true
+  setStatus('Install hidden · Settings → About → Install as an app still offers it', 'info')
+}
+
 /** Compact header on phones: wordmark, Install (where offered), Account badge. GitHub stays in About and the welcome, not here. */
 export function MobileHeaderRight() {
   const a = account.value
   return (
     <span class="mr-header__right">
-      <InstallButton class="mr-gh mr-gh--install" label="Install" />
+      {!installHeaderHidden.value && installPrompt.value && (
+        <span class="mr-installx">
+          <InstallButton class="mr-gh mr-gh--install" label="Install" />
+          <button class="mr-installx__x" aria-label="Hide the Install button" title="hide (Settings → About still installs)" onClick={hideHeaderInstall}>
+            ✕
+          </button>
+        </span>
+      )}
       {/* The name and flag only in Social mode: with it off nobody sees them. */}
       {settings.value.socialEnabled && (
         <button class="mr-account" aria-label="Account: open Settings" onClick={() => gotoTab('settings')}>

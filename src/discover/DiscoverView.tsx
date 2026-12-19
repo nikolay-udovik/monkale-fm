@@ -310,9 +310,13 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
   const playing = nowPlaying.value.station?.uuid === g.stationUuid
   const flag = flagEmoji(st.countrycode)
   const max = 5
+  // Phone: only what the row needs (user, 2026-12-19): the ▶ and the bold name already say you play it, so no "playing",
+  // no "(you)" (your name is in the header), no "only you here" note and share.
+  const phone = mobile.value
+  const people = phone ? g.listeners.filter((l) => l.pubkey !== self) : g.listeners
   // We are always shown (first in our group), the rest collapse to the first few.
-  const shown = props.sel ? g.listeners : g.listeners.slice(0, max)
-  const more = g.listeners.length - shown.length
+  const shown = props.sel ? people : people.slice(0, max)
+  const more = people.length - shown.length
   const meta = [st.codec ? st.codec.toUpperCase() : '', st.bitrate ? kbps(st.bitrate) : ''].filter(Boolean).join(' · ')
   return (
     <div
@@ -346,9 +350,11 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
             </button>
           )}
           {g.mine ? (
-            <span class="dc-live__now tone-accent2" title="You are playing this Station">
-              playing
-            </span>
+            !phone && (
+              <span class="dc-live__now tone-accent2" title="You are playing this Station">
+                playing
+              </span>
+            )
           ) : (
             <button class="mr-act is-primary" tabIndex={-1} onMouseDown={noFocus} data-key={props.sel ? 'Enter' : undefined} title="Join: tune to this Station" onClick={(e) => (e.stopPropagation(), join(g))}>
               ▶ Join
@@ -356,6 +362,7 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
           )}
         </span>
       </span>
+      {(shown.length > 0 || more > 0) && (
       <span class="dc-live__who">
         {shown.map((l) =>
           l.pubkey === self ? (
@@ -370,7 +377,8 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
         )}
         {more > 0 && <span class="tone-muted">+{more} more</span>}
       </span>
-      {g.mine && g.listeners.length === 1 && (
+      )}
+      {!phone && g.mine && g.listeners.length === 1 && (
         <span class="dc-live__alone tone-muted">
           {ALONE_NOTE}{' '}
           <button class="mr-act" tabIndex={-1} onMouseDown={noFocus} title="Share this Station: a link to open it here" onClick={(e) => (e.stopPropagation(), openShare(st))}>

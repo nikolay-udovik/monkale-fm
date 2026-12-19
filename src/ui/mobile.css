@@ -321,7 +321,11 @@ html.is-mobile .mr-boot__cursor { display: none; }
 
 /* Room for the Install button in the compact header. */
 html.is-mobile .mr-header__right:has(.mr-gh--install) { gap: 8px; }
-html.is-mobile .mr-header__right:has(.mr-gh--install) .mr-account { max-width: 9ch; }
+html.is-mobile .mr-header__right:has(.mr-gh--install) .mr-account { max-width: 14ch; }
+/* Install and its ✕ as one bordered pair; the ✕ hides it for good (Settings → About still installs). */
+.mr-installx { display: inline-flex; align-items: stretch; flex: none; }
+html.is-mobile .mr-installx .mr-gh--install { border-right: 0; padding: 0 6px 0 10px; }
+.mr-installx__x { font: inherit; background: none; cursor: pointer; border: 1px solid var(--accent); border-left: 1px dotted var(--accent); padding: 0 8px; color: var(--muted); min-height: 36px; }
 html.is-mobile .mr-gh--install { white-space: nowrap; }
 html.is-mobile .mr-account .mr-ptag { display: none; }
 html.is-mobile .mr-account .mr-who { min-width: 0; }
