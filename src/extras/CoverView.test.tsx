@@ -80,6 +80,11 @@ describe('CoverView', () => {
     await act(() => {
       host.querySelector('img')!.dispatchEvent(new Event('error'))
     })
+    // A cross-origin failure (no CORS headers) is tried once more as a plain image; a second failure is the end.
+    expect(host.querySelector('img')?.hasAttribute('crossorigin')).toBe(false)
+    await act(() => {
+      host.querySelector('img')!.dispatchEvent(new Event('error'))
+    })
     expect(host.querySelector('img')).toBeNull()
     expect(frame()?.dataset.art).toBe('seed')
     expect(host.querySelector('.mr-cover__via')).toBeNull() // the cover is not shown, so no attribution
@@ -108,10 +113,17 @@ describe('CoverView', () => {
     expect(host.querySelector<HTMLCanvasElement>('canvas')?.hidden).toBe(false)
   })
 
-  it('image mode: a blocked favicon (CORS or CSP error) falls back to seeded art', async () => {
+  it('image mode: a favicon without CORS headers is shown as a plain image; one that fails that too falls back to seeded art', async () => {
     settings.value = { ...DEFAULT_SETTINGS, coverStyle: 'image' }
     cover.value = { url: 'http://blocked.example/fav.png', source: 'favicon' }
     render(<CoverView size="xs" />, host)
+    expect(host.querySelector('img')?.getAttribute('crossorigin')).toBe('anonymous')
+    await act(() => {
+      host.querySelector('img')!.dispatchEvent(new Event('error'))
+    })
+    const plain = host.querySelector('img')!
+    expect(plain.hasAttribute('crossorigin')).toBe(false) // MANGORADIO's mango: its site sends no CORS headers
+    expect(plain.getAttribute('referrerpolicy')).toBe('no-referrer')
     await act(() => {
       host.querySelector('img')!.dispatchEvent(new Event('error'))
     })

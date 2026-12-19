@@ -223,7 +223,7 @@ export function removeFavorite(uuid: string): boolean {
 
 export function toggleFavorite(st: Station | null): void {
   if (!st) return setStatus('No Station selected', 'warn')
-  if (addFavorite(st)) setStatus(`★ added ${st.name}`, 'ok')
+  if (addFavorite(st)) setStatus(`★ ${st.name.trim()} saved to Favorites`, 'ok')
   else {
     removeFavorite(st.uuid)
     setStatus(`removed ${st.name} from Favorites`, 'info')
@@ -233,7 +233,7 @@ export function toggleFavorite(st: Station | null): void {
 export function addPlaying(): void {
   const st = nowPlaying.value.station
   if (!st) return setStatus('Nothing playing', 'warn')
-  if (addFavorite(st)) setStatus(`★ added ${st.name}`, 'ok')
+  if (addFavorite(st)) setStatus(`★ ${st.name.trim()} saved to Favorites`, 'ok')
   else setStatus('Already in Favorites', 'info')
 }
 

@@ -43,8 +43,11 @@ describe('player bar thumbnail: never empty and never a note while a Station is 
       settings.value = { ...DEFAULT_SETTINGS, coverStyle: style }
       nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st({ favicon: 'http://nocors.example/f.png' }), state: 'playing' }
       render(<PlayerBar />, host)
-      const img = thumb()?.querySelector('img')
-      if (img) await act(() => void img.dispatchEvent(new Event('error')))
+      // Image mode tries a cross-origin load, then a plain one: both fail here.
+      for (let i = 0; i < 2; i++) {
+        const img = thumb()?.querySelector('img')
+        if (img) await act(() => void img.dispatchEvent(new Event('error')))
+      }
       expect(thumb()?.querySelector('img')).toBeNull()
       expect(thumb()?.textContent).not.toContain('♪')
       expect(art()).toBe('seed')

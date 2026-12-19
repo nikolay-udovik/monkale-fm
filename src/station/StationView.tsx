@@ -47,7 +47,7 @@ export function favoriteShown(addOnly = false): boolean {
     }
   } else {
     favorites.value = [{ station, addedAt: Date.now() }, ...favorites.value]
-    setStatus(`★ added ${station.name}`, 'ok')
+    setStatus(`★ ${station.name.trim()} saved to Favorites`, 'ok')
   }
   return true
 }
@@ -274,7 +274,8 @@ function VizBox() {
       boxKey="v"
       title={
         <>
-          Visualizer · <VizControls class="st-link" />
+          <span class="st-viz__word">Visualizer · </span>
+          <VizControls class="st-link" />
         </>
       }
     >
@@ -459,16 +460,16 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
                   aria-label={fav ? 'Remove the Station from Favorites' : 'Add the Station to Favorites'}
                   onClick={() => toggleFavorite(st)}
                 >
-                  <span aria-hidden="true">{favGlyph(fav)}</span> station
+                  <span aria-hidden="true">{favGlyph(fav)}</span> {fav ? 'station saved' : 'save station'}
                 </button>
                 {likes && (
                   <button
                     class={`pp-act${liked ? ' is-on' : ''}`}
                     aria-pressed={liked}
-                    aria-label={liked ? 'Unlike this song' : 'Like this song: it is kept in Library → Songs'}
+                    aria-label={liked ? 'Remove this song from your songs' : 'Save this song to your songs (Library → Songs)'}
                     onClick={likePlaying}
                   >
-                    <span aria-hidden="true">{likeGlyph(liked)}</span> song
+                    <span aria-hidden="true">{likeGlyph(liked)}</span> {liked ? 'song saved' : 'save song'}
                   </button>
                 )}
                 <button class="pp-act" onClick={() => openShare(st)}>
@@ -537,8 +538,8 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             {!props.preview && (
               // The same row as the Cover page's, so the cover keeps its size as the swipe lands.
               <div class="pp-acts">
-                <span class="pp-act">{favGlyph(fav)} station</span>
-                {likes && <span class="pp-act">{likeGlyph(liked)} song</span>}
+                <span class="pp-act">{favGlyph(fav)} {fav ? 'station saved' : 'save station'}</span>
+                {likes && <span class="pp-act">{likeGlyph(liked)} {liked ? 'song saved' : 'save song'}</span>}
                 <span class="pp-act">⤴ share</span>
                 {!plain && <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>}
               </div>

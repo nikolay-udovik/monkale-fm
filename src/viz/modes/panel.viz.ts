@@ -100,7 +100,7 @@ export default defineViz<State>({
       s.borderFaint = rgbCss(pal.rgb.border, 0.55)
       s.ghost = rgbCss(pal.rgb.border, 0.45)
       s.ticks = hzTicks(pw)
-      s.fitted = fitTicks(s.ticks, cw, cw * 0.4)
+      s.fitted = fitTicks(s.ticks, cw, cw * 0.4, pw)
       s.dbl = dbLines(10)
       s.vuTicks = vuTicks(VU_TICKS_DB)
       s.gradSpec = null

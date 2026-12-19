@@ -34,17 +34,19 @@ export function hzTicks(plotW: number, ticks: readonly number[] = HZ_TICKS): HzT
 
 /**
  * Drop the ticks whose label would touch the previous kept one. `charW` is the width of one label character in px.
- * Edge labels are shifted inward by the drawer, not dropped here.
+ * The drawer shifts an edge label inward to keep it on the plot (`plotW`): the check uses that shifted place, so a narrow
+ * plot's "16k" does not land on "10k".
  */
-export function fitTicks(ticks: readonly HzTick[], charW: number, pad = charW): HzTick[] {
+export function fitTicks(ticks: readonly HzTick[], charW: number, pad = charW, plotW = Infinity): HzTick[] {
   const out: HzTick[] = []
   let lastEnd = -Infinity
   for (const t of ticks) {
     const w = t.label.length * charW
-    const start = t.x - w / 2
+    const x = Math.min(plotW - w / 2, Math.max(w / 2, t.x))
+    const start = x - w / 2
     if (start >= lastEnd + pad) {
       out.push(t)
-      lastEnd = t.x + w / 2
+      lastEnd = x + w / 2
     }
   }
   return out

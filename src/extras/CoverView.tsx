@@ -85,6 +85,12 @@ export function CoverArt(props: CoverArtProps) {
   // Image mode only: these states belong to one URL, so a new cover never inherits a broken or loaded state.
   const [badUrl, setBadUrl] = useState<string | undefined>(undefined)
   const [okUrl, setOkUrl] = useState<string | undefined>(undefined)
+  // A picture whose site sends no CORS headers (most Station logos: user, 2026-12-19, MANGORADIO's mango) fails a
+  // cross-origin load: it is tried once more as a plain image. Shown, never read.
+  const [plainTry, setPlainTry] = useState<string | undefined>(undefined)
+  // Pixel mode, the same picture: it cannot be read and matched to the Theme, so it is drawn small and scaled up, blocky, in
+  // its own colours (`plain`), instead of seeded art.
+  const [plain, setPlain] = useState<{ url: string; img: HTMLImageElement } | null>(null)
 
   const pixel = style === 'pixel'
   const raw = pixel && url ? peekGrid(url, grid) : undefined
@@ -96,6 +102,20 @@ export function CoverArt(props: CoverArtProps) {
       dead = true
     }
   }, [pixel, url, grid, p.bg])
+
+  useEffect(() => {
+    if (!pixel || !url || raw !== null || plain?.url === url) return
+    let dead = false
+    const img = new Image()
+    img.referrerPolicy = 'no-referrer'
+    img.decoding = 'async'
+    img.onload = () => !dead && setPlain({ url, img })
+    img.src = url
+    return () => {
+      dead = true
+    }
+  }, [pixel, url, raw])
+  const plainCover = pixel && !!url && raw === null && plain?.url === url
 
   const imageBad = !pixel && !!url && badUrl === url
   // the picture is only mounted while it can still load; it stays hidden over the seeded art until it has
@@ -112,36 +132,49 @@ export function CoverArt(props: CoverArtProps) {
 
   useLayoutEffect(() => {
     const cv = canvasRef.current
-    if (!cv || !art) return
+    if (!cv) return
     try {
       const ctx = cv.getContext('2d')
       if (!ctx) return
+      if (plainCover && plain) {
+        // The picture, centre-cropped to a square and drawn at the grid's size: the frame scales it up blocky.
+        const { img } = plain
+        const side = Math.min(img.naturalWidth, img.naturalHeight)
+        cv.width = grid
+        cv.height = grid
+        ctx.imageSmoothingEnabled = true
+        ctx.fillStyle = p.bg
+        ctx.fillRect(0, 0, grid, grid)
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, grid, grid)
+        return
+      }
+      if (!art) return
       cv.width = art.size
       cv.height = art.size
       ctx.putImageData(new ImageData(art.rgba as Uint8ClampedArray<ArrayBuffer>, art.size, art.size), 0, 0)
     } catch {
       // no canvas (test DOM): the data-art attribute still says what is shown
     }
-  }, [art])
+  }, [art, plainCover, plain, grid, p.bg])
 
   if (!station) return null
-  const kind = showImage ? 'image' : pixelCover ? 'pixel' : 'seed'
+  const kind = showImage ? 'image' : pixelCover || plainCover ? 'pixel' : 'seed'
   const shown = kind === 'image' || kind === 'pixel'
   const via = !shown ? null : source === 'itunes' ? 'via Apple Music' : source === 'wiki' ? 'via Wikipedia' : null
   return (
     <div class={`mr-cover mr-cover--${size}`}>
       <div class="mr-cover__frame" style={{ width: `${px}px` }} data-art={kind} data-loading={loading ? '1' : undefined}>
-        <canvas key={pixelCover ? 'pixel' : 'seed'} ref={canvasRef} class="mr-cover__canvas" width={grid} height={grid} hidden={showImage} />
+        <canvas key={pixelCover ? 'pixel' : plainCover ? 'plain' : 'seed'} ref={canvasRef} class="mr-cover__canvas" width={grid} height={grid} hidden={showImage} />
         {mountImage && (
           <img
-            key={url}
+            key={`${url}|${plainTry === url ? 'plain' : 'cors'}`}
             class={`mr-cover__img${source === 'favicon' ? ' is-favicon' : ''}${showImage ? '' : ' is-pending'}`}
             src={url}
             alt=""
             referrerpolicy="no-referrer"
-            crossorigin="anonymous"
+            crossorigin={plainTry === url ? undefined : 'anonymous'}
             onLoad={() => setOkUrl(url)}
-            onError={() => setBadUrl(url)}
+            onError={() => (plainTry === url ? setBadUrl(url) : setPlainTry(url))}
           />
         )}
       </div>
