@@ -61,6 +61,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['L'], "I'm feeling lucky: play a random music Station with a map location and 192 kbps or more, and fly the map to it (the [ ⚄ lucky ] button, or :lucky jazz to narrow it). It follows the search on screen: tags, country, language"],
       [['/'], 'search: focus the query. The right pane becomes the filter column (Sort, Country, Tags, Codec, Language, Bitrate). In the Library, / filters the list shown instead (Esc clears it)'],
       [['Esc'], 'leave searching: the map comes back, the results stay'],
+      [['P'], 'the Station that plays, on the map: at its place, else its city or country (the [P] playing button; ▶ on a touch screen)'],
       [['Esc', 'Esc'], 'reset: clear the search and zoom the map out to the whole world (the [ × reset ] button)'],
       [['Tab', 'j', 'k', 'Enter'], 'filter column: Tab moves into it, j/k move, Enter or a click toggles the token'],
       [['Tab', '↑', '↓'], 'in the query: plain words offer the genres, countries and languages they match; Enter takes the top row, Tab adds a filter and stays (add another). Also completes #genre, cc:, lang:, codec:, br>=, sort:. ↑/↓ on an empty input walks the last 30 queries. All of it: Settings → Search guide, or :help search'],

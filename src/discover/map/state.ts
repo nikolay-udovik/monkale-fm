@@ -174,6 +174,35 @@ export function resetView(): void {
   moveTo(WORLD_VIEW)
 }
 
+/** Zoom `P` flies to: the region around a Station or its city; only its country known, the country. */
+export const PLAYING_ZOOM = 16
+export const PLAYING_COUNTRY_ZOOM = 6
+
+/**
+ * `P` on Discover and the `[P] playing` / `▶` map buttons: the map shows the Station that plays, at its coordinates, else
+ * its city, else its country (`approx.`), zoomed in so its neighbours show too (user, 2026-12-19). On a phone the Map pane
+ * opens; on the desktop the map comes back (the filter column closes) and gets the keys. False when nothing plays or the
+ * Station has no place at all.
+ */
+export function showPlayingOnMap(): boolean {
+  const st = nowPlaying.peek().station
+  if (!st) {
+    setStatus('Nothing playing', 'warn')
+    return false
+  }
+  const at = stationPoint(countryAnchors.peek(), st, cityIndex.peek())
+  if (!at) {
+    setStatus(`${st.name.trim()}: Radio Browser has no place for it`, 'warn')
+    return false
+  }
+  const zoom = at.approx && !at.place ? PLAYING_COUNTRY_ZOOM : PLAYING_ZOOM
+  moveTo({ zoom: Math.max(mapView.peek().zoom, zoom), lat: at.lat, lon: at.lon })
+  selectedUuid.value = st.uuid
+  if (mobile.peek()) mobilePane.value = 'map'
+  else setRegion('map') // the filter column closes, the map has the keys
+  return true
+}
+
 /** The map is zoomed in above the world view (its list then shows what is in view): something `[ × reset ]` undoes. */
 export const mapZoomed = computed(() => isZoomedIn(mapView.value))
 
