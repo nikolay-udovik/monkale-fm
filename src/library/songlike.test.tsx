@@ -153,8 +153,8 @@ describe('Library → Songs: liked songs', () => {
     expect(hearts()).toEqual(['♡', '♡'])
     expect(toggleLike(songLog.value[1]!)).toBe(true)
   })
-  it('[ liked only ] lists and exports only the liked songs', () => {
-    act(() => btn('liked only').click())
+  it('[ show liked only ] lists and exports only the liked songs', () => {
+    act(() => btn('show liked only').click())
     expect([...root.querySelectorAll('.lib-song__line')].map((n) => n.textContent)).toEqual(['C – Three'])
     expect(root.querySelector('.mr-box__title, .mr-box')!.textContent).toContain('Liked songs')
     act(() => btn('export text').click())
