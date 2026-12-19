@@ -7,7 +7,6 @@ import { stationsByUuid } from '../api'
 import { renderQrText } from '../data/logic'
 import { Modal } from '../ui/kit'
 import { copyText } from '../ui/actions'
-import { openUrl } from '../ui/links'
 import { parseStationHash, radioBrowserUrl, stationLink } from './link'
 import './share.css'
 
@@ -126,8 +125,8 @@ export function ShareSheet() {
             </pre>
           </div>
         )}
-        <div class="mr-share__actions">
-          {canShare && (
+        {canShare && (
+          <div class="mr-share__actions">
             <button
               class="mr-share__btn"
               onClick={() => {
@@ -138,15 +137,8 @@ export function ShareSheet() {
             >
               Share…
             </button>
-          )}
-          <button class="mr-share__btn" onClick={() => openUrl(radioBrowserUrl(st))}>
-            Open on radio-browser.info
-          </button>
-          <button class="mr-share__btn" onClick={closeShare}>
-            Close
-          </button>
-        </div>
-        <div class="tone-muted">Opening the link shows the Station with a Play button. Nothing plays and no picture is fetched until you press play.</div>
+          </div>
+        )}
       </div>
     </Modal>
   )

@@ -33,6 +33,12 @@
 .st-flag { margin-right: 0.5ch; font-weight: 400; }
 .st-track { color: var(--accent2); overflow-wrap: anywhere; }
 .st-facts { color: var(--muted); }
+/* Map (m): the Station's place in place of its cover and details; a picture, not a button (no hover fill). */
+.st-mapbox .mr-box__body { padding: 0.6em 0 0; display: flex; }
+.st-map { flex: none; position: relative; overflow: hidden; height: 24em; background: var(--bg); }
+.st-map canvas { position: absolute; inset: 0; display: block; }
+.st-map--wait { display: grid; place-items: center; }
+.pp-info .st-map { height: 16em; }
 .st-tags { display: flex; flex-wrap: wrap; gap: 0.2em 1ch; }
 .st-tag { color: var(--muted); border: 1px solid var(--border); padding: 0 0.8ch; }
 .st-state { min-height: 1.35em; }

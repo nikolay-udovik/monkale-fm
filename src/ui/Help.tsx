@@ -89,6 +89,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
   {
     title: 'Keys · Now playing',
     rows: [
+      [['m'], 'Map: where the Station is (its city or country when it has no coordinates), in place of the cover and details; m, Esc or close ✕ bring them back'],
       [['u', 'o'], 'Vote, Homepage (the buttons here). Favorite a, Share y, Record R and Full screen f work everywhere; their buttons are in the player bar'],
       [['e'], 'the Equalizer: opens over the Visualizer area (Esc closes it); drag the sliders, or h/l band, j/k gain, 0 reset, P next preset, E on/off'],
       [['s', 'r', 'd', 'x'], 'in the Equalizer: s name this curve as a ★ profile, r rename, d delete the focused profile, x export the profiles as a file'],
