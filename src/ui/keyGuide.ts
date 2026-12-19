@@ -4,7 +4,7 @@ import { activeTab, disclaimerOpen, helpOpen, mode, settings, vizFullscreen } fr
 import type { TabId } from '../core/types'
 import { dataModal } from '../data'
 import { chatPanelsOn } from '../social/panels'
-import { liveChatOn, liveNowOn, discoverRegion, searching } from '../discover/map/state'
+import { filterColumn, liveChatOn, liveNowOn, discoverRegion, searching } from '../discover/map/state'
 import { shareTarget } from '../share'
 import { confirmRequest, consentRequest, countryPicker } from '../social/modals'
 import { eqDrawerOpen } from '../station/state'
@@ -81,7 +81,10 @@ export function keyGuide(page: TabId, focus: GuideFocus): GuideItem[] {
   // The chat key (`i`) is not offered while the chat panels are hidden. Like (`l`): on Songs while the Song log is on,
   // elsewhere only while there is a song playing to like.
   const likes = page === 'library' && focus === 'songs' ? settings.value.trackLog : canLike.value
-  return own.filter((it) => (chatPanelsOn.value || it.keys !== 'i') && (likes || it.keys !== 'l'))
+  const out = own.filter((it) => (chatPanelsOn.value || it.keys !== 'i') && (likes || it.keys !== 'l'))
+  // Three columns (Filters | Stations | Map): from the list, ← is the filters and → the map.
+  if (page === 'discover' && focus === 'list' && filterColumn.value) return out.flatMap((it) => (it.keys === '→' ? [g('←', 'filters'), g('→', 'map')] : [it]))
+  return out
 }
 
 /** Width in character cells: the key in a bordered cell, a space, the label, and a ` · ` separator between items. */

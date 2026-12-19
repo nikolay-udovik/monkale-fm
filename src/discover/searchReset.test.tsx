@@ -17,7 +17,7 @@ import { runSearch } from '../search'
 import { buildPlaceIndex } from '../search/places'
 import { decodePlaces, type Place } from './geobin'
 import { buildCountryAnchors, cityFor, stationPoint } from './map/approx'
-import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, inViewNow, mapView, mapZoomed, nearStations, onUserSearch, placeList, resultApprox, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap } from './map/state'
+import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, inViewNow, mapView, mapZoomed, nearStations, onUserSearch, placeList, resultApprox, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap, viewPlace, settledView } from './map/state'
 import { clearSearch } from './searches'
 import { SearchBar } from './SearchBar'
 
@@ -152,5 +152,18 @@ describe('a search shows only its results on the map', () => {
     lastQuery.value = 'mango'
     expect(resultApprox.value.get('mango')).toMatchObject({ place: 'Hamburg, Germany' })
     expect(inViewNow().map((s) => s.uuid)).toEqual(['mango'])
+  })
+})
+
+describe('the search bar names where the zoomed-in map is', () => {
+  it('the country of the nearest place; the place itself close in; nothing at world view', () => {
+    placeList.value = places
+    settledView.value = WORLD_VIEW
+    expect(viewPlace.value).toBeNull()
+    settledView.value = { zoom: 16, lat: 35.0, lon: 33.2 }
+    expect(viewPlace.value).toBe('Cyprus')
+    settledView.value = { zoom: 64, lat: 34.68, lon: 33.04 }
+    expect(viewPlace.value).toMatch(/^\S.*, Cyprus$/) // Natural Earth names Limassol "Lemosos"
+    settledView.value = WORLD_VIEW
   })
 })

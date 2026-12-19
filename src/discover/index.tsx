@@ -223,6 +223,12 @@ function onKey(k: KeyInput): boolean {
   }
   // → from the Stations list to the filters (they take the map's place if it was showing), ← back to the list. The map keeps the
   // arrows for panning.
+  // Three columns (Filters | Stations | Map): the arrows go to the column on that side; the map keeps its arrows for panning.
+  if (!k.ctrl && !liveNowOn.value && filterColumn.peek()) {
+    if (region === 'list' && k.key === 'ArrowRight') return setRegion('map'), true
+    if (region === 'list' && k.key === 'ArrowLeft') return setRegion('filters'), true
+    if (region === 'filters' && k.key === 'ArrowRight') return setRegion('list'), true
+  }
   if (!k.ctrl && !liveNowOn.value && region === 'list' && k.key === 'ArrowRight') {
     showFilters()
     return true

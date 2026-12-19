@@ -12,7 +12,7 @@ import { focusQuery } from '../ui/state'
 import { openSearchGuide } from '../ui/actions'
 import { guidePartFor } from '../ui/SearchGuide'
 import { nextRegion } from './logic'
-import { filterColumn, leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { filterColumn, leaveSearching, listIsInView, mapZoomed, viewPlace, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
 import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
 
@@ -97,6 +97,7 @@ export function SearchBar() {
 
   const pq: GeoQuery = parseQuery(s.query)
   const near = pq.near ? (pq.near.kind === 'place' ? pq.near.name : `${pq.near.lat}, ${pq.near.lon}`) : null
+  const inView = !near && listIsInView.value ? (viewPlace.value ?? 'the map') : null
 
   const phone = touch.value
   /** A phone (not a tablet): the keyboard's search key runs the query, and a plain result count is not shown. */
@@ -294,10 +295,16 @@ export function SearchBar() {
             Search
           </button>
         )}
-        <span class={`dc-query__echo${s.status === 'done' && !s.fuzzy && !near && pq.unknown.length === 0 ? ' is-plain' : ''}`}>
+        <span class={`dc-query__echo${s.status === 'done' && !s.fuzzy && !near && !inView && pq.unknown.length === 0 ? ' is-plain' : ''}`}>
           {near && (
             <span class="tone-accent2">
               near {near} · {pq.radiusKm ?? 100} km{' '}
+            </span>
+          )}
+          {/* Zoomed in, the list and the filter counts are the map's view: say where, so it is not forgotten ([ × reset ] leaves). */}
+          {inView && (
+            <span class="tone-accent2" title="the list and the filter counts are the Stations in the map's view">
+              ◎ in view · {inView}{' '}
             </span>
           )}
           {s.status === 'loading' ? (
