@@ -52,7 +52,7 @@ import {
   startSelectionSync,
 } from './map/state'
 import { activeFacet } from './logic'
-import { clearSearch } from './searches'
+import { clearSearch, listEpoch } from './searches'
 import { ALONE_NOTE, liveSelfNote, updatedText, type LiveGroup } from './live'
 import './discover.css'
 
@@ -574,6 +574,7 @@ function MobileDiscover() {
           <LiveList />
         ) : (
           <StationList
+            key={listEpoch.value}
             tab="discover"
             stations={list}
             empty={inview ? <NothingInView /> : <NothingFound />}

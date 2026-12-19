@@ -1,6 +1,6 @@
 // Searches the Listener runs: query history (last 30, in localStorage) and saved searches (in core state). Spec §26.
 import { signal } from '@preact/signals'
-import { lastQuery, savedSearches, setStatus } from '../core/store'
+import { lastQuery, savedSearches, setCursor, setStatus } from '../core/store'
 import { readJSON, writeJSON } from '../core/persist'
 import { runSearch } from '../search'
 import { cleanHistory, findSaved, pushHistory, saveSearch, savedName, unsaveSearch } from '../search/suggest'
@@ -29,12 +29,26 @@ export function runUserSearch(query: string): Promise<void> {
  * The second Esc on Discover and the `[ × reset ]` button in the query bar (user, 2026-12-10: "could not close the search
  * and go back"; 2026-12-19: a map zoomed into a region is part of the search too). False when there was nothing to reset.
  */
+/** Bumped by a reset: the Stations list starts again at its top (a new key remounts it, scrolled to 0). */
+export const listEpoch = signal(0)
+
+/** The Stations list back at its start: the cursor on the first Station, scrolled to the top (user, 2026-12-19). */
+function listToTop(): void {
+  setCursor('discover', 0)
+  listEpoch.value++
+}
+
 export function clearSearch(): boolean {
   const query = lastQuery.peek().trim() !== ''
   const zoomed = mapZoomed.peek()
   if (!query && !zoomed) return false
   if (zoomed) resetView()
-  if (query) void runSearch('').then(() => setStatus('search cleared · top voted', 'info'))
+  listToTop()
+  if (query)
+    void runSearch('').then(() => {
+      listToTop()
+      setStatus('search cleared · top voted', 'info')
+    })
   else setStatus('map reset · the whole world', 'info')
   return true
 }

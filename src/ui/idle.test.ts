@@ -12,7 +12,7 @@ const secs = (n: number) => vi.advanceTimersByTime(n * 1000)
 let stop: () => void
 beforeEach(() => {
   vi.useFakeTimers()
-  settings.value = { ...DEFAULT_SETTINGS }
+  settings.value = { ...DEFAULT_SETTINGS, idleStation: 30 } // the tests count 30 s; the default is 2 min
   activeTab.value = 'library'
   mode.value = 'normal'
   play()
@@ -30,7 +30,11 @@ afterEach(() => {
 })
 
 describe('idle → Station', () => {
-  it('defaults to 30 s: nothing at 29 s, the Station page at 30 s', () => {
+  it('defaults to 2 min (user, 2026-12-19)', () => {
+    expect(DEFAULT_SETTINGS.idleStation).toBe(120)
+  })
+
+  it('at 30 s: nothing at 29 s, the Station page at 30 s', () => {
     secs(29)
     expect(activeTab.value).toBe('library')
     secs(2)

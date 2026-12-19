@@ -54,7 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   relays: DEFAULT_RELAYS,
   countPlays: true,
   clickPlays: true,
-  idleStation: 30,
+  idleStation: 120, // 2 minutes (user, 2026-12-19)
   backupReminder: true,
   trackLog: true,
   trackLogDays: 1, // 24 hours: the log is for "what was that song?", a ♥ keeps one (user, 2026-12-19)

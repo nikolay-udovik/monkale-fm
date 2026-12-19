@@ -16,6 +16,11 @@ a.mr-cover__via:hover { color: var(--accent); text-decoration: underline; }
 .mr-cover-flip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: block; width: fit-content; max-width: 100%; margin: 0 auto; }
 /* Hover and focus: no reverse-video fill (a logo with a transparent background showed it as a white square) and no second
    box around it (an outline read as a double frame, user 2026-12-19): the one frame turns the text colour. */
-.mr-cover-flip:hover, .mr-cover-flip:focus-visible { background: none; color: inherit; outline: none; }
-.mr-cover-flip:hover .mr-cover__frame, .mr-cover-flip:focus-visible .mr-cover__frame { border-color: var(--fg); }
-.mr-cover-flip:not(:disabled):hover * { color: inherit; }
+/* :not(:disabled) like the global `button:not(:disabled):hover` reverse video (kit.css), or that one wins on specificity. */
+.mr-cover-flip:not(:disabled):hover, .mr-cover-flip:not(:disabled):focus-visible { background: none; color: inherit; outline: none; }
+.mr-cover-flip:not(:disabled):hover .mr-cover__frame, .mr-cover-flip:not(:disabled):focus-visible .mr-cover__frame { border-color: var(--fg); }
+/* The cover is the button's only box: no text line around it, so no gap under the picture. */
+.mr-cover-flip { line-height: 0; }
+.mr-cover-flip > .mr-cover { display: flex; }
+.mr-cover-flip .mr-cover__via { line-height: 1.2; }
+.mr-cover-flip:not(:disabled):hover *, .mr-cover-flip:not(:disabled):focus-visible * { color: inherit; }
