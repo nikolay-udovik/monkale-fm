@@ -166,7 +166,12 @@ html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
 .dc-mbar__title { color: var(--accent); text-transform: uppercase; }
 html.is-mobile .dc-srcs { gap: 4px; }
 html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); }
-.dc-mpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dc-mpane { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+/* Phone, Search view: the `◎ map` / `☰ list` pill floats at the bottom centre; the list scrolls clear of it, the Station card sits above it. */
+.dc-pill { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; min-height: 44px; padding: 0 20px; font: inherit; font-weight: 700; background: var(--accent); color: var(--on-accent, var(--bg)); border: 1px solid var(--accent); cursor: pointer; white-space: nowrap; }
+.dc-pill:active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.dc--m.has-pill .mr-vl { padding-bottom: 68px; }
+html.is-mobile .dc--m.has-pill .dc-chip-play { bottom: 68px; }
 .dc-mpane > .dc-chat { padding: 8px; overflow: hidden; }
 .dc-mapwrap { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--border); }
 .dc-mapwrap > .dc-map { flex: 1; }
