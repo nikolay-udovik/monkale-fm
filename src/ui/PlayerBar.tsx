@@ -191,12 +191,11 @@ export function PlayerBar() {
         <Btn label={fav ? 'Remove from Favorites' : 'Add to Favorites'} title={fav ? 'remove from Favorites' : 'add to Favorites'} hint="a" disabled={!st} pressed={fav} onClick={() => toggleFavorite(st)} class="mr-pb--fav">
           {favGlyph(fav)}
         </Btn>
-        {settings.value.trackLog && (
+        {canLike.value && (
           <Btn
             label={liked ? 'Unlike this song' : 'Like this song'}
-            title={canLike.value ? (liked ? 'unlike this song' : 'like this song: it is marked in Library → Songs') : 'no song title to like'}
+            title={liked ? 'unlike this song' : 'like this song'}
             hint="l"
-            disabled={!canLike.value}
             pressed={liked}
             onClick={likePlaying}
             class="mr-pb--like"

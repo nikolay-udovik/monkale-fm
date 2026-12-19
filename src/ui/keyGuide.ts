@@ -9,6 +9,7 @@ import { shareTarget } from '../share'
 import { confirmRequest, consentRequest, countryPicker } from '../social/modals'
 import { eqDrawerOpen } from '../station/state'
 import { shownFilter } from '../library/state'
+import { canLike } from '../library/songlog'
 import { settingsFocus, settingsSection } from './state'
 
 export type GuideFocus =
@@ -77,8 +78,9 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
 /** The keys for a page and its focused region. An unknown pair falls back to the page's default region, so the result is never empty. */
 export function keyGuide(page: TabId, focus: GuideFocus): GuideItem[] {
   const own = GUIDES[`${page}:${focus}`] ?? GUIDES[focus] ?? GUIDES[`${page}:${page === 'settings' ? 'nav' : page === 'station' ? 'panel' : 'list'}`] ?? []
-  // The chat key (`i`) is not offered while the chat panels are hidden, nor like (`l`) while the Song log is off.
-  const likes = settings.value.trackLog
+  // The chat key (`i`) is not offered while the chat panels are hidden. Like (`l`): on Songs while the Song log is on,
+  // elsewhere only while there is a song playing to like.
+  const likes = page === 'library' && focus === 'songs' ? settings.value.trackLog : canLike.value
   return own.filter((it) => (chatPanelsOn.value || it.keys !== 'i') && (likes || it.keys !== 'l'))
 }
 

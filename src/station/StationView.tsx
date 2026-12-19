@@ -399,7 +399,8 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   useEffect(phoneVizDefault, [])
   const flag = flagEmoji(st.countrycode)
   const fav = favoriteUuids.value.has(st.uuid)
-  const likes = settings.value.trackLog
+  // ♡ only while there is a song to like: the Song log is on and the Station sent a title.
+  const likes = canLike.value
   const liked = nowLiked.value
   const playing = np.state === 'playing' || np.state === 'loading' || np.state === 'reconnecting'
   const rec = !!np.recording
@@ -456,7 +457,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
                   <span aria-hidden="true">{favGlyph(fav)}</span> {fav ? 'saved' : 'save'}
                 </button>
                 {likes && (
-                  <button class={`pp-act${liked ? ' is-on' : ''}`} aria-pressed={liked} disabled={!canLike.value} title={canLike.value ? 'like this song: it is marked in Library → Songs' : 'no song title to like'} onClick={likePlaying}>
+                  <button class={`pp-act${liked ? ' is-on' : ''}`} aria-pressed={liked} title={liked ? 'unlike this song' : 'like this song'} onClick={likePlaying}>
                     <span aria-hidden="true">{likeGlyph(liked)}</span> {liked ? 'liked' : 'like'}
                   </button>
                 )}

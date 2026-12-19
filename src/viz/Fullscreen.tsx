@@ -144,8 +144,8 @@ function NowPlayingCard() {
             {/* The one exception to "each action in one place": the player bar is hidden in full screen, so this card keeps its own Favorite, Share and Record row. */}
             <div class="viz-np__acts" role="toolbar" aria-label="Station actions">
               <NpAction glyph={favGlyph(fav)} label="Favorite" keyHint="a" pressed={fav} title={fav ? 'remove from Favorites' : 'add to Favorites'} onClick={() => toggleFavorite(st)} />
-              {settings.value.trackLog && (
-                <NpAction glyph={likeGlyph(liked)} label="Like" keyHint="l" pressed={liked} disabled={!canLike.value} title={canLike.value ? (liked ? 'unlike this song' : 'like this song: it is marked in Library → Songs') : 'no song title to like'} onClick={likePlaying} />
+              {canLike.value && (
+                <NpAction glyph={likeGlyph(liked)} label="Like" keyHint="l" pressed={liked} title={liked ? 'unlike this song' : 'like this song'} onClick={likePlaying} />
               )}
               <NpAction glyph="⤴" label="Share" keyHint="y" title="copy the Station link" onClick={() => copyStationLink(st)} />
               <NpAction

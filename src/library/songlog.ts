@@ -164,8 +164,11 @@ export function currentSongIndex(list: readonly SongEntry[], np: Pick<NowPlaying
   return keysOf(list[i]!).some((k) => ek.includes(k)) ? i : -1
 }
 
-/** A song plays now that the Listener can like: the Song log is on and the Station sent a song. */
-export const canLike = computed(() => settings.value.trackLog && currentSongIndex(songLog.value, nowPlaying.value) >= 0)
+/** A song plays (or is paused) that the Listener can like: the Song log is on and the Station sent a title. */
+export const canLike = computed(() => {
+  const np = nowPlaying.value
+  return settings.value.trackLog && !!songOf(np.state === 'paused' ? { ...np, state: 'playing' } : np, 0)
+})
 
 /** The song playing now is liked. */
 export const nowLiked = computed(() => {

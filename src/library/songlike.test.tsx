@@ -67,7 +67,7 @@ describe('like: pure parts', () => {
 describe('like the song playing', () => {
   it('logs the song if needed, likes it, and a second press unlikes it', () => {
     nowPlaying.value = np(st('a'), { title: 'A - One', artist: 'A', track: 'One' })
-    expect(canLike.value).toBe(false) // not logged yet
+    expect(canLike.value).toBe(true)
     expect(toggleLikeNow(5)).toBe(true)
     expect(songLog.value).toEqual([{ at: 5, uuid: 'a', station: 'Station a', artist: 'A', track: 'One', title: 'A - One', liked: true }])
     expect(nowLiked.value).toBe(true)
@@ -95,11 +95,16 @@ describe('like the song playing', () => {
     dispatchKey(key('l'))
     expect(status.value?.level).toBe('warn')
   })
-  it('the key guide offers l only while the Song log is on', () => {
-    const has = () => keyGuide('station', 'panel').some((g) => g.keys === 'l')
-    expect(has()).toBe(true)
+  it('the key guide offers l only while there is a song to like; on Songs while the log is on', () => {
+    const has = (page: 'station' | 'library', focus: 'panel' | 'songs') => keyGuide(page, focus).some((g) => g.keys === 'l')
+    nowPlaying.value = np(st('a')) // the Station sends no titles
+    expect(has('station', 'panel')).toBe(false)
+    expect(has('library', 'songs')).toBe(true)
+    nowPlaying.value = np(st('a'), { title: 'A - One' })
+    expect(has('station', 'panel')).toBe(true)
     settings.value = { ...settings.value, trackLog: false }
-    expect(has()).toBe(false)
+    expect(has('station', 'panel')).toBe(false)
+    expect(has('library', 'songs')).toBe(false)
   })
 })
 
