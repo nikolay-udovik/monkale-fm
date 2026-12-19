@@ -10,7 +10,6 @@ vi.mock('../audio', async (orig) => ({ ...(await orig<typeof import('../audio')>
 import { DEFAULT_EQ, DEFAULT_SETTINGS, IDLE_NOW_PLAYING, account, activeTab, eq, eqProfiles, favorites, getCursor, listeners, nowPlaying, roomMessages, setCursor, settings, socialState, status } from '../core/store'
 import { EQ_PRESET_NAMES } from '../audio/eq'
 import { streamInfo } from '../audio'
-import { mapView } from '../discover/map/state'
 import { viewport } from '../ui/mobile'
 import type { Station } from '../core/types'
 import { roomStation } from '../social/engine'
@@ -93,11 +92,9 @@ describe('Station page', () => {
     expect(facts).not.toContain('jazz.example')
     const labels = [...r.querySelectorAll('.st-act__l')].map((e) => e.textContent)
     // Favorite, Share, Record and Full screen live once, in the player bar: never here (user, 2026-12-10)
-    expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser', 'Map'])
+    expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser']) // no Map: the map is Discover's (user, 2026-12-19)
     const links = [...r.querySelectorAll<HTMLAnchorElement>('a.st-act')].map((a) => a.getAttribute('href'))
     expect(links).toEqual(['https://jazz.example', 'https://www.radio-browser.info/history/u1'])
-    // No coordinates but a country: the map button places it there
-    expect(r.querySelector<HTMLButtonElement>('.st-act[data-key="m"]')?.disabled).toBe(false)
     // EQ drawer: collapsed by default
     expect(r.querySelector('.st-eq.is-open')).toBeNull()
     expect(r.querySelector('.eq-view')).toBeNull()
@@ -542,21 +539,13 @@ describe('Station page: more about the Station (user, 2026-12-18)', () => {
     }
   })
 
-  it('no small map on Now playing; m and the Map button open the big map on the Station', () => {
+  it('no map on Now playing: no small map, no Map button, and m is left to the shell (the Discover map)', () => {
     const st: Station = { ...ST, geo: { lat: 52.5, lon: 13.4 } }
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
     settings.value = { ...DEFAULT_SETTINGS }
     const r = mount(<StationView />)
     expect(r.querySelector('.st-map')).toBeNull()
-    activeTab.value = 'station'
-    expect(stationOnKey(key('m'))).toBe(true)
-    expect(activeTab.value).toBe('discover')
-    expect(mapView.value.lat).toBeCloseTo(52.5)
-    expect(mapView.value.lon).toBeCloseTo(13.4)
-  })
-
-  it('m without coordinates is left to the shell', () => {
-    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
+    expect(r.querySelector('.st-act[data-key="m"]')).toBeNull()
     expect(stationOnKey(key('m'))).toBe(false)
   })
 })

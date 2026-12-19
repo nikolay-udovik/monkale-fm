@@ -12,7 +12,7 @@ import { focusQuery } from '../ui/state'
 import { openSearchGuide } from '../ui/actions'
 import { guidePartFor } from '../ui/SearchGuide'
 import { nextRegion } from './logic'
-import { filtersOpen, leaveSearching, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { filtersOpen, leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
 import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
 
@@ -252,12 +252,12 @@ export function SearchBar() {
           onClick={syncCaret}
           onKeyDown={onKeyDown}
         />
-        {(text.trim() !== '' || lastQuery.value.trim() !== '') && (
+        {(text.trim() !== '' || lastQuery.value.trim() !== '' || mapZoomed.value) && (
           <button
             type="button"
             class="dc-query__clear"
-            title="clear the search (Esc Esc)"
-            aria-label="clear the search"
+            title="reset: clear the search and show the whole world (Esc Esc)"
+            aria-label="reset the search and the map"
             onClick={() => {
               const i = el()
               if (i) i.value = ''
@@ -267,7 +267,7 @@ export function SearchBar() {
               if (!clearSearch()) i?.focus()
             }}
           >
-            {small ? '×' : '[ × ]'}
+            {small ? '×' : '[ × reset ]'}
           </button>
         )}
         {small && region === 'query' ? (

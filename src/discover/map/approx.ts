@@ -1,7 +1,8 @@
 // An approximate point for a Station that has a country but no coordinates (Radio Browser leaves `geo_lat`/`geo_long`
 // empty for many). The data is what the map already loads: the populated places (Natural Earth, data/places.bin), where
-// each country has its capital flagged. The point is that capital (else the country's most populous place). An exact
-// `geo` always wins; this is only the fallback, and the map says `approx.` wherever it shows one.
+// each country has its capital flagged. The point is the Station's city when its `state` names a place in its country
+// (Radio Browser's `state` is often the city), else that capital (else the country's most populous place). An exact `geo`
+// always wins; this is only the fallback, and the map says `approx.` wherever it shows one.
 import type { Station } from '../../core/types'
 import { normalizeName } from '../../search/places'
 import type { Place } from '../geobin'
@@ -11,6 +12,8 @@ export interface ApproxPoint {
   lon: number
   /** The country as the places index names it: "Netherlands". */
   country: string
+  /** The place the point stands for, when it is a city: "Hamburg, Germany". The label shows it instead of the country. */
+  place?: string
 }
 
 /** The muted tail of a map label for an approximate location. */
@@ -104,27 +107,44 @@ function regionName(code: string): string {
   }
 }
 
+/** The keys a Station's country is known by: the browser's name for its code, then the name Radio Browser gave. */
+function countryKeysOf(st: Pick<Station, 'countrycode' | 'country'>): string[] {
+  const code = st.countrycode?.trim() ?? ''
+  return [code.length === 2 ? regionName(code) : '', st.country?.trim() ?? ''].filter(Boolean).map(countryKey)
+}
+
+/**
+ * The Station's city: its `state` found among the places (by name, `byName` from buildPlaceIndex) in its own country, the
+ * most populous when several match. Null when it is not a known place or the Station has no country.
+ */
+export function cityFor(byName: ReadonlyMap<string, readonly Place[]>, st: Pick<Station, 'state' | 'countrycode' | 'country'>): ApproxPoint | null {
+  const name = normalizeName(st.state?.trim() ?? '')
+  const want = countryKeysOf(st)
+  if (!name || want.length === 0) return null
+  const p = byName.get(name)?.find((x) => want.includes(countryKey(x.country)))
+  return p ? { lat: p.lat, lon: p.lon, country: p.country, place: `${p.name}, ${p.country}` } : null
+}
+
 /**
  * The approximate point for a Station that has a country code (or only a country name), else null. Looks the country up
  * by the browser's name for the code first, then by the name Radio Browser gave.
  */
 export function approxFor(anchors: ReadonlyMap<string, ApproxPoint>, st: Pick<Station, 'countrycode' | 'country'>): ApproxPoint | null {
-  const code = st.countrycode?.trim() ?? ''
-  const names = [code.length === 2 ? regionName(code) : '', st.country?.trim() ?? ''].filter(Boolean)
-  for (const n of names) {
-    const hit = anchors.get(countryKey(n))
+  for (const k of countryKeysOf(st)) {
+    const hit = anchors.get(k)
     if (hit) return hit
   }
   return null
 }
 
-/** Where to draw a Station: its exact coordinates when it has them, else the approximate point for its country. */
+/** Where to draw a Station: its exact coordinates when it has them, else its city (with `cities`), else its country's point. */
 export function stationPoint(
   anchors: ReadonlyMap<string, ApproxPoint> | null,
-  st: Pick<Station, 'geo' | 'countrycode' | 'country'>,
-): { lat: number; lon: number; approx: boolean; country?: string } | null {
+  st: Pick<Station, 'geo' | 'state' | 'countrycode' | 'country'>,
+  cities?: ReadonlyMap<string, readonly Place[]> | null,
+): { lat: number; lon: number; approx: boolean; country?: string; place?: string } | null {
   if (st.geo) return { lat: st.geo.lat, lon: st.geo.lon, approx: false }
   if (!anchors || (!st.countrycode && !st.country)) return null
-  const a = approxFor(anchors, st)
-  return a ? { lat: a.lat, lon: a.lon, approx: true, country: a.country } : null
+  const a = (cities && cityFor(cities, st)) || approxFor(anchors, st)
+  return a ? { lat: a.lat, lon: a.lon, approx: true, country: a.country, ...(a.place ? { place: a.place } : {}) } : null
 }

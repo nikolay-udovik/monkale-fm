@@ -158,11 +158,11 @@ describe('Discover search mode', () => {
     settings.value = { ...settings.value, socialEnabled: false }
   })
 
-  it('[ × ] in the query bar clears the search; it shows only when there is something to clear', () => {
+  it('[ × reset ] in the query bar clears the search; it shows only when there is something to clear', () => {
     lastQuery.value = ''
     act(() => void (lastQuery.value = 'jazz'))
     const clear = () => root.querySelector('.dc-query__clear') as HTMLButtonElement | null
-    expect(clear()?.textContent).toBe('[ × ]')
+    expect(clear()?.textContent).toBe('[ × reset ]')
     act(() => clear()!.click())
     expect(runSearch).toHaveBeenLastCalledWith('')
     expect(input().value).toBe('')

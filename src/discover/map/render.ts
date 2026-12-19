@@ -381,7 +381,7 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
     seen.add(p.st.uuid)
     const name = truncateName(p.st.name)
     const ap = tone === 'sel' && !p.st.geo ? layers.approx?.get(p.st.uuid) : undefined
-    const place = ap ? ap.country : tone === 'sel' && layers.live ? stationPlace(p.st) : ''
+    const place = ap ? (ap.place ?? ap.country) : tone === 'sel' && layers.live ? stationPlace(p.st) : ''
     // The selected Station's label starts with ▸, unless it is also the playing one drawn as ▶: one marker is enough (Live
     // draws our own Station as ◉, so there the ▸ stays).
     const mark = tone === 'sel' && playing?.st.uuid === p.st.uuid && !layers.live?.you ? '' : '▸ '
