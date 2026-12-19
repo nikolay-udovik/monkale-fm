@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Facets } from '../core/types'
-import { DIRECTORY_COUNTRIES, DIRECTORY_TAGS, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
+import { GENRE_LIST } from '../search/genreList'
+import { DIRECTORY_COUNTRIES, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
 
 const f: Facets = {
   countries: [
@@ -35,7 +36,7 @@ describe('the filter column rows', () => {
     expect(rows.slice(0, 6).map((r) => `${r.value}=${r.label}`)).toEqual(['votes=votes', 'clicks=plays', 'trend=trending', 'bitrate=bitrate', 'name=A–Z', 'random=shuffle'])
     expect(rows.some((r) => r.kind === 'sort' && (r.value === 'country' || r.value === 'codec'))).toBe(false) // not a country picker
     expect(rows[6]).toEqual({ kind: 'countries', value: 'DE', label: 'Germany', count: 9 })
-    expect(rows.filter((r) => r.kind === 'tags').length).toBe(30) // the column scrolls: no 16-chip cap
+    expect(rows.filter((r) => r.kind === 'tags').length).toBe(GENRE_LIST.length) // our list, whole: the column scrolls
     expect(rows.at(-1)).toEqual({ kind: 'bitrates', value: '128-191', label: '128–191', count: 7 })
     expect(rows.find((r) => r.kind === 'sort')!.count).toBeUndefined()
   })
@@ -47,14 +48,21 @@ describe('the filter column rows', () => {
     expect(rows[1]!.value).toBe('C0')
     expect(rows).toHaveLength(1 + DIRECTORY_COUNTRIES)
   })
-  it('with the directory tags, TAGS lists the most used genres of the whole directory, the picked ones on top', () => {
-    const tags = Array.from({ length: 200 }, (_, i) => ({ value: `g${i}`, label: `g${i}`, count: 5000 - i }))
-    tags.push({ value: 'chiptune', label: 'chiptune', count: 3 })
+  it('TAGS is our own list in its order, with the directory counts, the picked ones on top; no places, no "music"', () => {
+    const tags = [
+      { value: 'usa', label: 'usa', count: 4939 },
+      { value: 'music', label: 'music', count: 3996 },
+      { value: 'jazz', label: 'jazz', count: 1173 },
+      { value: 'Hip-Hop', label: 'Hip-Hop', count: 300 },
+      { value: 'chiptune', label: 'chiptune', count: 3 },
+    ]
     const rows = filterRowsOf(f, [], [], tags, ['chiptune']).filter((r) => r.kind === 'tags')
     expect(rows[0]).toEqual({ kind: 'tags', value: 'chiptune', label: 'chiptune', count: 3 })
-    expect(rows[1]).toEqual({ kind: 'tags', value: 'g0', label: 'g0', count: 5000 })
-    expect(rows).toHaveLength(1 + DIRECTORY_TAGS)
-    expect(rows.some((r) => r.value === 't0')).toBe(false) // not the few tags the loaded results carry
+    expect(rows.slice(1).map((r) => r.value)).toEqual([...GENRE_LIST])
+    expect(rows.find((r) => r.value === 'jazz')!.count).toBe(1173)
+    expect(rows.find((r) => r.value === 'hip hop')!.count).toBe(300) // its spellings are one genre
+    expect(rows.some((r) => r.value === 'usa' || r.value === 'music')).toBe(false)
+    expect(filterRowsOf(f).filter((r) => r.kind === 'tags').map((r) => r.value)).toEqual([...GENRE_LIST]) // before the directory loads too
   })
   it('sections run Sort by, Country, Tags, Codec, Language, Bitrate', () => {
     expect(FILTER_SECTIONS.map((s) => s.title)).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'CODEC', 'LANGUAGE', 'BITRATE'])

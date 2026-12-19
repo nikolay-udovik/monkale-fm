@@ -1,5 +1,6 @@
 // Facet rows for the current results (pure helpers). Discover renders them in the filter column while searching (spec §27).
 import { genreKey, genresOf } from '../search/genres'
+import { GENRE_LIST } from '../search/genreList'
 import { signal } from '@preact/signals'
 import { results, search } from '../core/store'
 import type { FacetKind, Facets } from '../core/types'
@@ -85,14 +86,13 @@ export const FILTER_SECTIONS: { kind: FilterRow['kind']; title: string }[] = [
 ]
 
 /** Tags the column lists from the whole directory (its most used, biggest first). */
-export const DIRECTORY_TAGS = 60
 
 /**
  * Every row of the column in display order: the sort options, then each Facet's values. With `directory` (the whole directory's
  * country list) the COUNTRY section lists countries from it, biggest first, with directory counts, and the `selected` codes on
- * top: so a picked country never hides the others. Without it, the countries in the results. TAGS works the same way with
- * `tagDirectory` (the directory's most used tags) and `selectedTags`: the genres on offer are the directory's, not the few the
- * loaded results happen to carry. Pure.
+ * top: so a picked country never hides the others. Without it, the countries in the results. TAGS is our own list
+ * (search/genreList.ts) in its order, with the directory's counts from `tagDirectory`, the picked ones (`selectedTags`) on
+ * top: not the directory's most used tags, which are mostly places. Pure.
  */
 export function filterRowsOf(
   f: Facets,
@@ -115,7 +115,7 @@ export function filterRowsOf(
       for (const c of rest.slice(0, DIRECTORY_COUNTRIES)) out.push({ kind: 'countries', value: c.value.toUpperCase(), label: c.label, count: c.count })
       continue
     }
-    if (s.kind === 'tags' && tagDirectory.length > 0) {
+    if (s.kind === 'tags') {
       // One row per genre (its spellings merged, the counts summed): "hip hop 771", not three rows of a third each.
       const genres = genresOf(tagDirectory).entries
       const byKey = new Map(genres.map((g) => [genreKey(g.value), g]))
@@ -125,7 +125,14 @@ export function filterRowsOf(
         const g = byKey.get(k)
         out.push({ kind: 'tags', value: g?.value ?? t, label: g?.label ?? t, count: g?.count })
       }
-      for (const g of genres.filter((g) => !sel.has(genreKey(g.value))).slice(0, DIRECTORY_TAGS)) out.push({ kind: 'tags', value: g.value, label: g.label, count: g.count })
+      // Before the directory has loaded, the count is how many of the loaded results carry the genre.
+      const inResults = new Map<string, number>()
+      for (const b of f.tags ?? []) inResults.set(genreKey(b.value), (inResults.get(genreKey(b.value)) ?? 0) + b.count)
+      for (const t of GENRE_LIST) {
+        const k = genreKey(t)
+        if (sel.has(k)) continue
+        out.push({ kind: 'tags', value: t, label: t, count: byKey.get(k)?.count ?? inResults.get(k) })
+      }
       continue
     }
     for (const b of f[s.kind] ?? []) out.push({ kind: s.kind, value: b.value, label: b.label, count: b.count })
