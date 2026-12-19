@@ -55,7 +55,7 @@ function onClear(): void {
   } else setStatus('press clear again to empty the song log', 'warn')
 }
 
-/** The line over the Songs list: what it is, and `[ ♥ liked only ] [ export CSV ] [ export text ] [ clear ]`. */
+/** The line over the Songs list: what it is, and `[ ♥ show liked only ] [ export CSV ] [ export text ] [ clear ]`. */
 export function SongsBar() {
   const days = settings.value.trackLogDays
   const armed = clearArmed.value
@@ -71,7 +71,7 @@ export function SongsBar() {
           onClick={() => (likedOnly.value = !liked)}
           title={liked ? 'show every song' : 'show and export only the songs you liked'}
         >
-          [ {likeGlyph(liked)} liked only ]
+          [ {likeGlyph(liked)} show liked only ]
         </button>{' '}
         <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('csv')} title={`download time, Station, artist and title${liked ? ' of the liked songs' : ''} as CSV`}>
           [ export CSV ]
