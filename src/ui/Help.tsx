@@ -64,7 +64,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
       [['P'], 'the Station that plays, on the map: at its place, else its city or country (the [P] playing button; ▶ on a touch screen)'],
       [['Esc', 'Esc'], 'reset: clear the search and zoom the map out to the whole world (the [ × reset ] button)'],
       [['Tab', 'j', 'k', 'Enter'], 'filter column: Tab moves into it, j/k move, Enter or a click toggles the token'],
-      [['Tab', '↑', '↓'], 'in the query: plain words offer the genres, countries and languages they match; Enter takes the top row, Tab adds a filter and stays (add another). Also completes #genre, cc:, lang:, codec:, br>=, sort:. ↑/↓ on an empty input walks the last 30 queries. All of it: Settings → Search guide, or :help search'],
+      [['Tab', '↑', '↓'], 'in the query: plain words offer the genres, countries and languages they match; Enter searches what you typed, ↓ then Enter takes a row, Tab adds a filter and stays (add another). Also completes #genre, cc:, lang:, codec:, br>=, sort:. ↑/↓ on an empty input walks the last 30 queries. All of it: Settings → Search guide, or :help search'],
       [['Backspace'], 'on an empty query: remove the last filter chip'],
       [['m', 'i'], 'Live: the right column is the small map (it follows the selected Station) over its chat: m gives the map the keys, i writes ([m] and [i] in the titles)', 'chat'],
       [['m'], 'Live: the right column is the map (it follows the selected Station): m gives it the keys', 'nochat'],
