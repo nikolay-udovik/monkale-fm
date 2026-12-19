@@ -3,6 +3,8 @@ import { genreKey, genresOf } from '../search/genres'
 import { GENRE_LIST } from '../search/genreList'
 import { signal } from '@preact/signals'
 import { results, search } from '../core/store'
+import { inViewList, listIsInView, searchActive } from '../discover/map/state'
+import { activeFacet } from '../discover/logic'
 import type { FacetKind, Facets } from '../core/types'
 import { applyFacet, computeFacets, parseQuery, runSearch, tokenize, vocab, type VocabEntry } from '../search'
 
@@ -196,25 +198,62 @@ export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<Filter
   return out
 }
 
+/**
+ * Each row's count from `f`, the Stations the counts describe, or no count at all when there is nothing to count against
+ * (user, 2026-12-19: without a search, "249 at 128–191" counted only the 500 loaded Stations, a lie). Tags match by genre. Pure.
+ */
+export function recount(rows: readonly FilterRow[], f: Facets | null, picked: (r: FilterRow) => boolean = () => false, hideNone = false): FilterRow[] {
+  const out: FilterRow[] = []
+  for (const r of rows) {
+    if (r.kind === 'sort') {
+      out.push(r)
+      continue
+    }
+    if (!f) {
+      const { count: _, ...rest } = r
+      out.push(rest)
+      continue
+    }
+    const same = r.kind === 'tags' ? (v: string) => genreKey(v) === genreKey(r.value) : (v: string) => v.toLowerCase() === r.value.toLowerCase()
+    let n = 0
+    for (const b of f[r.kind] ?? []) if (same(b.value)) n += b.count
+    if (n > 0 || picked(r)) out.push({ ...r, count: n })
+    // None among the Stations counted: zoomed in it is left out (Cyprus lists Cyprus); with a search it stays, with no count,
+    // so a second country or genre can still be added.
+    else if (!hideNone) {
+      const { count: _, ...rest } = r
+      out.push(rest)
+    }
+  }
+  return out
+}
+
 let rowsSrc: unknown
+let rowsCounted: unknown
 let rowsDir: unknown
 let rowsTags: unknown
 let rowsQuery = ''
 let rowsCache: FilterRow[] = []
 
-/** Every row (open sections or not) for the current results, the directory's country list and the query (memoised on all three). */
+/**
+ * Every row (open sections or not), memoised. What the counts describe: the Stations in the map's view while the list shows
+ * them (zoomed in: Cyprus counts Cyprus), else a search's results; with neither, no counts.
+ */
 export function allFilterRows(): FilterRow[] {
   const r = results.value
+  const counted = listIsInView.value ? inViewList.value : searchActive.value ? r : null
   const dir = vocab.value.countries
   const tags = vocab.value.tags
   const q = search.value.query
-  if (r !== rowsSrc || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery) {
+  if (r !== rowsSrc || counted !== rowsCounted || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery) {
     rowsSrc = r
+    rowsCounted = counted
     rowsDir = dir
     rowsTags = tags
     rowsQuery = q
     const pq = parseQuery(q)
-    rowsCache = filterRowsOf(computeFacets(r), dir, pq.countrycodes, tags, pq.tags)
+    const f = computeFacets(counted ?? r)
+    rowsCache = recount(filterRowsOf(f, dir, pq.countrycodes, tags, pq.tags), counted ? f : null, (row) => row.kind !== 'sort' && activeFacet(pq, row.kind, row.value), listIsInView.value)
   }
   return rowsCache
 }

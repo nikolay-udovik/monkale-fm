@@ -560,6 +560,30 @@ export const liveChatOn = computed(() => liveNowOn.value && chatPanelsOn.value &
 /** The map has a say in the list: it is on screen (desktop: open; Live view: always) or on a phone (the Map pane is one tap away). */
 const mapDrivesList = computed(() => mobile.value || mapOpen.value)
 
+/**
+ * Where the zoomed-in map is, for the search bar (user, 2026-12-19: working on the filters, "still on Cyprus" must show): the
+ * country of the named place nearest the centre, and the place itself close in. Null at world view or before the places load.
+ */
+export const viewPlace = computed<string | null>(() => {
+  const v = settledView.value
+  const places = placeList.value
+  if (!places || !isZoomedIn(v)) return null
+  const c = Math.cos((v.lat * Math.PI) / 180)
+  let best: Place | null = null
+  let bd = Infinity
+  for (const p of places) {
+    const dx = (p.lon - v.lon) * c
+    const dy = p.lat - v.lat
+    const d = dx * dx + dy * dy
+    if (d < bd) {
+      bd = d
+      best = p
+    }
+  }
+  if (!best) return null
+  return v.zoom >= 48 && best.country ? `${best.name}, ${best.country}` : best.country || best.name
+})
+
 /** Search view, map zoomed in above world view: the list shows what the map rectangle holds, not the search results. */
 export const listIsInView = computed(() => !liveNowOn.value && mapDrivesList.value && isZoomedIn(settledView.value))
 

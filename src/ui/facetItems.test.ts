@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Facets } from '../core/types'
 import { GENRE_LIST } from '../search/genreList'
-import { DIRECTORY_COUNTRIES, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
+import { recount, DIRECTORY_COUNTRIES, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
 
 const f: Facets = {
   countries: [
@@ -99,5 +99,28 @@ describe('MORE: codec, language and bitrate behind one row', () => {
     expect(moreFilters.value).toBe(true)
     applyFilterRow({ kind: 'codecs', value: MORE_HEAD, label: 'MORE' })
     expect(moreFilters.value).toBe(false)
+  })
+})
+
+describe('recount: the counts say what is on screen', () => {
+  const rows = [
+    { kind: 'sort' as const, value: 'votes', label: 'votes' },
+    { kind: 'countries' as const, value: 'CY', label: 'Cyprus', count: 900 },
+    { kind: 'countries' as const, value: 'DE', label: 'Germany', count: 5000 },
+    { kind: 'tags' as const, value: 'hip hop', label: 'hip hop', count: 5754 },
+    { kind: 'bitrates' as const, value: '128-191', label: '128–191', count: 249 },
+  ]
+  const cyprus = { countries: [{ value: 'CY', label: 'Cyprus', count: 80 }], tags: [{ value: 'Hip-Hop', label: 'Hip-Hop', count: 3 }], codecs: [], languages: [], bitrates: [{ value: '128-191', label: '128–191', count: 40 }] }
+  it('no search and no zoom: no counts at all (the 500 loaded Stations are not the directory)', () => {
+    expect(recount(rows, null).every((r) => r.count === undefined)).toBe(true)
+  })
+  it('zoomed in on Cyprus: Cyprus counts, what is not there is left out, unless it is picked', () => {
+    const out = recount(rows, cyprus, (r) => r.value === 'DE', true)
+    expect(out.map((r) => [r.value, r.count])).toEqual([['votes', undefined], ['CY', 80], ['DE', 0], ['hip hop', 3], ['128-191', 40]])
+    expect(recount(rows, cyprus, () => false, true).some((r) => r.value === 'DE')).toBe(false)
+  })
+  it('with a search: what is not among the results stays, with no count, so it can still be added', () => {
+    const out = recount(rows, cyprus, () => false, false)
+    expect(out.find((r) => r.value === 'DE')).toEqual({ kind: 'countries', value: 'DE', label: 'Germany' })
   })
 })

@@ -50,6 +50,7 @@ describe('Discover search mode', () => {
     facetCursor.value = 0
     results.value = [st('a'), st('b', { countrycode: 'AT', country: 'Austria', codec: 'AAC', tags: ['rock'] }), st('c', { language: 'german' })]
     search.value = { query: 'jazz', status: 'done' }
+    lastQuery.value = 'jazz' // a search ran: the filter counts are its results'
     favorites.value = []
     history.value = []
     listeners.value = []
@@ -327,6 +328,16 @@ describe('Discover search mode', () => {
         order.push(discoverRegion.value)
       }
       expect(order).toEqual(['list', 'map', 'query'])
+    })
+    it('the arrows go to the column on that side: list → map, list ← filters, filters → list', () => {
+      setRegion('list')
+      act(() => void discoverTab.onKey!(key('ArrowRight')))
+      expect(discoverRegion.value).toBe('map')
+      setRegion('list')
+      act(() => void discoverTab.onKey!(key('ArrowLeft')))
+      expect(discoverRegion.value).toBe('filters')
+      act(() => void discoverTab.onKey!(key('ArrowRight')))
+      expect(discoverRegion.value).toBe('list')
     })
     it('narrower than that: two columns with the Map │ Filters tabs, as before', () => {
       act(() => void (viewport.value = { w: 1280, h: 800, coarse: false }))
