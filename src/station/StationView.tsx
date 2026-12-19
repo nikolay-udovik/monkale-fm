@@ -19,8 +19,10 @@ import { GLYPH, favGlyph, likeGlyph } from '../ui/glyphs'
 import { canLike, likePlaying, nowLiked } from '../library/songlog'
 import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { freshStation, requestFresh } from './state'
-import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
+import { eqDrawerOpen, stationMapOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import { StationFacts, StationInfo, StationTags, homepageOf, radioBrowserPage } from './StationInfo'
+import { StationMap } from './StationMap'
+import { hasSpot } from '../discover/map/state'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -104,6 +106,13 @@ export function stationOnKey(k: KeyInput): boolean {
       return shareShown()
     case 'o':
       return openHomepageShown()
+    case 'm': {
+      // The Station's map in place of its cover and details, and back. A Station with no place leaves `m` to the shell.
+      const { station, preview } = shownStation()
+      if (!station || preview || !hasSpot(station)) return false
+      stationMapOpen.value = !stationMapOpen.peek()
+      return true
+    }
     case 'u':
       return void voteShown(), true
     case 'v':
@@ -150,6 +159,7 @@ function NowLine(props: { station: Station; preview: boolean }) {
 function StationHead(props: { station: Station; preview: boolean }) {
   const st = props.station
   const flag = flagEmoji(st.countrycode)
+  if (stationMapOpen.value && !props.preview && hasSpot(st)) return <StationMap station={st} />
   return (
     <>
     <div class="st-head">
@@ -216,7 +226,7 @@ function ActionBtn(props: { glyph: string; label: string; keyHint?: string; titl
 }
 
 /**
- * Station page actions: Vote, Homepage and the Station's Radio Browser page. Favorite, Share and Full screen live once, in the player bar
+ * Station page actions: Vote, Homepage, the Station's Radio Browser page and its Map. Favorite, Share and Full screen live once, in the player bar
  * (and by the global keys a, y, f), so they are not repeated here.
  */
 function Actions(props: { station: Station; preview: boolean }) {
@@ -239,6 +249,19 @@ function Actions(props: { station: Station; preview: boolean }) {
       />
       {home ? <ActionBtn glyph="⌂" label="Homepage" keyHint="o" title={`open ${home} in a new tab`} href={home} /> : <ActionBtn glyph="⌂" label="Homepage" title="this Station lists no homepage" disabled />}
       {rb && <ActionBtn glyph="↗" label="Radio Browser" title="this Station's page on radio-browser.info" href={rb} />}
+      {!props.preview &&
+        (hasSpot(st) ? (
+          <ActionBtn
+            glyph="◎"
+            label="Map"
+            keyHint="m"
+            pressed={stationMapOpen.value}
+            title={stationMapOpen.value ? 'back to the cover and details (m)' : st.geo ? 'where it is, on a map (m)' : 'its city or country, on a map (m)'}
+            onClick={() => (stationMapOpen.value = !stationMapOpen.peek())}
+          />
+        ) : (
+          <ActionBtn glyph="◎" label="Map" title="Radio Browser has no place for this Station" disabled />
+        ))}
     </div>
   )
 }
@@ -493,7 +516,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           )}
           <section class="pp-page pp-page--info" aria-label="Station">
             <div class="pp-info">
-              <StationInfo station={st} preview={props.preview} />
+              {stationMapOpen.value && !props.preview && hasSpot(st) ? <StationMap station={st} /> : <StationInfo station={st} preview={props.preview} />}
               <Actions station={st} preview={props.preview} />
             </div>
           </section>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { render } from 'preact'
+import { act } from 'preact/test-utils'
 
 vi.mock('../api', async (orig) => ({ ...(await orig<typeof import('../api')>()), stationsByUuid: vi.fn(async () => []), vote: vi.fn(async () => true) }))
 vi.mock('../social/nostr', () => ({ createNostrTransport: vi.fn() }))
@@ -14,7 +15,8 @@ import { viewport } from '../ui/mobile'
 import type { Station } from '../core/types'
 import { roomStation } from '../social/engine'
 import { VIZ_IDS } from '../viz/modes'
-import { EQ_DRAWER_KEY, eqDrawerOpen, previewSignal, setEqDrawer, setStageView } from './state'
+import { EQ_DRAWER_KEY, eqDrawerOpen, previewSignal, setEqDrawer, setStageView, stationMapOpen } from './state'
+import { initKeymap } from '../ui/keymap'
 import { StationView, shownStation, stationOnKey } from './StationView'
 import { stationTab } from '.'
 
@@ -56,6 +58,7 @@ afterEach(() => {
   previewSignal().value = null
   settings.value = { ...DEFAULT_SETTINGS }
   activeTab.value = 'library'
+  stationMapOpen.value = false
 })
 
 describe('Station page', () => {
@@ -92,7 +95,7 @@ describe('Station page', () => {
     expect(facts).not.toContain('jazz.example')
     const labels = [...r.querySelectorAll('.st-act__l')].map((e) => e.textContent)
     // Favorite, Share, Record and Full screen live once, in the player bar: never here (user, 2026-12-10)
-    expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser']) // no Map: the map is Discover's (user, 2026-12-19)
+    expect(labels).toEqual(['Vote', 'Homepage', 'Radio Browser', 'Map'])
     const links = [...r.querySelectorAll<HTMLAnchorElement>('a.st-act')].map((a) => a.getAttribute('href'))
     expect(links).toEqual(['https://jazz.example', 'https://www.radio-browser.info/history/u1'])
     // EQ drawer: collapsed by default
@@ -539,13 +542,36 @@ describe('Station page: more about the Station (user, 2026-12-18)', () => {
     }
   })
 
-  it('no map on Now playing: no small map, no Map button, and m is left to the shell (the Discover map)', () => {
-    const st: Station = { ...ST, geo: { lat: 52.5, lon: 13.4 } }
+  it('Map (m) shows where the Station is in place of the cover and details; m, Esc or close ✕ bring them back', () => {
+    const st: Station = { ...ST, geo: { lat: 50.45, lon: 30.52 }, state: 'Kyiv', country: 'Ukraine', countrycode: 'UA' }
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
     settings.value = { ...DEFAULT_SETTINGS }
+    activeTab.value = 'station'
     const r = mount(<StationView />)
     expect(r.querySelector('.st-map')).toBeNull()
-    expect(r.querySelector('.st-act[data-key="m"]')).toBeNull()
+    const btn = () => r.querySelector<HTMLButtonElement>('.st-act[data-key="m"]')!
+    act(() => btn().click())
+    expect(r.querySelector('.st__head .st-mapbox .st-map canvas')).not.toBeNull()
+    expect(r.querySelector('.st__head .st-head')).toBeNull() // the cover and details give way
+    expect(r.querySelector('.st-mapbox .mr-box__title')?.textContent).toContain('Map · Kyiv, Ukraine')
+    expect(btn().getAttribute('aria-pressed')).toBe('true')
+    act(() => void stationOnKey(key('m')))
+    expect(r.querySelector('.st-mapbox')).toBeNull()
+    act(() => void stationOnKey(key('m')))
+    act(() => (r.querySelector('.st-mapbox .mr-sheet__close') as HTMLButtonElement).click())
+    expect(r.querySelector('.st-head')).not.toBeNull()
+    act(() => void stationOnKey(key('m')))
+    const off = initKeymap()
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+    off()
+    expect(stationMapOpen.value).toBe(false)
+    expect(activeTab.value).toBe('station') // Esc closed the map, not Now playing
+  })
+
+  it('a Station with no place: the Map button is off and m is left to the shell', () => {
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: { ...ST, country: undefined, countrycode: undefined, geo: undefined }, state: 'playing', access: 'cors' }
+    const r = mount(<StationView />)
+    expect(r.querySelector<HTMLButtonElement>('.st-act[aria-label="Map"], .st-act[title*="no place"]')?.disabled).toBe(true)
     expect(stationOnKey(key('m'))).toBe(false)
   })
 })

@@ -35,6 +35,9 @@ export function toggleEqDrawer(): boolean {
   return eqDrawerOpen.peek()
 }
 
+/** Now playing shows the Station's map in place of its cover and details (Map button, `m`; `[ × close ]`, Esc or `m` again). */
+export const stationMapOpen = signal(false)
+
 export const STAGE_KEY = 'mr:v1:station-stage'
 
 /**

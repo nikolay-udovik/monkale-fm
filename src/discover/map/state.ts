@@ -174,6 +174,19 @@ export function resetView(): void {
   moveTo(WORLD_VIEW)
 }
 
+/**
+ * Where a Station is, as well as the loaded places can tell: its coordinates, else its city, else its country (`approx`).
+ * Null when it has no place, or (without coordinates) until the places load. Reads signals: a component redraws when they load.
+ */
+export function stationSpot(st: Station): ReturnType<typeof stationPoint> {
+  return stationPoint(countryAnchors.value, st, cityIndex.value)
+}
+
+/** The Station can be put on a map: coordinates, or at least a country. */
+export function hasSpot(st: Pick<Station, 'geo' | 'country' | 'countrycode'>): boolean {
+  return !!(st.geo || st.country?.trim() || st.countrycode?.trim())
+}
+
 /** Zoom `P` flies to: the region around a Station or its city; only its country known, the country. */
 export const PLAYING_ZOOM = 16
 export const PLAYING_COUNTRY_ZOOM = 6

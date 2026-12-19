@@ -118,10 +118,20 @@ export function Btn(props: {
 }
 
 /** Centered modal over a dimmed backdrop. Esc handling is done by the keymap (closes the top modal). */
-export function Modal(props: { title: ComponentChildren; onClose?: () => void; wide?: boolean; children: ComponentChildren }) {
+/** `close ✕` in a frame's top-right corner: Now playing, every closable modal, the Station's map. One look, one place. */
+export function CloseX(props: { onClick: () => void; title?: string }) {
   return (
-    <div class="mr-modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && props.onClose?.()}>
-      <Box title={props.title} class={`mr-modal__box${props.wide ? ' is-wide' : ''}`} focused>
+    <button class="mr-sheet__close" onClick={props.onClick} title={props.title ?? 'close (Esc)'}>
+      close ✕
+    </button>
+  )
+}
+
+export function Modal(props: { title: ComponentChildren; onClose?: () => void; wide?: boolean; children: ComponentChildren }) {
+  const close = props.onClose
+  return (
+    <div class="mr-modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && close?.()}>
+      <Box title={props.title} right={close ? <CloseX onClick={close} /> : undefined} class={`mr-modal__box${props.wide ? ' is-wide' : ''}`} focused>
         {props.children}
       </Box>
     </div>

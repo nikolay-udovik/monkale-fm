@@ -18,6 +18,7 @@ import { keepText } from './SongsView'
 import { dispatchKey } from '../ui/keymap'
 import { keyGuide } from '../ui/keyGuide'
 import { sectionRows } from '../ui/settingsModel'
+import { viewport } from '../ui/mobile'
 
 const DAY = 86_400_000
 const st = (uuid: string): Station => ({ uuid, name: `Station ${uuid}`, url: `https://${uuid}.example/s`, tags: [] })
@@ -161,6 +162,16 @@ describe('Library → Songs: liked songs', () => {
     const [blob, name] = vi.mocked(downloadBlob).mock.calls[0]!
     expect(name).toMatch(/^monkalefm-liked-songs-\d{4}-\d\d-\d\d\.txt$/)
     expect(blob.size).toBe('C - Three\n'.length)
+  })
+  it('on a phone: one short line and an even row of four finger-sized buttons', () => {
+    act(() => void (viewport.value = { w: 390, h: 844, coarse: true }))
+    try {
+      const bar = root.querySelector('.lib__songs.lib__songs--touch')!
+      expect(bar.querySelector('.tone-muted')!.textContent).toBe('Kept 30 days on this device, liked ones stay.')
+      expect([...bar.querySelectorAll('.lib__songs-acts button')].map((b) => b.textContent)).toEqual(['♡ liked', '⇩ CSV', '⇩ text', 'clear'])
+    } finally {
+      act(() => void (viewport.value = { w: 1280, h: 800, coarse: false }))
+    }
   })
   it('the keep line says liked songs stay while they do', () => {
     expect(root.querySelector('.lib__songs')!.textContent).toContain('kept 30 days on this device (liked ones stay)')

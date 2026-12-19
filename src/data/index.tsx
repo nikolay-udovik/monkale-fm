@@ -435,7 +435,6 @@ function ExportModal() {
           <Btn onClick={() => exportEqProfiles()} disabled={!profiles.length} title="the EQ profiles as one file">EQ profiles</Btn>
           <Btn onClick={() => void makeShareLink()} disabled={!favs.length}>Copy link</Btn>
           <Btn onClick={() => (dataModal.value = 'qr')} disabled={!favs.length}>Show QR</Btn>
-          <Btn tone="muted" onClick={closeModal}>Close</Btn>
         </div>
       </div>
     </Modal>
@@ -478,7 +477,6 @@ function QrModal() {
         <div class="mr-data__actions">
           <Btn onClick={() => void makeShareLink()} disabled={!link}>Copy link</Btn>
           <Btn tone="muted" onClick={() => (dataModal.value = 'export')}>Back</Btn>
-          <Btn tone="muted" onClick={closeModal}>Close</Btn>
         </div>
       </div>
     </Modal>

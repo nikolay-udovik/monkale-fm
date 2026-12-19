@@ -3,7 +3,7 @@ import { activeTab, getCursor, nowPlaying } from '../core/store'
 import { DataModals } from '../data'
 import { SocialModals } from '../social'
 import { ShareSheet } from '../share'
-import { Box } from './kit'
+import { Box, CloseX } from './kit'
 import { Header } from './Header'
 import { GatewayBanner } from './GatewayBanner'
 import { PlayerBar } from './PlayerBar'
@@ -55,9 +55,7 @@ function NowPlayingSheet() {
       boxKey="N"
       title="Now playing"
       right={
-        <button class="mr-sheet__close" onClick={closeNowPlaying} title="close (N or Esc)">
-          close ✕
-        </button>
+        <CloseX onClick={closeNowPlaying} title="close (N or Esc)" />
       }
     >
       {/* Phone: a handle on top; a tap or a swipe down closes the sheet. */}

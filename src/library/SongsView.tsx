@@ -24,6 +24,12 @@ export function rowTime(at: number, now = Date.now()): string {
   return dayKey(d) === dayKey(new Date(now)) ? hm : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`
 }
 
+/** Touch screens: the keep time in one short line (the buttons say the rest). Pure. */
+export function keepShort(days: number, keepLiked = false): string {
+  if (days === 0) return 'Kept on this device.'
+  return `Kept ${days} days on this device${keepLiked ? ', liked ones stay' : ''}.`
+}
+
 /** The muted line over the list, with the actual keep time. Pure. */
 export function keepText(days: number, keepLiked = false): string {
   const kept = days === 0 ? 'kept' : `kept ${days} days`
@@ -61,26 +67,29 @@ export function SongsBar() {
   const armed = clearArmed.value
   const liked = likedOnly.value
   const empty = (liked ? songLog.value.filter((e) => e.liked) : songLog.value).length === 0
+  // Touch: a short line, then the four buttons as an even row of finger-sized cells (no [ ] brackets).
+  const t = touchUi.value
+  const label = (desk: string, touch: string) => (t ? touch : `[ ${desk} ]`)
   return (
-    <div class="lib__songs" role="group" aria-label="Song log">
-      <div class="tone-muted">{keepText(days, settings.value.keepLiked)}</div>
-      <div>
+    <div class={`lib__songs${t ? ' lib__songs--touch' : ''}`} role="group" aria-label="Song log">
+      <div class="tone-muted">{t ? keepShort(days, settings.value.keepLiked) : keepText(days, settings.value.keepLiked)}</div>
+      <div class="lib__songs-acts">
         <button
           class={`lib__backup-btn ${liked ? 'tone-accent2' : 'tone-muted'}`}
           aria-pressed={liked}
           onClick={() => (likedOnly.value = !liked)}
           title={liked ? 'show every song' : 'show and export only the songs you liked'}
         >
-          [ {likeGlyph(liked)} show liked only ]
+          {label(`${likeGlyph(liked)} show liked only`, `${likeGlyph(liked)} liked`)}
         </button>{' '}
         <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('csv')} title={`download time, Station, artist and title${liked ? ' of the liked songs' : ''} as CSV`}>
-          [ export CSV ]
+          {label('export CSV', '⇩ CSV')}
         </button>{' '}
         <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('txt')} title={`download one 'Artist - Title' per line${liked ? ', liked songs only' : ''}`}>
-          [ export text ]
+          {label('export text', '⇩ text')}
         </button>{' '}
         <button class={`lib__backup-btn ${armed ? 'tone-warn' : 'tone-muted'}`} disabled={empty && !armed} onClick={onClear} title="empty the song log on this device">
-          {armed ? '[ sure? clear ]' : '[ clear ]'}
+          {armed ? label('sure? clear', 'sure?') : label('clear', 'clear')}
         </button>
       </div>
     </div>
@@ -117,11 +126,23 @@ export function SongList(props: { empty: string }) {
               <button class="lib-song__like" aria-pressed={!!e.liked} aria-label={e.liked ? `Unlike ${songText(e)}` : `Like ${songText(e)}`} title={e.liked ? 'unlike' : 'like'} tabIndex={-1}>
                 {likeGlyph(!!e.liked)}
               </button>
-              <span class="lib-song__time tone-muted">{rowTime(e.at, now)}</span>
-              <span class="lib-song__line" data-key={sel ? 'Enter' : undefined}>
-                {songLine(e)}
-              </span>
-              <span class="lib-song__station tone-muted">{e.station}</span>
+              {touch ? (
+                // Phone: the song gets the width, the time and Station a muted line under it.
+                <span class="lib-song__two">
+                  <span class="lib-song__line">{songLine(e)}</span>
+                  <span class="lib-song__sub tone-muted">
+                    {rowTime(e.at, now)} · {e.station}
+                  </span>
+                </span>
+              ) : (
+                <>
+                  <span class="lib-song__time tone-muted">{rowTime(e.at, now)}</span>
+                  <span class="lib-song__line" data-key={sel ? 'Enter' : undefined}>
+                    {songLine(e)}
+                  </span>
+                  <span class="lib-song__station tone-muted">{e.station}</span>
+                </>
+              )}
             </div>
           )
         }}

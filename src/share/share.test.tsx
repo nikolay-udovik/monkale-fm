@@ -140,7 +140,7 @@ describe('ShareSheet', () => {
     expect(root.innerHTML).toBe('')
   })
 
-  it('shows the link, a QR code and the radio-browser.info button', () => {
+  it('shows the link and a QR code; no radio-browser.info button, no Close button in the body', () => {
     act(() => render(<ShareSheet />, root))
     act(() => openShare(st()))
     expect((root.querySelector('.mr-share__input') as HTMLInputElement).value).toBe(stationLink(st()))
@@ -149,7 +149,8 @@ describe('ShareSheet', () => {
     expect(/[▀▄█]/.test(qr)).toBe(true)
     const labels = [...root.querySelectorAll('button')].map((b) => b.textContent)
     expect(labels).toContain('Copy link')
-    expect(labels).toContain('Open on radio-browser.info')
+    expect(labels).not.toContain('Open on radio-browser.info')
+    expect(labels).not.toContain('Close')
   })
 
   it('offers the Web Share API only where it exists, and passes the link', () => {
@@ -166,14 +167,6 @@ describe('ShareSheet', () => {
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: stationLink(st()), title: 'MANGORADIO' }))
   })
 
-  it('Open on radio-browser.info opens the history page in a new tab', () => {
-    const open = vi.fn()
-    vi.stubGlobal('open', open)
-    act(() => render(<ShareSheet />, root))
-    act(() => openShare(st()))
-    act(() => (([...root.querySelectorAll('button')].find((x) => x.textContent === 'Open on radio-browser.info')) as HTMLButtonElement).click())
-    expect(open).toHaveBeenCalledWith(`https://www.radio-browser.info/history/${UUID}`, '_blank', 'noopener,noreferrer')
-  })
 })
 
 describe('copying a station link', () => {
