@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chatSound: true,
   relays: DEFAULT_RELAYS,
   countPlays: true,
+  clickPlays: true,
   idleStation: 30,
   backupReminder: true,
   trackLog: true,

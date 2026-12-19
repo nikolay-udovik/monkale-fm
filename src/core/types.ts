@@ -234,6 +234,8 @@ export interface Settings {
   relays: string[]
   /** Tell Radio Browser, anonymously, which Station you play (once per Station per day). On by default. */
   countPlays: boolean
+  /** Discover: one mouse click on a Station plays it (no select-then-play). Mouse only; touch keeps tap-to-select. On by default. */
+  clickPlays: boolean
   /** Seconds without input, while a Station plays, before the Station page shows. 0 = off. */
   idleStation: 0 | 30 | 60 | 120
   /** Remind about a JSON backup in Library → Favorites once there are 10 or more Favorites. On by default. */

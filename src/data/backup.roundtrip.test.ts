@@ -69,6 +69,7 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   chatSound: false,
   relays: ['wss://relay.custom.example', 'ws://127.0.0.1:7777'],
   countPlays: false,
+  clickPlays: false,
   idleStation: 120,
   backupReminder: false,
   trackLog: false,

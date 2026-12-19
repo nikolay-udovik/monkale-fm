@@ -33,6 +33,7 @@ import { confirmClearSongLog, songLog } from '../library'
 import { confirmEraseEverything } from '../data/erase'
 import { confirmClearRecent } from '../library/recent'
 import { shell } from '../core/shell'
+import { touch as touchUi } from './mobile'
 export type RowKind = 'toggle' | 'choice' | 'radio' | 'action' | 'text' | 'info'
 
 export interface SettingsRow {
@@ -554,6 +555,8 @@ export function buildRows(): SettingsRow[] {
       activate: () => step(1),
     })
   }
+  // Mouse only: the row is not shown on a touch layout, where a tap selects (user, 2026-12-19).
+  if (!touchUi.value) rows.push(toggle('appearance', 'clickPlays', 'Click plays a Station', 'Discover, with a mouse: one click plays it'))
   rows.push(toggle('appearance', 'countPlays', 'Count plays at Radio Browser', 'anonymous, once a day per Station'))
   rows.push(...apiServerRows())
 

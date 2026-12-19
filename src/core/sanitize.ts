@@ -291,6 +291,7 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
     return out.slice(0, MAX_RELAYS)
   },
   countPlays: bool,
+  clickPlays: bool,
   idleStation: (v) => (v === 0 || v === 30 || v === 60 || v === 120 ? v : undefined),
   backupReminder: bool,
   trackLog: bool,

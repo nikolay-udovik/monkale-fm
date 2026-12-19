@@ -1,7 +1,7 @@
 // The shared Station list for Discover and the Library. One line per Station, virtualised; the selected row expands in place.
 import type { ComponentChildren } from 'preact'
 import type { PlayState, Station, TabId } from '../core/types'
-import { favoriteUuids, getCursor, nowPlaying, setCursor } from '../core/store'
+import { favoriteUuids, getCursor, nowPlaying, setCursor, settings } from '../core/store'
 import { HTTP_ONLY_TEXT, failureFor, failureTitle, playFailures, playStation, togglePause } from '../audio'
 import { flagEmoji } from '../core/flags'
 import { openShare } from '../share'
@@ -222,6 +222,13 @@ function playOrToggle(tab: TabId, list: Station[], i: number): void {
   else void playStation(st, { source: queueSourceFor(tab), list, index: i })
 }
 
+/** A click that plays at once: the setting is on, the layout is not touch, and the click came from a mouse. Pure but for the signals. */
+export function clickPlays(e: MouseEvent): boolean {
+  if (!settings.value.clickPlays || touchUi.peek()) return false
+  const kind = (e as PointerEvent).pointerType
+  return kind === 'mouse' || kind === undefined
+}
+
 export function StationList(props: {
   tab: TabId
   stations: Station[]
@@ -244,6 +251,7 @@ export function StationList(props: {
   const gap = exp >= 0 ? { index: exp, extra: touch ? TOUCH_DETAIL_H : DETAIL_H } : undefined
 
   if (n === 0) return <Empty>{props.empty ?? 'No Stations.'}</Empty>
+  const play = (i: number) => void playStation(stations[i]!, { source: queueSourceFor(tab), list: stations, index: i })
 
   return (
     <div class={`mr-list${props.extra ? ' has-extra' : ''}`}>
@@ -254,17 +262,20 @@ export function StationList(props: {
         gap={gap}
         onRows={(r) => (viewRows.value = r)}
         onNearEnd={props.onNearEnd}
-        onRowClick={(i) => {
+        onRowClick={(i, e) => {
           // Selecting a row expands it, with a play button. On touch a second tap on the selected row plays it too.
           if (touch && i === cur && stations[i]?.uuid !== playingId) return playOrToggle(tab, stations, i)
           setCursor(tab, i)
+          // Discover with a mouse (Settings → Appearance → Click plays a Station, on by default): the click plays it too. The
+          // Station already playing is left playing.
+          if (tab === 'discover' && clickPlays(e) && stations[i]?.uuid !== playingId) play(i)
         }}
         onRowDblClick={
           touch
             ? undefined
             : (i) => {
                 setCursor(tab, i)
-                void playStation(stations[i]!, { source: queueSourceFor(tab), list: stations, index: i })
+                if (stations[i]?.uuid !== nowPlaying.peek().station?.uuid) play(i)
               }
         }
         renderRow={(i) => {
