@@ -42,6 +42,8 @@ import {
   filtersOpen,
   mobilePane,
   filterColumn,
+  viewPlace,
+  searchActive,
   selectedLiveGroup,
   setDiscoverView,
   searching,
@@ -50,6 +52,7 @@ import {
   startSelectionSync,
 } from './map/state'
 import { activeFacet } from './logic'
+import { clearSearch } from './searches'
 import { ALONE_NOTE, liveSelfNote, updatedText, type LiveGroup } from './live'
 import './discover.css'
 
@@ -111,6 +114,20 @@ function FindElsewhere() {
     <div class="dc-fcol__note tone-muted">
       Not listed? Type a country, genre or language in the search box.
     </div>
+  )
+}
+
+/** The zoomed-in list is empty: say where, and how to look everywhere instead. */
+function NothingInView() {
+  const where = viewPlace.value
+  return (
+    <>
+      {searchActive.value ? 'Nothing matching' : 'No Stations'} in view{where ? ` · ${where}` : ''}.{' '}
+      <button class="dc-guidelink" onMouseDown={noFocus} onClick={() => clearSearch()}>
+        reset
+      </button>{' '}
+      to look everywhere, or zoom out.
+    </>
   )
 }
 
@@ -559,7 +576,7 @@ function MobileDiscover() {
           <StationList
             tab="discover"
             stations={list}
-            empty={inview ? 'No Stations in view. Zoom out on the map, or pan.' : <NothingFound />}
+            empty={inview ? <NothingInView /> : <NothingFound />}
             onNearEnd={inview ? undefined : nextPage}
             onMap={showOnMap}
           />
@@ -649,7 +666,7 @@ export function DiscoverView() {
               <StationList
                 tab="discover"
                 stations={list}
-                empty={inview ? 'No Stations in view. Zoom out (0 resets), or pan the map.' : <NothingFound />}
+                empty={inview ? <NothingInView /> : <NothingFound />}
                 onNearEnd={inview ? undefined : nextPage}
               />
             )}

@@ -64,13 +64,13 @@ describe('a Station without coordinates: its city, else its country', () => {
 })
 
 describe('search and zoom', () => {
-  it('a search shows the whole world again; a near: search keeps its place', () => {
+  it('a search keeps the area the map is zoomed into (the bar says where; [ × reset ] looks everywhere)', () => {
     setDiscoverView('search')
     setMapSize(800, 600)
     setView(CALIFORNIA)
     expect(mapZoomed.value).toBe(true)
-    onUserSearch('mangoradio')
-    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom)
+    onUserSearch('rock')
+    expect(mapView.value.zoom).toBe(CALIFORNIA.zoom)
     setView(CALIFORNIA)
     onUserSearch('near:Paris jazz')
     expect(mapView.value.zoom).toBe(CALIFORNIA.zoom)
