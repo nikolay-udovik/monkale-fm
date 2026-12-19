@@ -70,6 +70,9 @@ html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--mute
 
 .dc-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(30ch, 2fr) minmax(0, 3fr); gap: 1.4ch; padding-top: 0.7em; }
 .dc-main > .mr-box { min-width: 0; min-height: 0; }
+/* A wide window: Filters | Stations | Map. */
+.dc-main--three { grid-template-columns: minmax(24ch, 30ch) minmax(30ch, 2fr) minmax(0, 3fr); }
+.dc-main--three .dc-list .mr-box__right { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The map canvas is a later sibling of the box title: lift the title chips above it so they stay clickable. */
 .dc-main .mr-box__head { z-index: 2; }
 .dc-list .mr-box__right { text-transform: none; }

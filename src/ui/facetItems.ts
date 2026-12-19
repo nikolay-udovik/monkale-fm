@@ -78,7 +78,7 @@ export const DIRECTORY_COUNTRIES = 40
 export const FILTER_SECTIONS: { kind: FilterRow['kind']; title: string }[] = [
   { kind: 'sort', title: 'SORT BY' },
   { kind: 'countries', title: 'COUNTRY' },
-  { kind: 'tags', title: 'GENRE (TAG)' },
+  { kind: 'tags', title: 'TAGS' },
   { kind: 'codecs', title: 'CODEC' },
   { kind: 'languages', title: 'LANGUAGE' },
   { kind: 'bitrates', title: 'BITRATE' },

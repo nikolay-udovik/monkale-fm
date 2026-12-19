@@ -12,7 +12,7 @@ import { focusQuery } from '../ui/state'
 import { openSearchGuide } from '../ui/actions'
 import { guidePartFor } from '../ui/SearchGuide'
 import { nextRegion } from './logic'
-import { leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
+import { filterColumn, leaveSearching, mapZoomed, queryFocus, searching, setRegion, setSearching } from './map/state'
 import { feelLucky, luckyBusy } from './lucky'
 import { queryHistory, runSavedSearch, runUserSearch, clearSearch } from './searches'
 
@@ -175,7 +175,7 @@ export function SearchBar() {
         const i = sel >= 0 ? sel : items.findIndex((x) => x.kind !== 'name' && x.kind !== 'guide')
         if (listOpen && i >= 0 && items[i]!.kind !== 'name' && items[i]!.kind !== 'guide') accept(i)
         else if (listOpen) setClosed(true)
-        else setRegion(nextRegion('query', e.shiftKey, false, searching.value))
+        else setRegion(nextRegion('query', e.shiftKey, false, searching.value, true, filterColumn.peek()))
         return
       }
       case 'ArrowDown':
