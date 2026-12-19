@@ -189,6 +189,18 @@ if (!app.requestSingleInstanceLock()) {
     windowsNotifications()
     protocol.handle('app', serve)
     liftCors(session.defaultSession)
+    // Recordings, song lists and backups: straight into Downloads, like the Android app (no save dialog); a name that is
+    // taken gets " (2)". The page's own status line says what was saved.
+    session.defaultSession.on('will-download', (_e, item) => {
+      const fs = require('node:fs')
+      const dir = process.env.MONKALE_DOWNLOADS || app.getPath('downloads')
+      const name = path.basename(item.getFilename() || 'download').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || 'download'
+      const ext = path.extname(name)
+      const stem = name.slice(0, name.length - ext.length)
+      let target = path.join(dir, name)
+      for (let i = 2; fs.existsSync(target) && i < 1000; i++) target = path.join(dir, `${stem} (${i})${ext}`)
+      item.setSavePath(target)
+    })
     // Our own page only. A custom scheme's URL has the origin "null", so the scheme and host are compared, not `.origin`.
     const ours = (url) => {
       try {

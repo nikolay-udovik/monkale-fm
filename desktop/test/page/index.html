@@ -59,6 +59,27 @@ try {
       if (nonzero === 0) await sleep(100)
     }
     check('analyser sees non-zero data', nonzero > 0, `${nonzero}/${buf.length} non-zero samples, peak=${peak.toFixed(4)}`)
+
+    // Recording, as the app does it: MediaRecorder on a MediaStream tap of the graph, then a download (main.js saves it).
+    const dest = ctx.createMediaStreamDestination()
+    an.connect(dest)
+    const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m))
+    const rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined)
+    const parts = []
+    rec.ondataavailable = (e) => e.data.size && parts.push(e.data)
+    const stopped = new Promise((r) => (rec.onstop = r))
+    rec.start(500)
+    await sleep(2000)
+    rec.stop()
+    await stopped
+    const blob = new Blob(parts, { type: rec.mimeType })
+    check('recording captures the stream', blob.size > 1000, `${blob.size} bytes, ${rec.mimeType}`)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'monkale-test-recording.webm'
+    document.body.appendChild(a)
+    a.click()
+    await sleep(1500) // main.js writes it to MONKALE_DOWNLOADS; run.js checks the file
   } catch (e) {
     fail('crossOrigin audio plays', `${e.name}: ${e.message}, readyState=${el.readyState}, error=${el.error?.message}`)
   } finally {

@@ -44,6 +44,7 @@ const audioProbe = (url) => `(async () => {
   an.fftSize = 512
   src.connect(an)
   an.connect(ctx.destination)
+  window.__probeAn = an
   await ctx.resume()
   let playError = null
   try { await a.play() } catch (e) { playError = String(e) }
@@ -60,6 +61,37 @@ const audioProbe = (url) => `(async () => {
     if (a.currentTime > 1 && peak > 0 && timePeak > 0) break
   }
   return { playError, paused: a.paused, currentTime: a.currentTime, ctx: ctx.state, freqPeak: peak, timePeak, readyState: a.readyState, errorCode: a.error ? a.error.code : null }
+})()`
+
+// Recording as the app does it (MediaRecorder on a MediaStream tap of the graph), then saveFile with the bytes as base64.
+const recordProbe = (name) => `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const ctx = window.__probeCtx, an = window.__probeAn
+  const dest = ctx.createMediaStreamDestination()
+  an.connect(dest)
+  const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m))
+  const rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined)
+  const parts = []
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data)
+  const stopped = new Promise((r) => (rec.onstop = r))
+  rec.start(500)
+  await sleep(2500)
+  rec.stop()
+  await stopped
+  const blob = new Blob(parts, { type: rec.mimeType })
+  const b64 = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1] || ''); f.readAsDataURL(blob) })
+  monkaleShell.saveFile(${JSON.stringify(name)}, rec.mimeType, b64)
+  return { size: blob.size, mime: rec.mimeType }
+})()`
+
+// A long recording's size through the bridge: about an hour of opus at 64 kbps.
+const bigSaveProbe = (name, mb) => `(() => {
+  const bytes = new Uint8Array(${mb} * 1024 * 1024)
+  for (let i = 0; i < bytes.length; i += 4096) bytes[i] = i & 255
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000))
+  monkaleShell.saveFile(${JSON.stringify(name)}, 'audio/webm', btoa(s))
+  return bytes.length
 })()`
 
 const stopProbe = `(() => { const a = window.__probeAudio; if (a) { a.pause(); a.removeAttribute('src'); a.load() } if (window.__probeCtx) window.__probeCtx.close(); return true })()`
@@ -117,6 +149,18 @@ async function main() {
     log('local audio:', localAudio)
     check('local no-CORS stream: a crossOrigin audio element plays', !localAudio.playError && !localAudio.paused && localAudio.currentTime > 0.5 && localAudio.errorCode === null, localAudio)
     check('local no-CORS stream: Web Audio AnalyserNode gets non-zero data', localAudio.freqPeak > 0 && localAudio.timePeak > 0, { freqPeak: localAudio.freqPeak, timePeak: localAudio.timePeak })
+    // --- recording: MediaRecorder works in the WebView, and the file lands in Downloads through saveFile
+    const recName = `monkale-test-rec-${Date.now()}.webm`
+    const recInfo = await cdp.eval(recordProbe(recName))
+    await sleep(2500)
+    const recSize = Number(shell(`stat -c %s "/sdcard/Download/${recName}"`, { soft: true }) || 0)
+    check('recording: MediaRecorder captures the stream and saveFile writes it to Downloads', recInfo.size > 1000 && recSize === recInfo.size, { ...recInfo, saved: recSize })
+    const bigName = `monkale-test-big-${Date.now()}.webm`
+    const bigBytes = await cdp.eval(bigSaveProbe(bigName, 30))
+    await sleep(15000)
+    const bigSize = Number(shell(`stat -c %s "/sdcard/Download/${bigName}"`, { soft: true }) || 0)
+    check('a 30 MB recording (about an hour) also gets through saveFile', bigSize === bigBytes, { sent: bigBytes, saved: bigSize })
+    shell(`rm -f "/sdcard/Download/monkale-test-"*`, { soft: true })
     await cdp.eval(stopProbe)
     const localIcy = await cdp.eval(icyProbe(local))
     log('local icy:', localIcy)

@@ -10,12 +10,14 @@ const root = path.join(__dirname, '..')
 const RELEASE = 'r999'
 const EXPECT = [
   'monkaleShell present', 'monkaleShell fields', 'app://monkale serves its own file', 'other app:// host refused',
-  'crossOrigin audio plays', 'analyser sees non-zero data', 'fetch reads icy-metaint', 'fetch reads StreamTitle',
+  'crossOrigin audio plays', 'analyser sees non-zero data', 'recording captures the stream', 'fetch reads icy-metaint', 'fetch reads StreamTitle',
 ]
 
 async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'monkale-desktop-test-'))
   const web = path.join(tmp, 'web')
+  const downloads = path.join(tmp, 'downloads')
+  fs.mkdirSync(downloads)
   fs.cpSync(path.join(__dirname, 'page'), web, { recursive: true })
   fs.writeFileSync(path.join(tmp, 'secret.txt'), 'TOP-SECRET') // a sibling of the web folder: the traversal target
   const server = await start(0)
@@ -25,7 +27,7 @@ async function main() {
   const electron = require('electron') // the binary path
   const args = [root, '--ozone-platform=headless']
   const child = spawn(electron, args, {
-    env: { ...process.env, MONKALE_TEST: '1', MONKALE_WEB_DIR: web, MONKALE_USER_DATA: path.join(tmp, 'userdata'), MONKALE_RELEASE: RELEASE },
+    env: { ...process.env, MONKALE_TEST: '1', MONKALE_WEB_DIR: web, MONKALE_USER_DATA: path.join(tmp, 'userdata'), MONKALE_RELEASE: RELEASE, MONKALE_DOWNLOADS: downloads },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const lines = []
@@ -39,6 +41,11 @@ async function main() {
   const code = await new Promise((resolve) => child.on('exit', (c) => resolve(c)))
   await new Promise((r) => server.close(r))
   server.closeAllConnections?.()
+  // A download goes straight to the Downloads folder (no dialog): the recording the page made is there.
+  const saved = path.join(downloads, 'monkale-test-recording.webm')
+  const savedSize = fs.existsSync(saved) ? fs.statSync(saved).size : 0
+  lines.push(savedSize > 1000 ? `PASS recording saved to Downloads (${savedSize} bytes)` : `FAIL recording saved to Downloads: ${fs.readdirSync(downloads).join(', ') || 'nothing there'}`)
+  console.log(lines.at(-1))
   fs.rmSync(tmp, { recursive: true, force: true })
 
   const results = lines.map((l) => l.replace(/^\[renderer\] /, '')).filter((l) => /^(PASS|FAIL) /.test(l))
