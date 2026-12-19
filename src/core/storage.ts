@@ -29,4 +29,15 @@ export const kv = {
     if (memoryOnly()) mem.delete(key)
     else localStorage.removeItem(key)
   },
+  /** Remove every key this app keeps (they all start with `mr:`); other sites' keys on a shared origin stay. */
+  clearApp(): void {
+    if (memoryOnly()) {
+      for (const k of [...mem.keys()]) if (k.startsWith('mr:')) mem.delete(k)
+      return
+    }
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)
+      if (k?.startsWith('mr:')) localStorage.removeItem(k)
+    }
+  },
 }

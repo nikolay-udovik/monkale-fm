@@ -11,6 +11,8 @@ export interface MonkaleShell {
   saveFile?(filename: string, mime: string, base64: string): void
   /** Android only: download and install the given Release's APK (native checks the checksum). */
   update?(release: string): void
+  /** Desktop only: bring the app's window to the front (a click on a chat notification). */
+  focus?(): void
   /** Overrides the "latest Release" URL (tests only). */
   updateUrl?: string
 }

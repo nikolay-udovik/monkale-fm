@@ -1,5 +1,5 @@
 // Settings → Data → Recent Stations (user, 2026-12-19): on by default, each Station kept 30 days after it last played
-// (7, 90, forever); off remembers nothing, empties the list and hides the Recent tab. And [ clear cache ] asks first.
+// (7, 90, forever); off remembers nothing, empties the list and hides the Recent tab. And [ erase everything ] starts fresh.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, history, settings } from '../core/store'
 import type { HistoryEntry } from '../core/types'
@@ -8,12 +8,8 @@ import { initRecent, pruneRecent } from './recent'
 import { libraryFilter, libraryFilters, shownFilter, watchSongsTab } from './state'
 import { sectionRows } from '../ui/settingsModel'
 import { confirmRequest } from '../social/modals'
-import { CACHE_KEYS, confirmClearCache } from '../data/cache'
+import { confirmEraseEverything } from '../data/erase'
 import { CACHE_KEY as COVERS_KEY } from '../extras/covers'
-import { VOCAB_KEY } from '../search/vocab'
-import { API_SERVER_KEY } from '../api/server'
-import { FAILURES_KEY } from '../audio/failures'
-import { IP_CC_KEY } from '../social/country'
 import { STATE_KEY } from '../core/persist'
 import { SONGLOG_KEY } from './songlog'
 
@@ -66,25 +62,23 @@ describe('Recent: how long it keeps a Station', () => {
   })
 })
 
-describe('[ clear cache ]', () => {
-  it('names the cache keys each module uses', () => {
-    expect([...CACHE_KEYS].sort()).toEqual([COVERS_KEY, VOCAB_KEY, API_SERVER_KEY, FAILURES_KEY, IP_CC_KEY].sort())
-  })
-  it('asks first; Cancel clears nothing; Clear removes only the cache and reloads', async () => {
+describe('[ erase everything ]', () => {
+  it('asks first; Cancel keeps it all; Erase removes every key of the app (and only those), then reloads', async () => {
     setMemoryOnly(true)
-    for (const k of [...CACHE_KEYS, STATE_KEY, SONGLOG_KEY]) kv.setItem(k, '1')
+    for (const k of [STATE_KEY, SONGLOG_KEY, COVERS_KEY, 'mr:v1:social-key-test']) kv.setItem(k, '1')
+    kv.setItem('other-site', 'keep')
     const reload = vi.fn()
-    const no = confirmClearCache(reload)
-    expect(confirmRequest.value?.title).toBe('Clear the cache?')
+    const no = confirmEraseEverything(reload)
+    expect(confirmRequest.value?.title).toBe('Erase everything?')
+    expect(confirmRequest.value?.body.join(' ')).toContain('someone new')
     confirmRequest.value!.resolve(false)
     expect(await no).toBe(false)
-    expect(kv.getItem(CACHE_KEYS[0])).toBe('1')
-    const yes = confirmClearCache(reload)
+    expect(kv.getItem(SONGLOG_KEY)).toBe('1')
+    const yes = confirmEraseEverything(reload)
     confirmRequest.value!.resolve(true)
     expect(await yes).toBe(true)
-    for (const k of CACHE_KEYS) expect(kv.getItem(k)).toBeNull()
-    expect(kv.getItem(STATE_KEY)).toBe('1') // Favorites and settings stay
-    expect(kv.getItem(SONGLOG_KEY)).toBe('1')
+    for (const k of [STATE_KEY, SONGLOG_KEY, COVERS_KEY, 'mr:v1:social-key-test']) expect(kv.getItem(k)).toBeNull()
+    expect(kv.getItem('other-site')).toBe('keep')
     expect(reload).toHaveBeenCalledOnce()
   })
 })

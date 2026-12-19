@@ -27,6 +27,8 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var pendingSave: Triple<String, String, String>? = null
+    private val notifier = ChatNotifier(activity)
+    private val prefs = activity.getSharedPreferences("shell", Activity.MODE_PRIVATE)
 
     /** False when this WebView is too old for the bridge. */
     @SuppressLint("RequiresFeature") // checked just below
@@ -54,6 +56,7 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
         return template
             .replace("__RELEASE__", "r${BuildConfig.VERSION_CODE}")
             .replace("__UPDATE_URL__", BuildConfig.UPDATE_URL)
+            .replace("__NOTIFY_PERMISSION__", notifier.permission(prefs.getBoolean(KEY_ASKED, false)))
     }
 
     private fun handle(data: String?) {
@@ -77,7 +80,25 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
             "snapshot" -> StateStore.updateFromWeb(activity, m.optString("json"))
             "save" -> save(m.optString("name"), m.optString("mime"), m.optString("b64"))
             "update" -> updater.update(m.optString("release"))
+            "notify" -> notifier.show(m.optString("tag"), m.optString("title"), m.optString("body"), m.optBoolean("silent"))
+            "notifyClose" -> notifier.close(m.optString("tag"))
+            "notifyPermission" -> {
+                prefs.edit().putBoolean(KEY_ASKED, true).apply()
+                if (!notifier.request(activity)) answerPermission()
+            }
         }
+    }
+
+    /** Tell the page what `Notification.requestPermission()` resolved to. */
+    private fun answerPermission() {
+        val p = JSONObject.quote(notifier.permission(true))
+        webView.evaluateJavascript("window.__monkaleNotifyPermission&&window.__monkaleNotifyPermission($p)", null)
+    }
+
+    /** A tap on a chat notification: the page opens that Station Room (shim.js runs the notification's onclick). */
+    fun openFromNotification(tag: String) {
+        val t = JSONObject.quote(tag)
+        webView.evaluateJavascript("window.__monkaleNotifyClick&&window.__monkaleNotifyClick($t)", null)
     }
 
     fun onResume() = updater.resume()
@@ -105,6 +126,7 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
     }
 
     fun onPermissionResult(requestCode: Int, granted: Boolean) {
+        if (requestCode == ChatNotifier.REQUEST_NOTIFY) return answerPermission()
         if (requestCode != REQUEST_STORAGE) return
         val p = pendingSave ?: return
         pendingSave = null
@@ -114,6 +136,7 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
     companion object {
         const val LISTENER = "monkaleNative"
         const val REQUEST_STORAGE = 2
+        private const val KEY_ASKED = "notify_asked"
         private const val TAG = "MonkaleShell"
     }
 }

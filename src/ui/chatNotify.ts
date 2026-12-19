@@ -2,6 +2,7 @@
 // in the tab title for new messages in your current Station Room while this tab is in the background.
 // The engine decides what is a fresh message from someone else (no own, muted or backlog messages); this module decides
 // whether anyone should be told: setting on, Social mode on, permission granted, tab hidden or unfocused.
+import { shell } from '../core/shell'
 import { effect, signal, untracked } from '@preact/signals'
 import { playChime } from './chime'
 import { log } from '../core/log'
@@ -136,19 +137,23 @@ async function deliver(title: string, body: string, data: RoomData): Promise<voi
     data,
   }
   if (sound) playChime()
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration?.()
-    if (reg?.active) {
-      await reg.showNotification(title, options)
-      return
+  // A browser shows it through the service worker; the apps have their own Notification (Android: shim.js, desktop: Electron).
+  if (!shell) {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration?.()
+      if (reg?.active) {
+        await reg.showNotification(title, options)
+        return
+      }
+    } catch (e) {
+      log('social', `service worker notification failed: ${String(e)}`, 'warn')
     }
-  } catch (e) {
-    log('social', `service worker notification failed: ${String(e)}`, 'warn')
   }
   try {
     const n = new Notification(title, options)
     n.onclick = () => {
       n.close()
+      shell?.focus?.()
       openChatRoom(data.uuid)
     }
   } catch (e) {

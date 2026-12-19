@@ -217,6 +217,19 @@ async function main() {
     check('saveFile writes the file to Downloads', listing.includes(name) && content === 'hello from the page', { listing: listing.split('\n').filter((l) => l.includes('monkale-test')), content })
     shell(`rm -f "/sdcard/Download/monkale-test-"*.txt`, { soft: true })
 
+    // --- chat notifications: the page's Notification (shim.js) shows in Android's notification shade
+    const webNotif = await cdp.eval(`({ type: typeof Notification, permission: typeof Notification === 'function' ? Notification.permission : null })`)
+    check('the page has a Notification (WebView has none of its own)', webNotif.type === 'function' && ['default', 'granted', 'denied'].includes(webNotif.permission), webNotif)
+    shell(`pm grant ${PACKAGE} android.permission.POST_NOTIFICATIONS`, { soft: true })
+    const tag = `room:test-${Date.now()}`
+    await cdp.eval(`new Notification('Test FM · Station Room', { body: 'hello from the room', tag: ${JSON.stringify(tag)} }); 1`)
+    await sleep(1500)
+    const shade = shell('dumpsys notification --noredact', { soft: true })
+    check('a chat notification shows in the shade', shade.includes(tag) && shade.includes('hello from the room'), { found: shade.includes(tag) })
+    await cdp.eval(`(() => { const n = new Notification('x', { tag: ${JSON.stringify(tag)} }); n.close(); return 1 })()`)
+    await sleep(1000)
+    check('closing it removes it', !shell('dumpsys notification --noredact', { soft: true }).includes(tag))
+
     // --- back button: history first, then the app goes to the background
     await cdp.eval(`history.pushState({}, '', '#a'); history.pushState({}, '', '#b'); location.hash`)
     shell('input keyevent KEYCODE_BACK')
