@@ -238,8 +238,6 @@ export interface Settings {
   idleStation: 0 | 30 | 60 | 120
   /** Remind about a JSON backup in Library → Favorites once there are 10 or more Favorites. On by default. */
   backupReminder: boolean
-  /** A small map with the Station's own location on the Station page (when the Station has coordinates). On by default. */
-  stationMap: boolean
   /** Song log: each resolved track title is kept on this device with the time and the Station (Library → Tracks). On by default. */
   trackLog: boolean
   /** Days the Song log keeps a track; 0 = forever. */

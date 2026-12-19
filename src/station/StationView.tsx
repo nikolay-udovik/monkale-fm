@@ -21,8 +21,7 @@ import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { freshStation, requestFresh } from './state'
 import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import { StationFacts, StationInfo, StationTags, homepageOf, radioBrowserPage } from './StationInfo'
-import { StationMap, hasSpot, mapTitle, showOnMap, stationSpot } from './StationMap'
-import { placeList } from '../discover/map/state'
+import { hasSpot, showOnMap } from './onMap'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -315,21 +314,7 @@ function eqSummary(): string {
   return `${eq.value.enabled ? 'on' : 'off'} · ${eqLabel()}`
 }
 
-/**
- * Chat panels hidden (Social mode off): the Room's place in the right column shows where the Station is, on a small map
- * (Settings → Appearance → Station map), so the page keeps its two columns. The facts sit next to the cover.
- */
-function AroundBox(props: { station: Station }) {
-  const st = props.station
-  if (!settings.value.stationMap || !hasSpot(st)) return null
-  return (
-    <Box class="st-around" title={mapTitle(st, stationSpot(st, placeList.value))}>
-      <StationMap station={st} />
-    </Box>
-  )
-}
-
-/** The Station Room: only drawn while Social mode is on (the Station details box takes its place otherwise). */
+/** The Station Room: only drawn while Social mode is on (otherwise the right column ends with the buttons; the facts sit under the cover). */
 function RoomBox() {
   const { station } = shownStation()
   return (
@@ -520,7 +505,6 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
           <section class="pp-page pp-page--info" aria-label="Station">
             <div class="pp-info">
               <StationInfo station={st} preview={props.preview} />
-              {settings.value.stationMap && hasSpot(st) && <StationMap station={st} />}
               <Actions station={st} preview={props.preview} />
             </div>
           </section>
@@ -624,17 +608,10 @@ export function StationView() {
           <div class="st__act">
             <Actions station={station} preview={preview} />
           </div>
-          {chat ? (
+          {chat && (
             <div class="st__room">
               <RoomBox />
             </div>
-          ) : (
-            settings.value.stationMap &&
-            hasSpot(station) && (
-              <div class="st__room">
-                <AroundBox station={station} />
-              </div>
-            )
           )}
         </div>
       </div>
