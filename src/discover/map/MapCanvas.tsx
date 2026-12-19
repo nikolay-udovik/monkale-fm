@@ -52,6 +52,9 @@ import {
   showPlayingOnMap,
   densityCells,
   searchActive,
+  admin1,
+  ensureAdmin1,
+  ADMIN1_ZOOM,
 } from './state'
 import { type DensityCell, type DensityPoint, densityPoints } from './density'
 
@@ -257,6 +260,7 @@ export function MapCanvas(props: { compact?: boolean }) {
         sun: subsolarPoint(new Date(mapNow.peek())),
         paths: geoPaths.peek(),
         places: placeList.peek(),
+        admin1: admin1.peek(),
         layers: buildLayers(),
       })
     }
@@ -290,6 +294,9 @@ export function MapCanvas(props: { compact?: boolean }) {
     watchDpr()
 
     const stopDraw = effect(() => {
+      // Zoomed in: the state and province borders come too (once).
+      if (mapView.value.zoom >= ADMIN1_ZOOM) ensureAdmin1()
+      admin1.value
       mapView.value
       mapSize.value
       palette.value

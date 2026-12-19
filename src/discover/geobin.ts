@@ -15,6 +15,8 @@ export const Q = 100
 export const MAGIC_LAND = 'MRL1'
 export const MAGIC_BORDERS = 'MRB1'
 export const MAGIC_PLACES = 'MRP1'
+/** State and province borders (Natural Earth admin-1 lines): drawn zoomed in, under the country borders. */
+export const MAGIC_ADMIN1 = 'MRA1'
 
 export interface Place {
   name: string

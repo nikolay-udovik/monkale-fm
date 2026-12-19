@@ -18,7 +18,7 @@ import { isPublicStation } from '../../social/nostr-events'
 import { LISTENING_STATES } from '../../social/presence'
 import { refreshPresence } from '../../social/engine'
 import type { Place } from '../geobin'
-import { type GeoData, type GeoPaths, buildGeoPaths, loadGeoData } from './geodata'
+import { type Admin1, type GeoData, type GeoPaths, buildGeoPaths, loadAdmin1, loadGeoData } from './geodata'
 import { type ApproxPoint, buildCountryAnchors, stationPoint } from './approx'
 import { createNearFetcher } from './near'
 import { type DensityCell, decodeDensity } from './density'
@@ -293,6 +293,20 @@ export function ensureMapData(): void {
     () => undefined,
   )
   void loadDensity()
+}
+
+export { ADMIN1_NAMES_ZOOM, ADMIN1_ZOOM } from './zoomLevels'
+export const admin1 = signal<Admin1 | null>(null)
+let admin1Started = false
+
+/** Fetch the state and province data once, the first time the map zooms in. */
+export function ensureAdmin1(): void {
+  if (admin1Started) return
+  admin1Started = true
+  loadAdmin1().then(
+    (d) => (admin1.value = d),
+    () => (admin1Started = false),
+  )
 }
 
 /** How many Stations sit in each 0.5° cell (data/density.bin, made at release). Null until loaded, or when the file is missing (a dev build). */

@@ -1,11 +1,14 @@
 // Lazy loading of the Natural Earth binaries and conversion to world-unit Path2D geometry.
-import { MAGIC_BORDERS, MAGIC_LAND, Q, decodePaths, type Paths } from '../geobin'
+import { MAGIC_ADMIN1, MAGIC_BORDERS, MAGIC_LAND, Q, decodePaths, decodePlaces, type Paths, type Place } from '../geobin'
 import { fetchWithTimeout } from '../../core/util'
 import { log } from '../../core/log'
 import { latToY } from './proj'
 
 export const LAND_URL = './data/land50.bin'
 export const BORDERS_URL = './data/borders50.bin'
+/** State and province borders and names (scripts/gen-admin1.ts): fetched the first time the map zooms in (ADMIN1_ZOOM). */
+export const ADMIN1_URL = './data/admin1.bin'
+export const ADMIN1_NAMES_URL = './data/admin1-names.bin'
 
 export interface GeoData {
   land: Paths
@@ -87,12 +90,41 @@ export function buildGeoPaths(data: GeoData): GeoPaths {
       pen = true
     }
   }
-  const borders = new Path2D()
-  for (const line of data.borders) {
+  return { fill, coast, borders: linePath(data.borders) }
+}
+
+/** Open lines (borders) as one world-unit Path2D. */
+export function linePath(lines: Paths): Path2D {
+  const p = new Path2D()
+  for (const line of lines) {
     const n = line.length / 2
     if (n < 2) continue
-    borders.moveTo(worldX(line[0]!), worldY(line[1]!))
-    for (let i = 1; i < n; i++) borders.lineTo(worldX(line[i * 2]!), worldY(line[i * 2 + 1]!))
+    p.moveTo(worldX(line[0]!), worldY(line[1]!))
+    for (let i = 1; i < n; i++) p.lineTo(worldX(line[i * 2]!), worldY(line[i * 2 + 1]!))
   }
-  return { fill, coast, borders }
+  return p
+}
+
+/** States and provinces: their borders as a Path2D and their names, most prominent first. */
+export interface Admin1 {
+  lines: Path2D
+  names: Place[]
+}
+
+let admin1Loading: Promise<Admin1> | null = null
+
+/** Fetch and decode the state and province data once. A failed load is retried on the next call. */
+export function loadAdmin1(): Promise<Admin1> {
+  admin1Loading ??= (async () => {
+    const t0 = performance.now()
+    const [l, n] = await Promise.all([fetchBin(ADMIN1_URL), fetchBin(ADMIN1_NAMES_URL)])
+    const out = { lines: linePath(decodePaths(MAGIC_ADMIN1, l)), names: decodePlaces(n) }
+    log('map', `states and provinces: ${l.length + n.length} bytes in ${Math.round(performance.now() - t0)} ms`)
+    return out
+  })().catch((e) => {
+    admin1Loading = null
+    log('map', `states and provinces failed: ${e instanceof Error ? e.message : String(e)}`, 'warn')
+    throw e
+  })
+  return admin1Loading
 }

@@ -24,6 +24,8 @@ import {
 } from './cluster'
 import { APPROX_TAIL, type ApproxPoint } from './approx'
 import type { DensityPoint } from './density'
+import type { Admin1 } from './geodata'
+import { ADMIN1_NAMES_ZOOM, ADMIN1_ZOOM } from './zoomLevels'
 
 /** What a density count stands for in a hit: no Station (a click on a cluster zooms, never selects). */
 const DENSITY_STATION: Station = { uuid: 'density', name: '', url: '', tags: [] }
@@ -69,6 +71,8 @@ export interface DrawArgs {
   sun: LatLon
   paths: GeoPaths | null
   places: Place[] | null
+  /** State and province borders and names, once loaded (drawn only zoomed in). */
+  admin1?: Admin1 | null
   layers: Layers
 }
 
@@ -225,6 +229,16 @@ function drawLines(a: DrawArgs, S: number, x0: number, y0: number, kmin: number,
       ctx.stroke(p)
     }
   }
+  // States and provinces, zoomed in: fainter and sparser than the country borders.
+  if (a.admin1 && a.view.zoom >= ADMIN1_ZOOM) {
+    ctx.strokeStyle = mixHex(pal.bg, pal.muted, 0.4)
+    ctx.lineWidth = 1 / S
+    ctx.setLineDash([2 / S, 2 / S])
+    for (let k = kmin; k <= kmax; k++) {
+      ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * (x0 + k * S), dpr * y0)
+      ctx.stroke(a.admin1.lines)
+    }
+  }
   strokeAll(paths.borders, mixHex(pal.bg, pal.muted, 0.3), 1)
   strokeAll(paths.coast, mixHex(pal.bg, pal.muted, 0.6), 1)
   ctx.setLineDash([])
@@ -293,6 +307,53 @@ function drawPlaces(a: DrawArgs, taken: Box[]): void {
     ctx.fillRect(Math.round(l.x) - 2, Math.round(l.y - lh / 2), Math.ceil(l.tw) + 4, lh)
     ctx.fillStyle = quiet
     ctx.fillText(l.text, l.x, l.y)
+  }
+}
+
+/** At most this many state and province names at once. */
+const MAX_REGION_NAMES = 10
+
+/**
+ * The web-map zoom this map's zoom stands for (zoom 1 shows the world on the short side of the view): Natural Earth's
+ * `min_label` is in those units. Pure.
+ */
+export function webZoom(zoom: number): number {
+  return Math.log2(Math.max(zoom, 1e-6)) + 1.2
+}
+/** A region is named from its `min_label` minus this: its name shows a little before it would on a web map. */
+const REGION_EARLY = 2
+
+/**
+ * State and province names, zoomed in: dim capitals on cleared cells, where the Stations leave room, placed before the city
+ * names (a few big ones, then the cities around them). The most prominent first.
+ */
+function drawRegionNames(a: DrawArgs, taken: Box[]): void {
+  const { ctx, w, h, view, pal } = a
+  const names = a.admin1?.names
+  if (!names || view.zoom < ADMIN1_NAMES_ZOOM) return
+  ctx.font = font()
+  ctx.textBaseline = 'middle'
+  const charW = ctx.measureText('M').width
+  const lh = lineHeight()
+  const color = mixHex(pal.bg, pal.fg, 0.38)
+  // The names come most prominent first, `pop` = 150 - 10 × min_label: stop at the first one too small for this zoom.
+  const minPop = 150 - 10 * (webZoom(view.zoom) + REGION_EARLY)
+  let n = 0
+  for (const p of names) {
+    if (p.pop < minPop) break
+    const pt = project(view, w, h, p.lat, p.lon)
+    const text = p.name.toUpperCase()
+    const tw = text.length * charW
+    const box: Box = { x0: pt.x - tw / 2 - 2, y0: pt.y - lh / 2, x1: pt.x + tw / 2 + 2, y1: pt.y + lh / 2 }
+    if (box.x0 < 0 || box.x1 > w || box.y0 < 0 || box.y1 > h || taken.some((t) => overlaps(box, t))) continue
+    taken.push(box)
+    ctx.fillStyle = pal.bg
+    ctx.fillRect(Math.round(box.x0), Math.round(box.y0), Math.ceil(box.x1 - box.x0), lh)
+    ctx.fillStyle = color
+    ctx.textAlign = 'center'
+    ctx.fillText(text, pt.x, pt.y)
+    ctx.textAlign = 'start'
+    if (++n >= MAX_REGION_NAMES) break
   }
 }
 
@@ -630,6 +691,8 @@ export function draw(a: DrawArgs): Hit[] {
   ctx.font = font()
   const layout = layoutStations(a, ctx.measureText('M').width)
   drawCrosshair(a) // under everything: a cluster count or label that lands on the centre simply covers the `+`
+  // A few region names first (they are few and big), then the cities around them.
+  drawRegionNames(a, layout.taken)
   drawPlaces(a, layout.taken)
   drawStations(a, layout)
   return layout.hits
