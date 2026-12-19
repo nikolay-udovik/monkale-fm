@@ -9,7 +9,7 @@ import { type LiveSelf, knownStations, liveGroups as buildLiveGroups, liveStatio
 import { log } from '../../core/log'
 import { flyMapTo, haversineKm, mapTarget } from '../../search/geo'
 import { parseQuery } from '../../search/query'
-import { loadPlaces, resolvePlace } from '../../search/places'
+import { buildPlaceIndex, loadPlaces, resolvePlace } from '../../search/places'
 import { searchFocus } from '../../ui/state'
 import { mobile } from '../../ui/mobile'
 import { chatPanelsOn } from '../../social/panels'
@@ -45,6 +45,8 @@ export const geoPaths = signal<GeoPaths | null>(null)
 export const placeList = signal<Place[] | null>(null)
 /** Country -> its approximate point (capital), from the loaded places: the fallback for a Station without coordinates. */
 const countryAnchors = computed(() => (placeList.value ? buildCountryAnchors(placeList.value) : null))
+/** Place name -> places, from the loaded places: a Station's `state` is often its city, a closer point than the capital. */
+const cityIndex = computed(() => (placeList.value ? buildPlaceIndex(placeList.value).byName : null))
 export const nearStations = signal<Station[]>([])
 export const nearStatus = signal<'idle' | 'loading' | 'error'>('idle')
 export const mapLabel = signal<string>('')
@@ -114,13 +116,13 @@ export function showFilters(): void {
 }
 
 /**
- * A search the Listener ran (Enter in the query, a saved search, `:search`). On a phone the map goes back to the world
- * view so the list shows the results; a `near:` search keeps the map, since the place is the point. On the desktop the
- * map is untouched: searching mode, not the search, decides what the right pane shows.
+ * A search the Listener ran (Enter in the query, a saved search, `:search`): the map goes back to the world view, so the
+ * list shows the results and the map shows where they are, not the region zoomed into before (user, 2026-12-19: a search
+ * for a German Station while zoomed into California showed neither). A `near:` search keeps the map: the place is the point.
  */
 export function onUserSearch(query: string): void {
   if (discoverView.peek() !== 'search' || parseQuery(query).near) return
-  if (mobile.peek()) resetView()
+  resetView()
 }
 export const selectedUuid = signal<string | null>(null)
 export const hoverUuid = signal<string | null>(null)
@@ -172,6 +174,9 @@ export function resetView(): void {
   moveTo(WORLD_VIEW)
 }
 
+/** The map is zoomed in above the world view (its list then shows what is in view): something `[ × reset ]` undoes. */
+export const mapZoomed = computed(() => isZoomedIn(mapView.value))
+
 /**
  * A row was selected in the list: bring its Station into sight. Search view: the zoom never changes (it would change the
  * list), the map only pans when the Station is outside the rectangle, and at world view nothing moves. Zoomed in, the list
@@ -181,8 +186,8 @@ export function resetView(): void {
  */
 export function flyToStation(st: Station): void {
   const live = liveNowOn.peek()
-  // Live view only: a Station without coordinates flies to its country's approximate point (the Search view plots none).
-  const at = stationPoint(live ? countryAnchors.peek() : null, st)
+  // A Station without coordinates flies to its approximate point: its city, else its country.
+  const at = stationPoint(countryAnchors.peek(), st, cityIndex.peek())
   if (!at) return
   const v = mapView.peek()
   const { w, h } = mapSize.peek()
@@ -381,19 +386,22 @@ export const liveNowList = computed<Station[]>(() => {
 })
 
 /**
- * Approximate points (the country's capital) for the Stations the map plots that carry no coordinates: those Listeners
- * play, and the one we play. Only Stations with a known country; an exact `geo` is never replaced. Empty until the places load.
+ * Approximate points (the Station's city, else its country's capital) for the Stations the map plots that carry no
+ * coordinates: those Listeners play, the selected one (a search result, before it plays: user, 2026-12-19) and the one we
+ * play. Only Stations with a known country; an exact `geo` is never replaced. Empty until the places load.
  */
 export const approxPoints = computed(() => {
   const out = new Map<string, ApproxPoint>()
   const anchors = countryAnchors.value
   if (!anchors) return out
+  const cities = cityIndex.value
   const add = (st: Station | null | undefined) => {
     if (!st || st.geo || out.has(st.uuid)) return
-    const at = stationPoint(anchors, st)
-    if (at) out.set(st.uuid, { lat: at.lat, lon: at.lon, country: at.country ?? '' })
+    const at = stationPoint(anchors, st, cities)
+    if (at) out.set(st.uuid, { lat: at.lat, lon: at.lon, country: at.country ?? '', ...(at.place ? { place: at.place } : {}) })
   }
   for (const s of liveNowList.value) add(s)
+  add(selectedStation.value)
   add(nowPlaying.value.station)
   return out
 })

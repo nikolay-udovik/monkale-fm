@@ -57,7 +57,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'library:songs': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'copy'), g('l', '♥'), g('/', 'filter')],
   'library:list': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'play'), g('a/d', '★'), g('y', 'share'), g('/', 'filter'), g('m', 'map'), g('N', 'now playing')],
   // Station
-  'station:panel': [g('a', '★'), g('l', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen'), g('m', 'map')],
+  'station:panel': [g('a', '★'), g('l', '♥'), g('y', 'share'), g('u', 'vote'), g('R', 'record'), g('e', 'EQ'), g('v', 'viz'), g('c', 'auto'), g('D', 'default viz'), g('f', 'full screen')],
   'station:eq': [g('h/l', 'band'), g('j/k', 'gain'), g('0', 'reset'), g('P', 'preset'), g('s', 'save as'), g('r/d', 'rename/delete'), g('x', 'export'), g('Esc', 'close')],
   'station:edit': [g('Enter', 'save'), g('Esc', 'leave')],
   'station:chat': [g('Enter', 'send'), g('Esc', 'leave')],

@@ -4,7 +4,7 @@ import { lastQuery, savedSearches, setStatus } from '../core/store'
 import { readJSON, writeJSON } from '../core/persist'
 import { runSearch } from '../search'
 import { cleanHistory, findSaved, pushHistory, saveSearch, savedName, unsaveSearch } from '../search/suggest'
-import { onUserSearch } from './map/state'
+import { mapZoomed, onUserSearch, resetView } from './map/state'
 
 export const HISTORY_KEY = 'mr:v1:qhist'
 
@@ -25,13 +25,17 @@ export function runUserSearch(query: string): Promise<void> {
 }
 
 /**
- * Leave the search entirely: the query empties and the default list (top voted) comes back. The second Esc on Discover
- * and the `[ × ]` button in the query bar (user, 2026-12-10: "could not close the search and go back"). False when
- * there was no search to clear.
+ * Start over: the query empties and the default list (top voted) comes back, and the map shows the whole world again.
+ * The second Esc on Discover and the `[ × reset ]` button in the query bar (user, 2026-12-10: "could not close the search
+ * and go back"; 2026-12-19: a map zoomed into a region is part of the search too). False when there was nothing to reset.
  */
 export function clearSearch(): boolean {
-  if (!lastQuery.peek().trim()) return false
-  void runSearch('').then(() => setStatus('search cleared · top voted', 'info'))
+  const query = lastQuery.peek().trim() !== ''
+  const zoomed = mapZoomed.peek()
+  if (!query && !zoomed) return false
+  if (zoomed) resetView()
+  if (query) void runSearch('').then(() => setStatus('search cleared · top voted', 'info'))
+  else setStatus('map reset · the whole world', 'info')
   return true
 }
 

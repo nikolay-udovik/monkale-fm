@@ -21,7 +21,6 @@ import { VisualizerPanel, VizControls, cycleViz, setVizDefault } from '../viz'
 import { freshStation, requestFresh } from './state'
 import { eqDrawerOpen, markPhoneVizChosen, phoneVizChosen, stagesFor, type StageView, previewSignal, setStageView, stageView, setEqDrawer, swipeHint, swipeHintDone, toggleEqDrawer, trackLine } from './state'
 import { StationFacts, StationInfo, StationTags, homepageOf, radioBrowserPage } from './StationInfo'
-import { hasSpot, showOnMap } from './onMap'
 import './station.css'
 
 // ---------- actions (shared by buttons and keys) ----------
@@ -105,11 +104,6 @@ export function stationOnKey(k: KeyInput): boolean {
       return shareShown()
     case 'o':
       return openHomepageShown()
-    case 'm': {
-      // The big map, centred on this Station; a Station without coordinates leaves `m` to the shell (the map as it is).
-      const { station } = shownStation()
-      return !!station && showOnMap(station)
-    }
     case 'u':
       return void voteShown(), true
     case 'v':
@@ -222,7 +216,7 @@ function ActionBtn(props: { glyph: string; label: string; keyHint?: string; titl
 }
 
 /**
- * Station page actions: Vote, Homepage, the Station's Radio Browser page and the big map. Favorite, Share and Full screen live once, in the player bar
+ * Station page actions: Vote, Homepage and the Station's Radio Browser page. Favorite, Share and Full screen live once, in the player bar
  * (and by the global keys a, y, f), so they are not repeated here.
  */
 function Actions(props: { station: Station; preview: boolean }) {
@@ -245,11 +239,6 @@ function Actions(props: { station: Station; preview: boolean }) {
       />
       {home ? <ActionBtn glyph="⌂" label="Homepage" keyHint="o" title={`open ${home} in a new tab`} href={home} /> : <ActionBtn glyph="⌂" label="Homepage" title="this Station lists no homepage" disabled />}
       {rb && <ActionBtn glyph="↗" label="Radio Browser" title="this Station's page on radio-browser.info" href={rb} />}
-      {hasSpot(st) ? (
-        <ActionBtn glyph="◎" label="Map" keyHint="m" title={st.geo ? 'show it on the big map (m)' : 'show its city or country on the big map (m)'} onClick={() => showOnMap(st)} />
-      ) : (
-        <ActionBtn glyph="◎" label="Map" title="Radio Browser has no place for this Station" disabled />
-      )}
     </div>
   )
 }
