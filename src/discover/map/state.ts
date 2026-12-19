@@ -591,8 +591,6 @@ export const selectedLiveApprox = computed(() => {
 /** True while a chat is on screen in the Live view: always on the desktop (the right column holds the map and the chat), the Chat tab on a phone. */
 export const liveChatOn = computed(() => liveNowOn.value && chatPanelsOn.value && (mobile.value ? mobilePane.value === 'chat' : true))
 
-/** The map has a say in the list: it is on screen (desktop: open; Live view: always) or on a phone (the Map pane is one tap away). */
-const mapDrivesList = computed(() => mobile.value || mapOpen.value)
 
 /**
  * Where the zoomed-in map is, for the search bar (user, 2026-12-19: working on the filters, "still on Cyprus" must show): the
@@ -618,8 +616,12 @@ export const viewPlace = computed<string | null>(() => {
   return v.zoom >= 48 && best.country ? `${best.name}, ${best.country}` : best.country || best.name
 })
 
-/** Search view, map zoomed in above world view: the list shows what the map rectangle holds, not the search results. */
-export const listIsInView = computed(() => !liveNowOn.value && mapDrivesList.value && isZoomedIn(settledView.value))
+/**
+ * Search view, map zoomed in above world view: the list shows what the map rectangle holds, not the search results. Whether
+ * the map is on screen or not (a narrow window shows the filters in its place while typing): the area stays the search's
+ * until [ × reset ] (user, 2026-12-19: Poland's 10 rock Stations became 500 when the window was resized).
+ */
+export const listIsInView = computed(() => !liveNowOn.value && isZoomedIn(settledView.value))
 
 /** The Stations the list shows: the Live list, the Stations in the map rectangle (zoomed in), or the search results. */
 export const discoverList = computed<Station[]>(() => (liveNowOn.value ? liveNowList.value : listIsInView.value ? inViewList.value : results.value))

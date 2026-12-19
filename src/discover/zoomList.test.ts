@@ -122,12 +122,12 @@ describe('zoom = list', () => {
     expect(listIsInView.value).toBe(false)
   })
 
-  it('while searching the map is not on screen and does not drive the list: the results show', () => {
+  it('while typing (the filters in the map's place), the list keeps the map's area: a resize does not widen the search', () => {
     setView(BERLIN)
     settle()
     expect(listIsInView.value).toBe(true)
     setSearching(true)
-    expect(listIsInView.value).toBe(false)
+    expect(listIsInView.value).toBe(true) // the area is the search's until [ × reset ]
     leaveSearching()
     expect(listIsInView.value).toBe(true)
   })
