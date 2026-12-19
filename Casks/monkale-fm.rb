@@ -2,11 +2,11 @@ cask "monkale-fm" do
   arch arm:   on_system_conditional(macos: "arm64", linux: "arm64"),
        intel: on_system_conditional(macos: "x64", linux: "x86_64")
 
-  version "r90"
-  sha256 arm:          "f9014c0586cee9ec6b406dc4b9bfd55ea639f2f21848cd2fd3d34be654439230",
-         intel:        "1e73646e9e4b8bc15226efe4ad9df0ec87ad09910721be94e2f1e8cae256df02",
-         arm64_linux:  "47e91e739fe46e559b41e48379d85334ee5c957e335d2c011c4b884a4296b222",
-         x86_64_linux: "5e994d77c80767896ae699dae6f084d6f207c55ecfdec554b2d7bdf62b09350d"
+  version "r96"
+  sha256 arm:          "a0fe6a0ea8ad7cd9c84625246c7340b0a24e580c15f9d72eb8cc167d27a1b692",
+         intel:        "3f85639cbb4b3c219bd33992e3b9429c73931ba719f9fac482584f8aa04c89fc",
+         arm64_linux:  "557df311d2ee3ad458f0aed897bde8c147b2455f0a8920f82ed09a5fc1e3376c",
+         x86_64_linux: "e81da2680f30292d1b21c473473d2948cfafceb674e2e70bb4e103af5ef858bd"
 
   on_macos do
     url "https://github.com/nikolay-udovik/monkale-fm/releases/download/#{version}/MonkaleFM-#{version}-mac-#{arch}.zip"
