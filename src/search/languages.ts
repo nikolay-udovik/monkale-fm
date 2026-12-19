@@ -3,6 +3,8 @@
 // and native name (Intl.DisplayNames), so the map is built from it once, with no word list of our own.
 
 let map: Map<string, string> | null = null
+/** Every language the browser names (lower case English): how a real language is told from a free-text value like "rock". */
+const known = new Set<string>()
 
 function build(): Map<string, string> {
   const out = new Map<string, string>()
@@ -15,6 +17,7 @@ function build(): Map<string, string> {
       try {
         const name = en.of(code)
         if (!name) continue
+        known.add(name.toLowerCase())
         const native = new Intl.DisplayNames([code], { type: 'language', fallback: 'none' }).of(code)
         if (native && native.toLowerCase() !== name.toLowerCase()) out.set(name.toLowerCase(), native.toLowerCase())
       } catch {
@@ -23,6 +26,15 @@ function build(): Map<string, string> {
     }
   }
   return out
+}
+
+/**
+ * A real language, by its English name ("russian", "english"); false for what stations typed into the field ("rock", 4 Stations).
+ * True for anything when the browser cannot name languages (nothing to tell them apart by).
+ */
+export function isKnownLanguage(english: string): boolean {
+  map ??= build()
+  return known.size === 0 || known.has(english.trim().toLowerCase())
 }
 
 /** The language's name in itself ("russian" gives "русский"), or null when the browser does not know it or it is the same. */

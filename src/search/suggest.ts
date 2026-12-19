@@ -5,7 +5,7 @@ import { MAX_SAVED_SEARCHES } from '../core/sanitize'
 import { flagEmoji } from '../core/flags'
 import { defaultDir, parseQuery, SORT_KEYS } from './query'
 import { genreKey, genresOf } from './genres'
-import { nativeLanguageName } from './languages'
+import { isKnownLanguage, nativeLanguageName } from './languages'
 
 // ---------- vocabulary ----------
 
@@ -190,7 +190,10 @@ export function findFilters(q: string, vocab: Vocab, limit = MAX_SUGGESTIONS, lo
   }
   add('countries', 0, vocab.countries, (e) => (needle.length <= 2 ? [e.value, e.label] : [e.label]), (e) => e.label)
   // A language is found by its own name too: "русский" finds russian (1,461 Stations), not only the stray "язык: русский" (67).
-  add('languages', 1, vocab.languages, (e) => {
+  // Only real languages (and the odd big value the browser does not name): Radio Browser's language field is free text, and
+  // "rock" (4 Stations) is no language to offer (user, 2026-12-19).
+  const languages = vocab.languages.filter((e) => isKnownLanguage(e.value) || e.count >= 200)
+  add('languages', 1, languages, (e) => {
     const n = nativeLanguageName(e.value)
     return n ? [e.value, n] : [e.value]
   }, (e) => e.value)

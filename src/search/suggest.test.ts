@@ -301,9 +301,9 @@ describe('languages by their own name', () => {
     ],
     codecs: [],
   }
-  it('"русский" finds russian first (its own name), the stray value only after; alone it is on top', () => {
+  it('"русский" finds russian (its own name), on top; the stray value "язык: русский" is no language and is not offered', () => {
     const s = suggest('русский', 7, V)
-    expect(s.items.map((i) => `${i.kind}:${i.label}`)).toEqual(['lang:russian · русский', 'name:русский', 'lang:язык: русский'])
+    expect(s.items.map((i) => `${i.kind}:${i.label}`)).toEqual(['lang:russian · русский', 'name:русский'])
     expect(s.items[0]!.insert).toBe('lang:russian')
   })
   it('lang: completes by the own name too', () => {
