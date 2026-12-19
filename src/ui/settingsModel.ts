@@ -22,7 +22,7 @@ import { THEMES, THEME_IDS, setTheme, stepTheme, themeName } from './themes'
 import { setVizDefault } from '../viz'
 import { VIZ_IDS } from '../viz/modes'
 import { chatNotifyValue, notifyPermission, setChatNotify } from './chatNotify'
-import { aboutSocialOpen, networkExpertOpen, socialExpertOpen, type SettingsSectionId } from './state'
+import { aboutSocialOpen, dataDangerOpen, networkExpertOpen, socialExpertOpen, type SettingsSectionId } from './state'
 import { shortKey } from './format'
 import { formatBytes, storagePersisted, storageUsage } from '../core/durability'
 import { buildLabel } from '../core/build'
@@ -264,8 +264,7 @@ function backupRows(): SettingsRow[] {
 }
 
 /**
- * Settings → Data, last: how much this device holds (in a browser, also that the browser may clear it), and
- * `[ erase everything ]`: a fresh start with a new identity (user, 2026-12-19).
+ * Settings → Data: how much this device holds (in a browser, also that the browser may clear it). The danger zone follows.
  */
 function storageRows(): SettingsRow[] {
   const used = storageUsage.value
@@ -273,6 +272,48 @@ function storageRows(): SettingsRow[] {
   const parts = [used ? `${formatBytes(used.usage)} used` : 'unknown', mayClear ? 'the browser may clear it' : ''].filter(Boolean)
   return [
     { key: 'storage', section: 'data', label: 'Storage', kind: 'info', value: parts.join(' · '), tone: mayClear ? 'warn' : 'muted' },
+  ]
+}
+
+/**
+ * Settings → Data, at the very end: what deletes, folded shut as the "⚠ Danger zone" (user, 2026-12-19). Each asks first.
+ */
+function dangerRows(): SettingsRow[] {
+  const open = dataDangerOpen.value
+  const rows: SettingsRow[] = [
+    {
+      key: 'grp:data:danger',
+      section: 'data',
+      label: '⚠ Danger zone',
+      kind: 'action',
+      value: open ? '▾ hide' : '▸ clear and erase',
+      tone: 'warn',
+      group: 'danger',
+      activate: () => (dataDangerOpen.value = !dataDangerOpen.peek()),
+    },
+  ]
+  if (!open) return rows
+  const songs = songLog.value.length
+  const recent = history.value.length
+  rows.push(
+    {
+      key: 'songlog:clear',
+      section: 'data',
+      label: '[ clear song log ]',
+      kind: 'action',
+      value: songs ? `${songs} songs` : 'empty',
+      tone: 'muted',
+      activate: () => void confirmClearSongLog().then((ok) => ok && setStatus('song log cleared', 'ok')),
+    },
+    {
+      key: 'recent:clear',
+      section: 'data',
+      label: '[ clear Recent ]',
+      kind: 'action',
+      value: recent ? `${recent} Stations` : 'empty',
+      tone: 'muted',
+      activate: () => void confirmClearRecent().then((ok) => ok && setStatus('Recent cleared', 'ok')),
+    },
     {
       key: 'erase:all',
       section: 'data',
@@ -282,7 +323,8 @@ function storageRows(): SettingsRow[] {
       hint: 'start fresh, as someone new',
       activate: () => void confirmEraseEverything(),
     },
-  ]
+  )
+  return rows
 }
 
 export const RECENT_DAYS = [7, 30, 90, 0] as const
@@ -294,16 +336,6 @@ function recentRows(): SettingsRow[] {
   if (s.recentOn) {
     const step = (d: 1 | -1) => patch({ recentDays: stepChoice(RECENT_DAYS, settings.value.recentDays, d) })
     rows.push({ key: 'recentDays', section: 'data', label: 'Keep recent for', kind: 'choice', value: keepLabel(s.recentDays), tone: 'accent', adjust: step, activate: () => step(1) })
-    const n = history.value.length
-    rows.push({
-      key: 'recent:clear',
-      section: 'data',
-      label: '[ clear Recent ]',
-      kind: 'action',
-      value: n ? `${n} Stations` : 'empty',
-      tone: 'muted',
-      activate: () => void confirmClearRecent().then((ok) => ok && setStatus('Recent cleared', 'ok')),
-    })
   }
   return rows
 }
@@ -325,19 +357,6 @@ function songLogRows(): SettingsRow[] {
     // Forever keeps every song: then there is nothing for this switch to do.
     if (s.trackLogDays > 0) rows.push(toggle('data', 'keepLiked', 'Keep liked songs', 'liked songs stay past that time'))
   }
-  const n = songLog.value.length
-  rows.push({
-    key: 'songlog:clear',
-    section: 'data',
-    label: '[ clear song log ]',
-    kind: 'action',
-    value: n ? `${n} songs` : 'empty',
-    tone: 'muted',
-    hint: n ? 'asks first' : undefined,
-    activate: () => {
-      void confirmClearSongLog().then((ok) => ok && setStatus('song log cleared', 'ok'))
-    },
-  })
   return rows
 }
 
@@ -549,6 +568,7 @@ export function buildRows(): SettingsRow[] {
   rows.push(...songLogRows())
   rows.push(...recentRows())
   rows.push(...storageRows())
+  rows.push(...dangerRows())
 
   // The search guide: one text page (user, 2026-12-15), opened also from the search box.
   rows.push({ key: 'search:guide', section: 'search', label: 'How to search', kind: 'info', body: 'searchGuide' })

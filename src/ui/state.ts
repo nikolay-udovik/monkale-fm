@@ -74,3 +74,5 @@ export const aboutSocialOpen = signal(false)
 export const socialExpertOpen = signal(false)
 /** Settings → Appearance: the "don't touch" part (Radio Browser server, custom API URL) is folded shut until opened. */
 export const networkExpertOpen = signal(false)
+/** Settings → Data: the danger zone (clear the song log, clear Recent, erase everything) is folded open. */
+export const dataDangerOpen = signal(false)

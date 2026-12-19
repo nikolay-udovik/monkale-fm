@@ -34,6 +34,7 @@ import { libraryFilter, shownFilter } from './state'
 import { keepText, rowTime } from './SongsView'
 import { dispatchKey } from '../ui/keymap'
 import { sectionRows } from '../ui/settingsModel'
+import { dataDangerOpen } from '../ui/state'
 import { confirmRequest } from '../social/modals'
 
 const DAY = 86_400_000
@@ -339,10 +340,12 @@ describe('Settings → Data: Song log rows', () => {
     expect(settings.value.trackLog).toBe(false)
     expect(row('trackLogDays')).toBeUndefined()
     songLog.value = [entry(1, 'a', 'x')]
+    dataDangerOpen.value = true // the clears live in the danger zone
     row('songlog:clear')!.activate!()
     expect(confirmRequest.value?.body.join(' ')).toContain('the song kept on this device')
     confirmRequest.value!.resolve(true)
     await Promise.resolve()
     expect(songLog.value).toEqual([])
+    dataDangerOpen.value = false
   })
 })
