@@ -327,6 +327,21 @@ describe('Station page', () => {
     }
   })
 
+  it('on a phone an audio-only stream has no Visualizer page: nothing to draw, nothing made up', async () => {
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'opaque' }
+    setStageView('viz')
+    viewport.value = { w: 390, h: 844, coarse: true }
+    try {
+      const r = mount(<StationView />)
+      expect([...r.querySelectorAll('.pp-pager > .pp-page')].map((p) => p.getAttribute('aria-label'))).toEqual(['Cover', 'Station'])
+      expect(r.querySelectorAll('.pp-dots button')).toHaveLength(2)
+    } finally {
+      setStageView('cover')
+      viewport.value = { w: 1280, h: 800, coarse: false }
+      await tick()
+    }
+  })
+
   it('a toggles the favorite of what is shown', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
     mount(<StationView />)

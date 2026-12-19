@@ -1,6 +1,6 @@
 // The player bar's mini spectrum: a few cell-wide bars on a tiny canvas, quantised to the text cell grid.
-// Live (access `cors`): the real analyser, resampled to `cols` bars. Generic (opaque stream, no audio data): 4 bars on a fixed pseudo-random
-// pattern that does not depend on the sound. Frozen (paused): the last levels, in the muted colour, drawn once.
+// The real analyser, resampled to `cols` bars; drawn only for a stream with audio data (access `cors`): an audio-only stream
+// gets a plain word instead, never made-up bars (PbarLive). Frozen (paused): flat bars, in the muted colour, drawn once.
 // Colours are Theme tokens, flat: accent2 for low bars, warn for mid, error for peaks. Nothing is allocated per frame:
 // typed arrays and colour strings are made in the constructor or when the Theme changes.
 import { getAnalyser } from '../audio'
@@ -8,8 +8,6 @@ import { palette } from '../core/store'
 import type { Palette } from '../core/types'
 import { analysis, BANDS, resample } from './analysis'
 import type { Job } from './scheduler'
-
-export type PbarMode = 'live' | 'generic'
 
 /** The bars redraw at 20 fps (a frozen canvas at 2, and then only to notice a Theme change). */
 export const PBAR_FPS = 20
@@ -21,22 +19,6 @@ export const LIVE_COLS = 16
 /** On the phone the strip gets its own row: 12 cells, 1 row tall. */
 export const PHONE_COLS = 12
 export const PHONE_ROWS = 1
-/** The generic indicator: 4 bars, one blank cell between them. */
-export const GENERIC_BARS = 4
-export const GENERIC_COLS = GENERIC_BARS * 2 - 1
-export const GENERIC_STEP_MS = 140
-export const GENERIC_TITLE = 'playing · this stream gives no audio data'
-
-/** Heights 1..16 (sixteenths of the bar box): a fixed pattern, not data. Each bar reads it at its own offset. */
-const PATTERN = Uint8Array.from([5, 11, 8, 14, 4, 16, 9, 6, 13, 3, 10, 15, 7, 12, 2, 9])
-
-/** Units (eighths of a row) of generic bar `bar` at animation `step`, for a box `rows` rows tall. At least 1. */
-export function genericUnits(bar: number, step: number, rows: number): number {
-  const p = PATTERN[(step + bar * 5) % PATTERN.length]
-  const u = (p * rows * EIGHTHS) >> 4
-  return u < 1 ? 1 : u
-}
-
 /** Colour class of a bar: 0 low (accent2), 1 mid (warn), 2 high (error). */
 export function levelClass(units: number, total: number): 0 | 1 | 2 {
   if (units * 10 < total * 5) return 0
@@ -45,8 +27,6 @@ export function levelClass(units: number, total: number): 0 | 1 | 2 {
 }
 
 export interface PbarSource {
-  /** What to draw. Read each frame. */
-  mode(): PbarMode
   /** Paused: hold the last levels, muted. Read each frame. */
   frozen(): boolean
 }
@@ -69,8 +49,6 @@ export class PbarBars implements Job {
   private gap = 1
   private gen = 1
   private frozenGen = 0
-  /** The last frame was the generic indicator: one flat colour, so it does not look like data. */
-  private flat = false
   private palSrc: Palette | null = null
   private c0 = ''
   private c1 = ''
@@ -122,9 +100,7 @@ export class PbarBars implements Job {
       return
     }
     this.frozenGen = 0
-    this.flat = this.src.mode() === 'generic'
-    if (this.flat) this.fillGeneric(now)
-    else this.fillLive(now)
+    this.fillLive(now)
     this.paint(false)
   }
 
@@ -154,15 +130,6 @@ export class PbarBars implements Job {
     }
   }
 
-  private fillGeneric(now: number): void {
-    this.lv.fill(0)
-    const step = Math.floor(now / GENERIC_STEP_MS)
-    for (let b = 0; b < GENERIC_BARS; b++) {
-      const c = b * 2
-      if (c < this.cols) this.lv[c] = genericUnits(b, step, this.rows)
-    }
-  }
-
   private paint(frozen: boolean): void {
     const g = this.g
     g.setTransform(1, 0, 0, 1, 0, 0)
@@ -170,13 +137,13 @@ export class PbarBars implements Job {
     const total = this.rows * EIGHTHS
     const bw = Math.max(1, this.cw - this.gap)
     const base = this.oy + this.rows * this.ch
-    const passes = frozen || this.flat ? 1 : 3
+    const passes = frozen ? 1 : 3
     for (let k = 0; k < passes; k++) {
       g.fillStyle = frozen ? this.cMuted : k === 0 ? this.c0 : k === 1 ? this.c1 : this.c2
       g.beginPath()
       for (let i = 0; i < this.cols; i++) {
         const u = this.lv[i]
-        if (u === 0 || (!frozen && !this.flat && levelClass(u, total) !== k)) continue
+        if (u === 0 || (!frozen && levelClass(u, total) !== k)) continue
         const h = Math.max(1, Math.round((u * this.ch) / EIGHTHS))
         g.rect(this.ox + i * this.cw, base - h, bw, h)
       }

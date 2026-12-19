@@ -229,6 +229,7 @@ export class Painter implements Job {
     g.imageSmoothingEnabled = false
 
     if (this.opts.what.kind === 'vu') {
+      if (!live && nowPlaying.value.access === 'opaque') return // audio only: no level to show, and none made up
       analysis.update(analyser, now)
       if (!this.renderer) this.renderer = new VuRenderer()
       this.renderer.draw(this.frameDefaults(now, dt, analysis))
@@ -326,22 +327,11 @@ export class Painter implements Job {
     return v
   }
 
-  /** Sleeping spectrum at low alpha plus the hint, at 8 fps. */
+  /** The hint over a sleeping spectrum at low alpha (no spectrum on an audio-only stream), at 8 fps. */
   private drawIdle(now: number, dt: number): void {
     const g = this.g
-    const a = this.idle
-    const t = now / 1000
-    for (let i = 0; i < BANDS; i++) {
-      const v = 0.05 + 0.045 * (1 + Math.sin(i * 0.23 + t * 1.6) * Math.sin(i * 0.071 - t * 0.9))
-      a.bands[i] = v
-      a.peaks[i] = v
-    }
-    if (!this.idleRenderer) this.idleRenderer = this.opts.mini ? new MiniBarsRenderer() : new SpectrumRenderer()
-    const f = this.frameDefaults(now, dt, a)
-    f.pulse = 0
-    g.globalAlpha = 0.45
-    this.idleRenderer.draw(f)
-    g.globalAlpha = 1
+    // Audio only: the stream plays but gives no audio data, so no bars at all, only the note (a made-up wave looks like data).
+    if (nowPlaying.value.access !== 'opaque') this.drawIdleBars(now, dt)
     if (!this.opts.hint) return
 
     const np = nowPlaying.value
@@ -367,5 +357,23 @@ export class Painter implements Job {
     g.fillText(text, cx, cy)
     g.textAlign = 'start'
     g.textBaseline = 'alphabetic'
+  }
+
+  /** Nothing playing yet: a faint, slow wave behind the hint, so the box is not blank. Never on an audio-only stream. */
+  private drawIdleBars(now: number, dt: number): void {
+    const g = this.g
+    const a = this.idle
+    const t = now / 1000
+    for (let i = 0; i < BANDS; i++) {
+      const v = 0.05 + 0.045 * (1 + Math.sin(i * 0.23 + t * 1.6) * Math.sin(i * 0.071 - t * 0.9))
+      a.bands[i] = v
+      a.peaks[i] = v
+    }
+    if (!this.idleRenderer) this.idleRenderer = this.opts.mini ? new MiniBarsRenderer() : new SpectrumRenderer()
+    const f = this.frameDefaults(now, dt, a)
+    f.pulse = 0
+    g.globalAlpha = 0.45
+    this.idleRenderer.draw(f)
+    g.globalAlpha = 1
   }
 }

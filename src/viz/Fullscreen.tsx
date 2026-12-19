@@ -309,6 +309,8 @@ export function VizFullscreen() {
   const mode = settings.value.vizMode
   const panel = mode === PANEL_ID
   const side = fsSide.value
+  // Audio only: no waveform and no level to show, so the side column leaves those boxes out (nothing made up).
+  const audioOnly = nowPlaying.value.access === 'opaque'
   return (
     <div class={`viz-fs${side ? '' : ' is-solo'}`} role="dialog" aria-label="Full-screen Visualizer">
       <WallpaperLayer />
@@ -339,12 +341,12 @@ export function VizFullscreen() {
         <div class={`viz-fs__side${chatPanelsOn.value ? ' has-room' : ''}`}>
           <NowPlayingCard />
           {/* A show mode in the big box: the side adds the waveform and the level, so the column reads like the Panel. */}
-          {!panel && mode !== WAVE_MODE && (
+          {!panel && !audioOnly && mode !== WAVE_MODE && (
             <Box title="Waveform">
               <VizCanvas class="viz-fs__wave" mode={WAVE_MODE} mini hint={false} />
             </Box>
           )}
-          {!panel && (
+          {!panel && !audioOnly && (
             <Box title="Level" right="RMS / peak">
               <VuCanvas />
             </Box>

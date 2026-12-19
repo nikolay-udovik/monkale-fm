@@ -394,7 +394,9 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
   const chat = chatPanelsOn.value
   // iPhone: plain audio only (no Visualizer page, EQ, Recording or volume slider; src/audio/plain.ts).
   const plain = plainAudio.value
-  const STAGES = stagesFor(chat, plain)
+  // No Visualizer page without audio data: plain audio (iPhone), or an audio-only stream (nothing to draw, nothing made up).
+  const noViz = plain || np.access === 'opaque'
+  const STAGES = stagesFor(chat, noViz)
   const at = props.preview ? 0 : Math.max(0, STAGES.indexOf(stageView.value))
   useEffect(phoneVizDefault, [])
   const flag = flagEmoji(st.countrycode)
@@ -472,7 +474,7 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
               </div>
             )}
           </section>
-          {!plain && (
+          {!noViz && (
           <section class="pp-page pp-page--viz" aria-label="Visualizer">
             {/* A console box with a small title, the picture on the page's own background; a tap inside shows the next one.
                 Drawn only while it is the page in view, or while a swipe passes over it. */}

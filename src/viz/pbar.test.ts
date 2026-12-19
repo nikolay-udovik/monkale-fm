@@ -4,7 +4,7 @@ let analyser: unknown = null
 vi.mock('../audio', () => ({ getAnalyser: () => analyser }))
 
 import { palette } from '../core/store'
-import { EIGHTHS, GENERIC_BARS, GENERIC_COLS, LIVE_COLS, PBAR_FPS, PbarBars, genericUnits, levelClass, type PbarMode } from './pbar'
+import { LIVE_COLS, PBAR_FPS, PbarBars, levelClass } from './pbar'
 
 function fakeAnalyser(level: number): unknown {
   return {
@@ -59,9 +59,9 @@ function fakeCanvas(): { canvas: HTMLCanvasElement; calls: Calls } {
   return { canvas, calls }
 }
 
-function make(mode: PbarMode, frozen: { v: boolean }, cols = LIVE_COLS) {
+function make(frozen: { v: boolean }, cols = LIVE_COLS) {
   const { canvas, calls } = fakeCanvas()
-  const job = new PbarBars(canvas, cols, { mode: () => mode, frozen: () => frozen.v })
+  const job = new PbarBars(canvas, cols, { frozen: () => frozen.v })
   job.resize(cols * 8, 32, 1) // 8 px cells, 2 rows of 16
   return { job, calls }
 }
@@ -74,26 +74,12 @@ describe('pbar levels', () => {
   it('colour class follows the ramp accent2 -> warn -> error', () => {
     expect([levelClass(1, 16), levelClass(7, 16), levelClass(8, 16), levelClass(12, 16), levelClass(13, 16), levelClass(16, 16)]).toEqual([0, 0, 1, 1, 2, 2])
   })
-
-  it('generic heights are a fixed pattern: same step, same heights; never 0, never above the box', () => {
-    for (let step = 0; step < 40; step++) {
-      for (let b = 0; b < GENERIC_BARS; b++) {
-        const u = genericUnits(b, step, 2)
-        expect(u).toBeGreaterThanOrEqual(1)
-        expect(u).toBeLessThanOrEqual(2 * EIGHTHS)
-        expect(genericUnits(b, step, 2)).toBe(u)
-      }
-    }
-    const seen = new Set<number>()
-    for (let step = 0; step < 16; step++) seen.add(genericUnits(0, step, 2))
-    expect(seen.size).toBeGreaterThan(5) // it bounces
-  })
 })
 
 describe('PbarBars paint', () => {
   it('live: bars on cell columns, whole-eighth heights, flat colours', () => {
     analyser = fakeAnalyser(-45)
-    const { job, calls } = make('live', { v: false })
+    const { job, calls } = make({ v: false })
     job.draw(1000, 0.05)
     expect(calls.rects.length).toBe(LIVE_COLS)
     for (const [x, y, w, h] of calls.rects) {
@@ -108,23 +94,15 @@ describe('PbarBars paint', () => {
   it('uses the Theme tokens: accent2, warn and error', () => {
     analyser = fakeAnalyser(-35)
     const p = palette.value
-    const { job, calls } = make('live', { v: false })
+    const { job, calls } = make({ v: false })
     job.draw(1000, 0.05)
     expect(calls.styles).toEqual([p.accent2, p.warn, p.error])
-  })
-
-  it('generic: 4 bars with a blank cell between, one flat colour', () => {
-    const { job, calls } = make('generic', { v: false }, GENERIC_COLS)
-    job.draw(500, 0.05)
-    expect(calls.rects.length).toBe(GENERIC_BARS)
-    expect(calls.rects.map((r) => r[0] / 8)).toEqual([0, 2, 4, 6])
-    expect(calls.styles).toEqual([palette.value.accent2])
   })
 
   it('frozen: paints once in the muted colour, then nothing until the Theme or size changes', () => {
     analyser = fakeAnalyser(-45)
     const frozen = { v: false }
-    const { job, calls } = make('live', frozen)
+    const { job, calls } = make(frozen)
     job.draw(1000, 0.05)
     const before = calls.clears
     frozen.v = true
@@ -144,7 +122,7 @@ describe('PbarBars paint', () => {
   it('allocates nothing per frame: no typed arrays, gradients or image data, and no new colour strings', () => {
     analyser = fakeAnalyser(-40)
     const frozen = { v: false }
-    const { job, calls } = make('live', frozen)
+    const { job, calls } = make(frozen)
     job.draw(1000, 0.05) // warm up (first frame fills the analysis buffers)
     const made: string[] = []
     const g = globalThis as unknown as Record<string, unknown>
