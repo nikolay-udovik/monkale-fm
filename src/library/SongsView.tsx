@@ -11,7 +11,7 @@ import { touch as touchUi } from '../ui/mobile'
 import { viewRows } from '../ui/state'
 import { dayKey, pad2 } from '../core/util'
 import { likeGlyph } from '../ui/glyphs'
-import { clearArmed, exportSongs, requestClearSongLog, songLog, songLine, songText, songTime, toggleLike, type SongEntry } from './songlog'
+import { confirmClearSongLog, exportSongs, songLog, songLine, songText, songTime, toggleLike, type SongEntry } from './songlog'
 import { librarySongs, likedOnly } from './state'
 
 /** Touch rows: tall enough for a finger. */
@@ -55,16 +55,16 @@ export function likeSong(e: SongEntry): void {
 }
 
 function onClear(): void {
-  if (requestClearSongLog()) {
+  void confirmClearSongLog().then((ok) => {
+    if (!ok) return
     setCursor('library', 0)
     setStatus('song log cleared', 'ok')
-  } else setStatus('press clear again to empty the song log', 'warn')
+  })
 }
 
 /** The line over the Songs list: what it is, and `[ ♥ show liked only ] [ export CSV ] [ export text ] [ clear ]`. */
 export function SongsBar() {
   const days = settings.value.trackLogDays
-  const armed = clearArmed.value
   const liked = likedOnly.value
   const empty = (liked ? songLog.value.filter((e) => e.liked) : songLog.value).length === 0
   // Touch: a short line, then the four buttons as an even row of finger-sized cells (no [ ] brackets).
@@ -88,8 +88,8 @@ export function SongsBar() {
         <button class="lib__backup-btn tone-accent" disabled={empty} onClick={() => onExport('txt')} title={`download one 'Artist - Title' per line${liked ? ', liked songs only' : ''}`}>
           {label('export text', '⇩ text')}
         </button>{' '}
-        <button class={`lib__backup-btn ${armed ? 'tone-warn' : 'tone-muted'}`} disabled={empty && !armed} onClick={onClear} title="empty the song log on this device">
-          {armed ? label('sure? clear', 'sure?') : label('clear', 'clear')}
+        <button class="lib__backup-btn tone-muted" disabled={songLog.value.length === 0} onClick={onClear} title="empty the song log on this device (asks first)">
+          {label('clear', 'clear')}
         </button>
       </div>
     </div>

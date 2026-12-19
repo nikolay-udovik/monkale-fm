@@ -58,6 +58,8 @@ export const DEFAULT_SETTINGS: Settings = {
   trackLog: true,
   trackLogDays: 30,
   keepLiked: true,
+  recentOn: true,
+  recentDays: 30,
   coverShows: 'song',
 }
 

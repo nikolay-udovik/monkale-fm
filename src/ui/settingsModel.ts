@@ -23,12 +23,14 @@ import { VIZ_IDS } from '../viz/modes'
 import { chatNotifyValue, notifyPermission, setChatNotify } from './chatNotify'
 import { aboutSocialOpen, networkExpertOpen, socialExpertOpen, type SettingsSectionId } from './state'
 import { shortKey } from './format'
-import { formatBytes, refreshStorage, requestPersistence, storagePersisted, storageUsage } from '../core/durability'
+import { formatBytes, storagePersisted, storageUsage } from '../core/durability'
 import { buildLabel } from '../core/build'
 import { copyBuild } from './actions'
 import { wallpaperSettingRows } from './wallpaper'
 import { INSTALL_IOS_TEXT, INSTALL_TEXT, currentInstallMode, promptInstall } from './install'
-import { clearArmed, requestClearSongLog, songLog } from '../library'
+import { confirmClearSongLog, songLog } from '../library'
+import { confirmClearCache } from '../data/cache'
+import { shell } from '../core/shell'
 export type RowKind = 'toggle' | 'choice' | 'radio' | 'action' | 'text' | 'info'
 
 export interface SettingsRow {
@@ -250,40 +252,47 @@ function idleStationRow(): SettingsRow {
   }
 }
 
-/** Settings → Data: is the browser keeping this data, a button to ask again, the last backup, and the backup reminder. */
+/** Settings → Data: the last backup and the backup reminder. */
+function backupRows(): SettingsRow[] {
+  const last = lastBackupAt.value
+  return [
+    { key: 'backup:last', section: 'data', label: 'Last backup', kind: 'info', value: last ? new Date(last).toISOString().slice(0, 10) : 'never', tone: last ? 'accent2' : 'muted' },
+    toggle('data', 'backupReminder', 'Backup reminder', '10+ Favorites and no backup for 30 days'),
+  ]
+}
+
+/**
+ * Settings → Data, last: how much this device holds (in a browser, also that the browser may clear it), and `[ clear cache ]`,
+ * which asks first. The old `[ keep permanently ]` is gone (user, 2026-12-19: it read as nothing).
+ */
 function storageRows(): SettingsRow[] {
-  const persisted = storagePersisted.value
   const used = storageUsage.value
-  const usedText = used ? ` · ${formatBytes(used.usage)} used` : ''
-  const rows: SettingsRow[] = [
+  const mayClear = !shell && storagePersisted.value === false
+  const parts = [used ? `${formatBytes(used.usage)} used` : 'unknown', mayClear ? 'the browser may clear it' : ''].filter(Boolean)
+  return [
+    { key: 'storage', section: 'data', label: 'Storage', kind: 'info', value: parts.join(' · '), tone: mayClear ? 'warn' : 'muted' },
     {
-      key: 'storage',
+      key: 'cache:clear',
       section: 'data',
-      label: 'Storage',
-      kind: 'info',
-      value: persisted === true ? `permanent${usedText}` : persisted === false ? `may be cleared by the browser${usedText}` : `unknown${usedText}`,
-      tone: persisted === true ? 'accent2' : persisted === false ? 'warn' : 'muted',
+      label: '[ clear cache ]',
+      kind: 'action',
+      tone: 'muted',
+      hint: 'covers, search words, offline copy; asks first',
+      activate: () => void confirmClearCache(),
     },
   ]
-  if (persisted !== true) {
-    rows.push({
-      key: 'storage:keep',
-      section: 'data',
-      label: '[ keep permanently ]',
-      kind: 'action',
-      tone: 'accent',
-      hint: 'asks the browser not to clear your data',
-      activate: () => {
-        void requestPersistence().then(async (ok) => {
-          await refreshStorage()
-          setStatus(ok ? 'storage is permanent now' : 'the browser did not make the storage permanent', ok ? 'ok' : 'warn')
-        })
-      },
-    })
+}
+
+export const RECENT_DAYS = [7, 30, 90, 0] as const
+
+/** Settings → Data: Recent Stations (on by default) and, while on, how long a Station stays after it last played. */
+function recentRows(): SettingsRow[] {
+  const s = settings.value
+  const rows: SettingsRow[] = [toggle('data', 'recentOn', 'Recent Stations', 'remembers what you played; off forgets it')]
+  if (s.recentOn) {
+    const step = (d: 1 | -1) => patch({ recentDays: stepChoice(RECENT_DAYS, settings.value.recentDays, d) })
+    rows.push({ key: 'recentDays', section: 'data', label: 'Keep recent for', kind: 'choice', value: keepLabel(s.recentDays), tone: 'accent', adjust: step, activate: () => step(1) })
   }
-  const last = lastBackupAt.value
-  rows.push({ key: 'backup:last', section: 'data', label: 'Last backup', kind: 'info', value: last ? new Date(last).toISOString().slice(0, 10) : 'never', tone: last ? 'accent2' : 'muted' })
-  rows.push(toggle('data', 'backupReminder', 'Backup reminder', '10+ Favorites and no backup for 30 days'))
   return rows
 }
 
@@ -294,7 +303,7 @@ export function keepLabel(days: number): string {
   return days === 0 ? 'forever' : `${days} days`
 }
 
-/** Settings → Data: the Song log switch, how long it keeps songs and whether liked ones stay (while on), and a clear that asks twice. Off keeps the log. */
+/** Settings → Data: the Song log switch, how long it keeps songs and whether liked ones stay (while on), and a clear that asks first. Off keeps the log. */
 function songLogRows(): SettingsRow[] {
   const s = settings.value
   const rows: SettingsRow[] = [toggle('data', 'trackLog', 'Song log', 'keeps the songs you hear, on this device')]
@@ -304,18 +313,17 @@ function songLogRows(): SettingsRow[] {
     // Forever keeps every song: then there is nothing for this switch to do.
     if (s.trackLogDays > 0) rows.push(toggle('data', 'keepLiked', 'Keep liked songs', 'liked songs stay past that time'))
   }
-  const armed = clearArmed.value
   const n = songLog.value.length
   rows.push({
     key: 'songlog:clear',
     section: 'data',
-    label: armed ? '[ sure? clear song log ]' : '[ clear song log ]',
+    label: '[ clear song log ]',
     kind: 'action',
     value: n ? `${n} songs` : 'empty',
-    tone: armed ? 'warn' : 'muted',
-    hint: armed ? 'press again to clear' : undefined,
+    tone: 'muted',
+    hint: n ? 'asks first' : undefined,
     activate: () => {
-      if (requestClearSongLog()) setStatus('song log cleared', 'ok')
+      void confirmClearSongLog().then((ok) => ok && setStatus('song log cleared', 'ok'))
     },
   })
   return rows
@@ -525,8 +533,10 @@ export function buildRows(): SettingsRow[] {
   rows.push({ key: 'export:link', section: 'data', label: 'Copy share link', kind: 'action', activate: () => openExport('link') })
   rows.push({ key: 'export:qr', section: 'data', label: 'Show QR code', kind: 'action', activate: () => openExport('qr') })
   rows.push({ key: 'import', section: 'data', label: 'Import a backup', kind: 'action', hint: 'or drop a file anywhere', activate: () => openImport() })
-  rows.push(...storageRows())
+  rows.push(...backupRows())
   rows.push(...songLogRows())
+  rows.push(...recentRows())
+  rows.push(...storageRows())
 
   // The search guide: one text page (user, 2026-12-15), opened also from the search box.
   rows.push({ key: 'search:guide', section: 'search', label: 'How to search', kind: 'info', body: 'searchGuide' })

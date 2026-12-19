@@ -14,14 +14,14 @@ export const LIBRARY_FILTERS: readonly { id: LibraryFilter; glyph: string; label
   { id: 'tracks', glyph: '♪', label: 'Songs' },
 ]
 
-/** The filters shown now: Songs only while the Song log is on. */
-export function libraryFilters(trackLog = settings.value.trackLog): typeof LIBRARY_FILTERS {
-  return trackLog ? LIBRARY_FILTERS : LIBRARY_FILTERS.filter((f) => f.id !== 'tracks')
+/** The filters shown now: Recent only while Recent Stations is on, Songs only while the Song log is on. */
+export function libraryFilters(trackLog = settings.value.trackLog, recentOn = settings.value.recentOn): typeof LIBRARY_FILTERS {
+  return LIBRARY_FILTERS.filter((f) => (f.id !== 'tracks' || trackLog) && (f.id !== 'recent' || recentOn))
 }
 
 /** Next or previous filter among those shown, wrapping. */
-export function stepFilter(cur: LibraryFilter, dir: 1 | -1, trackLog = settings.peek().trackLog): LibraryFilter {
-  const list = libraryFilters(trackLog)
+export function stepFilter(cur: LibraryFilter, dir: 1 | -1, trackLog = settings.peek().trackLog, recentOn = settings.peek().recentOn): LibraryFilter {
+  const list = libraryFilters(trackLog, recentOn)
   const i = Math.max(0, list.findIndex((f) => f.id === cur))
   return list[(i + dir + list.length) % list.length]!.id
 }
@@ -38,13 +38,18 @@ export function defaultPage(nFavorites: number, nHistory: number): 'library' | '
 
 export const libraryFilter = signal<LibraryFilter>('favorites')
 
-/** The filter in effect: Songs falls back to Favorites while the Song log is off. */
-export const shownFilter = computed<LibraryFilter>(() => (libraryFilter.value === 'tracks' && !settings.value.trackLog ? 'favorites' : libraryFilter.value))
+/** A filter whose switch is off (Songs: the Song log; Recent: Recent Stations). */
+function filterOff(f: LibraryFilter, s: { trackLog: boolean; recentOn: boolean }): boolean {
+  return (f === 'tracks' && !s.trackLog) || (f === 'recent' && !s.recentOn)
+}
 
-/** Turning the Song log off while Songs is open goes back to Favorites. */
+/** The filter in effect: a tab that is switched off falls back to Favorites. */
+export const shownFilter = computed<LibraryFilter>(() => (filterOff(libraryFilter.value, settings.value) ? 'favorites' : libraryFilter.value))
+
+/** Turning the Song log (or Recent Stations) off while its tab is open goes back to Favorites. */
 export function watchSongsTab(): () => void {
   return effect(() => {
-    if (!settings.value.trackLog && libraryFilter.peek() === 'tracks') libraryFilter.value = 'favorites'
+    if (filterOff(libraryFilter.peek(), settings.value)) libraryFilter.value = 'favorites'
   })
 }
 

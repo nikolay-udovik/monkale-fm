@@ -8,8 +8,9 @@ import type { NowPlaying, Settings } from '../core/types'
 import { readJSON, writeJSON } from '../core/persist'
 import { kv } from '../core/storage'
 import { textField } from '../core/sanitize'
-import { dayKey, downloadBlob, pad2 } from '../core/util'
+import { cleanStreamTitle, dayKey, downloadBlob, pad2, parseArtistTitle } from '../core/util'
 import { log } from '../core/log'
+import { askConfirm } from '../social/modals'
 
 export const SONGLOG_KEY = 'mr:v1:songlog'
 /** Entries kept at most, newest first. */
@@ -35,9 +36,6 @@ export interface SongEntry {
 
 /** The log, newest first. */
 export const songLog = signal<SongEntry[]>([])
-
-/** True for a moment after the first `[ clear ]`: the second press clears. */
-export const clearArmed = signal(false)
 
 const fold = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -129,11 +127,44 @@ function setLog(next: SongEntry[]): void {
 
 /** Read the stored log and drop what is older than the setting allows. */
 export function loadSongLog(now = Date.now()): void {
-  const stored = sanitizeSongs(readJSON<unknown>(SONGLOG_KEY, []))
+  const read = sanitizeSongs(readJSON<unknown>(SONGLOG_KEY, []))
+  const stored = repairSongs(read)
   const s = settings.peek()
   const kept = pruneSongs(stored, s.trackLogDays, now, s.keepLiked)
   songLog.value = kept
-  if (kept.length !== stored.length) save(kept)
+  if (kept.length !== read.length || stored !== read) save(kept)
+}
+
+/**
+ * Lines logged before a title format was understood, made right (user, 2026-12-19: one Radio Monte Carlo song logged 4
+ * times, 46 lines in 10 minutes): a packed title cleaned (cleanStreamTitle) and split, then each Station's repeats folded
+ * together as addSong would have; a liked repeat keeps the like. The same array when nothing changes. Pure.
+ */
+export function repairSongs(list: readonly SongEntry[]): SongEntry[] {
+  let changed = false
+  let out: SongEntry[] = []
+  for (let i = list.length - 1; i >= 0; i--) {
+    let e = list[i]!
+    const clean = cleanStreamTitle(e.title)
+    if (clean !== e.title) {
+      const p = parseArtistTitle(clean)
+      e = { ...e, title: clean, ...(p ? { artist: p.artist, track: p.track } : {}) }
+      changed = true
+    }
+    const next = addSong(out, e)
+    if (next === out || next.length === out.length) {
+      changed = true
+      const j = next.findIndex((x) => x.uuid === e.uuid)
+      if (e.liked && j >= 0 && !next[j]!.liked) {
+        const copy = next.slice()
+        copy[j] = { ...next[j]!, liked: true }
+        out = copy
+        continue
+      }
+    }
+    out = next
+  }
+  return changed ? out : (list as SongEntry[])
 }
 
 /** Log the song nowPlaying holds (if any, and if the log is on). Returns true when a line was added or filled in. */
@@ -237,21 +268,17 @@ export function clearSongLog(): void {
   }
 }
 
-let armTimer: ReturnType<typeof setTimeout> | undefined
-/** How long the first `[ clear ]` waits for the second. */
-export const CLEAR_ARM_MS = 4000
-
-/** `[ clear ]` asks twice (no browser dialog): the first press arms, a second within CLEAR_ARM_MS clears. True when cleared. */
-export function requestClearSongLog(): boolean {
-  clearTimeout(armTimer)
-  if (clearArmed.peek()) {
-    clearArmed.value = false
-    clearSongLog()
-    return true
-  }
-  clearArmed.value = true
-  armTimer = setTimeout(() => (clearArmed.value = false), CLEAR_ARM_MS)
-  return false
+/** `[ clear ]` and Settings → Data → `[ clear song log ]`: ask in a dialog, then empty the log. True when cleared. */
+export async function confirmClearSongLog(): Promise<boolean> {
+  const n = songLog.peek().length
+  if (n === 0) return false
+  const ok = await askConfirm({
+    title: 'Clear the song log?',
+    body: [`This deletes the ${n === 1 ? 'song' : `${n} songs`} kept on this device, liked ones too. It cannot be undone.`],
+    yes: 'Clear',
+  })
+  if (ok) clearSongLog()
+  return ok
 }
 
 // ---------- export ----------

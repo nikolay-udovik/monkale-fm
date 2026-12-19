@@ -17,23 +17,20 @@ const fav = (i: number) => ({ station: { uuid: `u${i}`, name: `S${i}`, url: `htt
 describe('Settings → Data: the storage line', () => {
   afterEach(() => resetDurability())
   const row = (k: string) => sectionRows('data').find((r) => r.key === k)
-  it('permanent: green, no button', () => {
+  it('says how much is used; no [ keep permanently ] button (user, 2026-12-19: it read as nothing)', () => {
     storagePersisted.value = true
-    expect(row('storage')).toMatchObject({ label: 'Storage', value: 'permanent', tone: 'accent2' })
+    storageUsage.value = { usage: 2_500_000, quota: 1e9 }
+    expect(row('storage')).toMatchObject({ label: 'Storage', value: '2.5 MB used', tone: 'muted' })
     expect(row('storage:keep')).toBeUndefined()
   })
-  it('may be cleared: warn colour, and the [ keep permanently ] button asks again', async () => {
+  it('in a browser that may clear it, says so in the warn colour', () => {
     storagePersisted.value = false
     storageUsage.value = { usage: 2_500_000, quota: 1e9 }
-    expect(row('storage')).toMatchObject({ value: 'may be cleared by the browser · 2.5 MB used', tone: 'warn' })
-    const persist = vi.fn(() => Promise.resolve(true))
-    Object.defineProperty(navigator, 'storage', { value: { persist, persisted: () => Promise.resolve(true) }, configurable: true })
-    expect(row('storage:keep')!.label).toBe('[ keep permanently ]')
-    row('storage:keep')!.activate!()
-    await vi.waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
-    await vi.waitFor(() => expect(row('storage')!.value).toBe('permanent · 2.5 MB used'))
-    expect(row('storage:keep')).toBeUndefined()
-    delete (navigator as unknown as { storage?: unknown }).storage
+    expect(row('storage')).toMatchObject({ value: '2.5 MB used · the browser may clear it', tone: 'warn' })
+  })
+  it('storage and [ clear cache ] come last in Data', () => {
+    const keys = sectionRows('data').map((r) => r.key)
+    expect(keys.slice(-2)).toEqual(['storage', 'cache:clear'])
   })
   it('has no one-address note (About says it), and has a backup reminder switch (default on)', () => {
     expect(row('storage:note')).toBeUndefined()
