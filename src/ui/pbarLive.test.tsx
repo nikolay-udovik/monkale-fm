@@ -3,8 +3,8 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { DEFAULT_SETTINGS, IDLE_NOW_PLAYING, cover, nowPlaying, settings } from '../core/store'
 import type { NowPlaying, Station } from '../core/types'
-import { GENERIC_TITLE } from '../viz/pbar'
 import { PlayerBar } from './PlayerBar'
+import { AUDIO_ONLY_TITLE } from './PbarLive'
 import { SPINNER, reducedMotion } from './pbarMotion'
 
 const st = (): Station => ({ uuid: 'u1', name: 'Radio Paradise', url: 'https://r.example/live', tags: [] }) as unknown as Station
@@ -40,16 +40,17 @@ describe('player bar: indicator per state', () => {
     mount()
     expect(live()?.querySelector('canvas.mr-pbar__bars')).not.toBeNull()
     expect(live()?.title).toBe('live spectrum')
-    expect(live()?.classList.contains('is-generic')).toBe(false)
+    expect(live()?.classList.contains('is-audio-only')).toBe(false)
   })
 
-  it('playing opaque: the generic indicator says it is not data', () => {
+  it('playing audio only: no bars at all (nothing made up), a plain word that says why', () => {
     set({ access: 'opaque' })
     mount()
-    expect(live()?.querySelector('canvas')).not.toBeNull()
-    expect(live()?.title).toBe(GENERIC_TITLE)
+    expect(live()?.querySelector('canvas')).toBeNull()
+    expect(live()?.querySelector('.mr-pbar__word')?.textContent).toBe('▶ playing')
+    expect(live()?.title).toBe(AUDIO_ONLY_TITLE)
     expect(live()?.title).toContain('no audio data')
-    expect(live()?.classList.contains('is-generic')).toBe(true)
+    expect(live()?.classList.contains('is-audio-only')).toBe(true)
   })
 
   it('paused: still the bars, marked paused (muted); not the spinner', () => {

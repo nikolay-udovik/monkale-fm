@@ -44,9 +44,9 @@ export const STAGE_KEY = 'mr:v1:station-stage'
 export const ALL_STAGES = ['cover', 'viz', 'chat', 'info'] as const
 export type StageView = (typeof ALL_STAGES)[number]
 
-/** The pages shown: the chat page only with chat panels on; no Visualizer page on iPhone (`plain`: plain audio only). */
-export function stagesFor(chat: boolean, plain = false): readonly StageView[] {
-  return ALL_STAGES.filter((s) => (s !== 'chat' || chat) && (s !== 'viz' || !plain))
+/** The pages shown: the chat page only with chat panels on; no Visualizer page without audio data (`noViz`: iPhone's plain audio, or an audio-only stream). */
+export function stagesFor(chat: boolean, noViz = false): readonly StageView[] {
+  return ALL_STAGES.filter((s) => (s !== 'chat' || chat) && (s !== 'viz' || !noViz))
 }
 
 function loadStage(): StageView {

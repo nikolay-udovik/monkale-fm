@@ -1,11 +1,11 @@
-// What moves in the player bar while a Station plays: the mini spectrum (or the generic indicator on an opaque stream),
-// the cell spinner while tuning, the elapsed time, and the title marquee. Terminal style: stepped cells, Theme colours.
+// What moves in the player bar while a Station plays: the mini spectrum (an audio-only stream, with no audio data, gets
+// a plain `▶ playing` instead: no made-up bars), the cell spinner while tuning, the elapsed time, and the title marquee. Terminal style: stepped cells, Theme colours.
 // prefers-reduced-motion: no bars, no spinner, no scrolling; a static `▶ playing` and the elapsed time.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { NowPlaying } from '../core/types'
 import { formatElapsed } from '../core/util'
 import { retryLabel } from '../audio/retry'
-import { GENERIC_COLS, GENERIC_TITLE, LIVE_COLS, PBAR_ROWS, PHONE_COLS, PHONE_ROWS, PbarBars } from '../viz/pbar'
+import { LIVE_COLS, PBAR_ROWS, PHONE_COLS, PHONE_ROWS, PbarBars } from '../viz/pbar'
 import { register } from '../viz/scheduler'
 import {
   ElapsedClock,
@@ -28,8 +28,11 @@ function useTick(ms: number, on: boolean): void {
   }, [ms, on])
 }
 
-/** The bars canvas. `kind` picks live or generic (a change remounts it); `frozen` holds the last levels, muted. */
-function PbarCanvas(props: { kind: 'live' | 'generic'; cols: number; rows: number; frozen: boolean }) {
+/** The title of the player bar's indicator on an audio-only stream. */
+export const AUDIO_ONLY_TITLE = 'playing · audio only: this stream gives no audio data'
+
+/** The bars canvas; `frozen` lays them flat, muted. */
+function PbarCanvas(props: { cols: number; rows: number; frozen: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const frozen = useRef(props.frozen)
   frozen.current = props.frozen
@@ -39,7 +42,7 @@ function PbarCanvas(props: { kind: 'live' | 'generic'; cols: number; rows: numbe
     if (!canvas) return
     let b: PbarBars
     try {
-      b = new PbarBars(canvas, props.kind === 'generic' ? GENERIC_COLS : props.cols, { mode: () => props.kind, frozen: () => frozen.current }, props.rows)
+      b = new PbarBars(canvas, props.cols, { frozen: () => frozen.current }, props.rows)
     } catch {
       return
     }
@@ -49,12 +52,11 @@ function PbarCanvas(props: { kind: 'live' | 'generic'; cols: number; rows: numbe
       job.current = null
       off()
     }
-  }, [props.kind, props.cols, props.rows])
+  }, [props.cols, props.rows])
   useEffect(() => {
     job.current?.touch()
   }, [props.frozen])
-  const cols = props.kind === 'generic' ? GENERIC_COLS : props.cols
-  return <canvas ref={ref} class="mr-pbar__bars" style={{ '--cols': cols }} aria-hidden="true" />
+  return <canvas ref={ref} class="mr-pbar__bars" style={{ '--cols': props.cols }} aria-hidden="true" />
 }
 
 function Spinner() {
@@ -80,22 +82,22 @@ export function LiveStrip(props: { np: NowPlaying; phone: boolean }) {
   const busy = np.state === 'loading' || np.state === 'reconnecting'
   const ms = np.state === 'loading' ? null : clock.current.read(now)
   const elapsed = ms === null ? '' : formatElapsed(ms)
-  const generic = np.access !== 'cors'
+  const audioOnly = np.access !== 'cors'
 
   let ind
   let title: string
-  if (reduced) {
+  if (reduced || (audioOnly && !busy)) {
     ind = <span class="mr-pbar__word">{busy ? '…' : paused ? '❚❚ paused' : '▶ playing'}</span>
-    title = busy ? 'tuning' : paused ? 'paused' : 'playing'
+    title = busy ? 'tuning' : paused ? 'paused' : audioOnly ? AUDIO_ONLY_TITLE : 'playing'
   } else if (busy) {
     ind = <Spinner />
     title = np.state === 'loading' ? 'tuning' : retryLabel()
   } else {
-    ind = <PbarCanvas kind={generic ? 'generic' : 'live'} cols={props.phone ? PHONE_COLS : LIVE_COLS} rows={props.phone ? PHONE_ROWS : PBAR_ROWS} frozen={paused} />
-    title = paused ? 'paused' : generic ? GENERIC_TITLE : 'live spectrum'
+    ind = <PbarCanvas cols={props.phone ? PHONE_COLS : LIVE_COLS} rows={props.phone ? PHONE_ROWS : PBAR_ROWS} frozen={paused} />
+    title = paused ? 'paused' : 'live spectrum'
   }
   return (
-    <span class={`mr-pbar__live${paused ? ' is-paused' : ''}${busy ? ' is-busy' : ''}${generic && !reduced ? ' is-generic' : ''}`} data-pstate={np.state} title={title}>
+    <span class={`mr-pbar__live${paused ? ' is-paused' : ''}${busy ? ' is-busy' : ''}${audioOnly ? ' is-audio-only' : ''}`} data-pstate={np.state} title={title}>
       {ind}
       <span class="mr-pbar__elapsed">{elapsed}</span>
     </span>
