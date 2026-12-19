@@ -168,6 +168,7 @@ describe('full screen: now-playing card', () => {
 
   it('says "no title" when the stream sends none, and wraps instead of clipping', () => {
     act(() => void (nowPlaying.value = { ...IDLE_NOW_PLAYING, station: STATION, state: 'playing', access: 'cors', startedAt: Date.now() }))
+    expect([...root.querySelectorAll('.viz-np__act')].map((b) => b.getAttribute('data-key'))).toEqual(['a', 'y', 'R']) // no title: nothing to like, no ♡
     expect(root.querySelector('.viz-npbox .tone-muted')!.textContent).toBe('no title')
     const css = readFileSync('src/viz/viz.css', 'utf8')
     expect(css).toMatch(/\.viz-np__name \{[^}]*overflow-wrap: anywhere/)
