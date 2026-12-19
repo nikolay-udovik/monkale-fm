@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact'
 import { disclaimerOpen, installPrompt } from '../core/store'
 import { Btn, Modal } from './kit'
-import { GITHUB_SOON, GITHUB_URL, RADIO_BROWSER_URL, openGithub, IPFS_URL } from './links'
+import { GITHUB_SOON, GITHUB_URL, LICENSE_URL, RADIO_BROWSER_URL, openGithub, IPFS_URL } from './links'
 import { acceptDisclaimer, toggleWelcomeSocial, welcomeReadmeOpen, welcomeSocialOn } from './disclaimer'
 import { socialBlockedReason } from '../social'
 import { SocialReadme } from './SocialReadme'
@@ -97,6 +97,7 @@ function lines(): { tag: Tag; body: ComponentChildren }[] {
         </>
       ),
     },
+    { tag: 'i', body: <>license · <Ext href={LICENSE_URL}>MIT</Ext> · provided as is, without warranty</> },
     {
       tag: '!!',
       body: LEGAL_TEXT,
