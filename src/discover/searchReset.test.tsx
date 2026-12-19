@@ -11,13 +11,13 @@ import { act } from 'preact/test-utils'
 
 vi.mock('../search', async (orig) => ({ ...(await orig<typeof import('../search')>()), runSearch: vi.fn(async () => undefined) }))
 
-import { lastQuery, results } from '../core/store'
+import { IDLE_NOW_PLAYING, lastQuery, nowPlaying, results, status } from '../core/store'
 import type { Station } from '../core/types'
 import { runSearch } from '../search'
 import { buildPlaceIndex } from '../search/places'
 import { decodePlaces, type Place } from './geobin'
 import { buildCountryAnchors, cityFor, stationPoint } from './map/approx'
-import { WORLD_VIEW, approxPoints, mapView, mapZoomed, onUserSearch, placeList, selectedUuid, setDiscoverView, setMapSize, setView } from './map/state'
+import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, mapView, mapZoomed, onUserSearch, placeList, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap } from './map/state'
 import { clearSearch } from './searches'
 import { SearchBar } from './SearchBar'
 
@@ -31,6 +31,7 @@ afterEach(() => {
   results.value = []
   selectedUuid.value = null
   lastQuery.value = ''
+  nowPlaying.value = { ...IDLE_NOW_PLAYING }
   vi.mocked(runSearch).mockClear()
 })
 
@@ -100,5 +101,37 @@ describe('search and zoom', () => {
     expect(root.querySelector('.dc-query__clear')).toBeNull()
     act(() => render(null, root))
     root.remove()
+  })
+})
+
+describe('P: the Station that plays, on the map', () => {
+  const play = (st: Station) => (nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' })
+  it('at its coordinates, zoomed in, selected, and the map has the keys', () => {
+    setDiscoverView('search')
+    play({ ...MANGO, uuid: 'geo', geo: { lat: 34.05, lon: -118.24 } })
+    expect(showPlayingOnMap()).toBe(true)
+    expect(mapView.value).toMatchObject({ zoom: PLAYING_ZOOM })
+    expect(mapView.value.lat).toBeCloseTo(34.05, 2)
+    expect(selectedUuid.value).toBe('geo')
+    expect(discoverRegion.value).toBe('map')
+  })
+  it('no coordinates: at its city; only a country: the country, less zoomed', () => {
+    placeList.value = places
+    play(MANGO)
+    showPlayingOnMap()
+    expect(mapView.value.lat).toBeCloseTo(53.55, 0)
+    expect(mapView.value.zoom).toBe(PLAYING_ZOOM)
+    setView(WORLD_VIEW)
+    play({ ...MANGO, state: undefined })
+    showPlayingOnMap()
+    expect(mapView.value.lat).toBeCloseTo(52.5, 0) // Berlin
+    expect(mapView.value.zoom).toBe(PLAYING_COUNTRY_ZOOM)
+  })
+  it('nothing playing, or no place at all: the map stays and the status says why', () => {
+    expect(showPlayingOnMap()).toBe(false)
+    expect(status.value?.text).toBe('Nothing playing')
+    play({ uuid: 'x', name: 'Nowhere FM', url: 'https://x.example/', tags: [] })
+    expect(showPlayingOnMap()).toBe(false)
+    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom)
   })
 })

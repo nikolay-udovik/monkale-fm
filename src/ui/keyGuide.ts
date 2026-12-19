@@ -50,7 +50,7 @@ const GUIDES: Record<string, readonly GuideItem[]> = {
   'discover:live': [g('[ ]', 'tabs'), g('j/k', 'move'), g('Enter', 'join'), g('r', 'refresh'), g('i', 'chat'), g('L', 'lucky'), g('y', 'share'), g('m', 'map')],
   'discover:room': [g('j/k', 'message'), g('i', 'write'), g('x', 'mute'), g('Enter', 'join'), g('Tab', 'next')],
   'discover:chat': [g('Enter', 'send'), g('Ctrl-e', 'emoji'), g('Esc', 'leave')],
-  'discover:map': [g('←↑↓→', 'pan'), g('+/-', 'zoom'), g('j/k', 'step'), g('Enter', 'play'), g('0', 'reset'), g('L', 'lucky'), g('s', 'list'), g('f', 'filters')],
+  'discover:map': [g('←↑↓→', 'pan'), g('+/-', 'zoom'), g('j/k', 'step'), g('Enter', 'play'), g('0', 'reset'), g('P', 'playing'), g('L', 'lucky'), g('s', 'list'), g('f', 'filters')],
   'discover:filters': [g('j/k', 'move'), g('Enter', 'toggle'), g('←', 'list'), g('Tab', 'next'), g('s', 'list'), g('Esc', 'map'), g('f', 'close')],
   'discover:query': [g('Enter', 'take the top row'), g('Tab', 'add a filter'), g('↑/↓', 'pick a row (the last: how to search)'), g('Esc', 'map')],
   // Library

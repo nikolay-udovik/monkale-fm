@@ -49,6 +49,7 @@ import {
   wheelZoom,
   zoomBy,
   setRegion,
+  showPlayingOnMap,
 } from './state'
 
 const CLICK_SLOP = 4
@@ -105,12 +106,23 @@ function ZoomButtons() {
       <button class="dc-map__world" aria-label="Show the whole world" onClick={resetView}>
         world
       </button>
+      <PlayingButton />
     </div>
   )
 }
 
+/** Touch: `▶`, the Station that plays on the map. Only while something plays, and not in Live (its map follows the list). */
+function PlayingButton() {
+  if (!nowPlaying.value.station || liveNowOn.value) return null
+  return (
+    <button class="dc-map__playing" aria-label="Show the Station that plays on the map" title="show what plays on the map" onClick={showPlayingOnMap}>
+      ▶
+    </button>
+  )
+}
+
 /**
- * Desktop: the map's own controls as buttons that name their keys, `[+] zoom [-] out [0] reset [s] list`, so neither the
+ * Desktop: the map's own controls as buttons that name their keys, `[+] zoom [-] out [0] reset [s] list [P] playing`, so neither the
  * mouse nor the keyboard needs instructions (spec §29, revised). `[s] list` gives the Stations list the keys: while the map
  * is zoomed that is the list of what is in view.
  */
@@ -127,6 +139,7 @@ function MapButtons() {
       {b('-', 'out', 'Zoom out', () => zoomBy(0.5))}
       {b('0', 'reset', 'Show the whole world', resetView)}
       {b('s', 'list', 'Focus the list of Stations (those in view while zoomed in)', () => setRegion('list'))}
+      {nowPlaying.value.station && !liveNowOn.value && b('P', 'playing', 'Show the Station that plays on the map', showPlayingOnMap)}
     </>
   )
 }
@@ -470,6 +483,12 @@ export function MapCanvas(props: { compact?: boolean }) {
     <div class="dc-map" ref={wrapRef}>
       <canvas ref={cvRef} class="dc-map__canvas" />
       {phone && !mobile.value && <ZoomButtons />}
+      {/* A phone zooms with two fingers, so its only map button is ▶ (what plays), where the tablet's zoom buttons sit. */}
+      {phone && mobile.value && nowPlaying.value.station && !liveNowOn.value && (
+        <div class="dc-map__zoom">
+          <PlayingButton />
+        </div>
+      )}
       {phone && <PlayChip />}
       <div class="dc-map__tl">
         {mapLabel.value && <span class="tone-accent">{mapLabel.value} · </span>}

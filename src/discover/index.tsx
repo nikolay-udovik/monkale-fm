@@ -17,6 +17,7 @@ import {
   discoverView,
   type DiscoverViewId,
   liveNowOn,
+  showPlayingOnMap,
   refreshLive,
   searching,
   selectedLiveGroup,
@@ -208,6 +209,11 @@ function onKey(k: KeyInput): boolean {
   // `L`: I'm feeling lucky, from any pane (the Live view too: it switches to Search, where the map follows the pick).
   if (k.key === 'L' && !k.ctrl) {
     void feelLucky()
+    return true
+  }
+  // `P`: the Station that plays, on the map (Search view; Live has its own map that follows the selected row).
+  if (k.key === 'P' && !k.ctrl && !liveNowOn.value) {
+    showPlayingOnMap()
     return true
   }
   if (k.key === 'Tab') {

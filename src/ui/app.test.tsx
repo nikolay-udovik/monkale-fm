@@ -454,14 +454,14 @@ describe('App shell', () => {
     settings.value = { ...settings.value, socialEnabled: true } // the Discover sub-tab bar exists only with Social mode on
     activeTab.value = 'discover'
     mount()
-    // search input [/], STATIONS [s], MAP [m] and its FILTERS tab [f], then the map buttons [+] [-] [0] [s]
-    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's'])
+    // search input [/], STATIONS [s], MAP [m] and its FILTERS tab [f], then the map buttons [+] [-] [0] [s], and [P] while a Station plays
+    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's', 'P'])
     expect([...root.querySelectorAll('.mr-main .dc .mr-box__title')].map((e) => e.textContent)).toEqual(['[s] Stations', '[m] Map │ [f] Filters'])
     expect(root.querySelector('.mr-app')!.classList.contains('keys-on')).toBe(false)
     const subtabKeys = [...root.querySelectorAll('.mr-subtabs [data-key]')].map((e) => e.getAttribute('data-key'))
     expect(subtabKeys).toEqual(['[', ']']) // the sub-tab arrow keys are `?` labels, no longer always on
     act(() => toggleKeys())
-    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's']) // `?` does not change the window keys
+    expect(win()).toEqual(['/', 's', 'm', 'f', '+', '-', '0', 's', 'P']) // `?` does not change the window keys
     expect(root.querySelectorAll('[data-key]').length).toBeGreaterThan(0) // the `?` labels sit on the other controls
     act(() => toggleKeys())
     settings.value = { ...settings.value, socialEnabled: false }
