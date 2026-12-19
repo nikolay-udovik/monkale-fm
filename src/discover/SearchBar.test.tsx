@@ -87,11 +87,12 @@ describe('SearchBar', () => {
       expect(runSearch).toHaveBeenLastCalledWith('germ')
     })
 
-    it('"rock" is the genre rock (2,942 Stations), not the stray language "rock" (4)', () => {
+    it('"rock" is the genre rock (2,942 Stations); the stray language "rock" (4) is not offered at all', () => {
       act(() => void (vocab.value = { ...vocab.value, languages: [...vocab.value.languages, { value: 'rock', label: 'rock', count: 4 }], tags: [...vocab.value.tags, { value: 'rock', label: 'rock', count: 2942 }] }))
       focus()
       type('rock')
       expect(sugs()[0]).toBe('♪ genrerock2,942↵')
+      expect(sugs().some((t) => t.startsWith('¶ language'))).toBe(false)
       key('Enter')
       expect(runSearch).toHaveBeenLastCalledWith('#rock')
     })
