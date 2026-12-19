@@ -29,7 +29,7 @@ describe('map view changes', () => {
 })
 
 describe('phone: a Station on the map and back', () => {
-  it('showOnMap selects the Station, zooms to its region and shows the map; backToList brings the world view and the list back', () => {
+  it('showOnMap selects the Station, zooms to its region and shows the map; backToList brings the list back, the map stays put', () => {
     setMapSize(400, 600)
     resetView()
     showOnMap({ uuid: 'kyiv', geo: { lat: 50.45, lon: 30.52 } })
@@ -38,7 +38,7 @@ describe('phone: a Station on the map and back', () => {
     expect(mapView.value.zoom).toBeGreaterThanOrEqual(6)
     backToList()
     expect(mobilePane.value).toBe('list')
-    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom) // the list is the results again, not the Stations in view
+    expect(mapView.value.zoom).toBeGreaterThanOrEqual(6) // zoomed in, the list is what the map shows; [ × ] zooms out
   })
 
   it('a Station without coordinates does not open the map', () => {

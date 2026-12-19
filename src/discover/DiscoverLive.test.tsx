@@ -357,10 +357,11 @@ describe('Discover with Social mode off: no Live, no chat', () => {
     expect(discoverTab.onKey!(key('i'))).toBe(false)
   })
 
-  it('phone: the list only, with a filters button and no chat', () => {
+  it('phone: List | Map | Filters under the search box, and no chat', () => {
     act(() => void (viewport.value = { w: 400, h: 800, coarse: true }))
     expect(root.querySelector('.dc-seg')).toBeNull()
-    expect(root.querySelector('.dc-query .dc-filtertoggle')).not.toBeNull() // in the search row, no row of its own
+    expect(root.querySelector('.dc-query .dc-filtertoggle')).toBeNull() // no button in the search row: the bar has it
+    expect([...root.querySelectorAll('[data-subtab]')].map((t) => t.getAttribute('data-subtab'))).toEqual(['list', 'map', 'filters'])
     expect(root.querySelector('.dc-mbar')).toBeNull()
     expect(root.querySelector('.dc-live__chat')).toBeNull()
     expect(root.querySelector('.mr-soc__off')).toBeNull()

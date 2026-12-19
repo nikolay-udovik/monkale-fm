@@ -138,8 +138,7 @@ html.is-touch .mr-subtab__br { display: none; }
 html.is-mobile .dc { gap: 6px; padding-top: 0; }
 html.is-mobile .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; border-width: 1px 0; }
 /* Phone: one field (/ glyph, input, ×) in a 1 px box, the ⚄ as a square cell beside it; the keyboard's search key runs the query. */
-html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px auto; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
-html.is-mobile .dc-query .dc-filtertoggle { grid-column: 5; height: 44px; min-height: 44px; margin-left: 8px; padding: 0 10px; }
+html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
 html.is-mobile .dc-query__glyph { grid-column: 1; display: grid; place-items: center; height: 44px; padding: 0 2px 0 10px; border: 1px solid var(--border); border-right: 0; background: var(--bg); }
 html.is-mobile .dc-query__input { grid-column: 2; height: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-width: 1px 0; background: var(--bg); }
 html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; min-width: 40px; padding: 0 10px; border: 1px solid var(--border); border-left: 0; background: var(--bg); }
@@ -167,11 +166,8 @@ html.is-touch .dc-query__echo { flex-basis: 100%; max-width: 100%; }
 html.is-mobile .dc-srcs { gap: 4px; }
 html.is-mobile .dc-src { min-height: 44px; padding: 0 10px; border: 1px solid var(--border); }
 .dc-mpane { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-/* Phone, Search view: the `◎ map` / `☰ list` pill floats at the bottom centre; the list scrolls clear of it, the Station card sits above it. */
-.dc-pill { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; min-height: 44px; padding: 0 20px; font: inherit; font-weight: 700; background: var(--accent); color: var(--on-accent, var(--bg)); border: 1px solid var(--accent); cursor: pointer; white-space: nowrap; }
-.dc-pill:active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
-.dc--m.has-pill .mr-vl { padding-bottom: 68px; }
-html.is-mobile .dc--m.has-pill .dc-chip-play { bottom: 68px; }
+/* Phone, Search view: the Filters view sits in the pane like the list and the map (no sheet over the page). */
+.dc-sheet.dc-sheet--pane { position: static; inset: auto; z-index: auto; flex: 1; min-height: 0; padding: 0; }
 .dc-mpane > .dc-chat { padding: 8px; overflow: hidden; }
 .dc-mapwrap { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--border); }
 .dc-mapwrap > .dc-map { flex: 1; }
