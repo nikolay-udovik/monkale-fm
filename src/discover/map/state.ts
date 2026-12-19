@@ -3,7 +3,7 @@
 import { computed, effect, signal } from '@preact/signals'
 import { playStation } from '../../audio'
 import { stationsByUuid, stationsNear } from '../../api'
-import { account, cursors, favorites, history, listeners, mutes, nowPlaying, results, setCursor, setStatus, settings } from '../../core/store'
+import { account, cursors, favorites, history, lastQuery, listeners, mutes, nowPlaying, results, setCursor, setStatus, settings } from '../../core/store'
 import type { Station } from '../../core/types'
 import { type LiveSelf, knownStations, liveGroups as buildLiveGroups, liveStation, missingUuids } from '../live'
 import { log } from '../../core/log'
@@ -11,7 +11,7 @@ import { flyMapTo, haversineKm, mapTarget } from '../../search/geo'
 import { parseQuery } from '../../search/query'
 import { buildPlaceIndex, loadPlaces, resolvePlace } from '../../search/places'
 import { searchFocus } from '../../ui/state'
-import { mobile } from '../../ui/mobile'
+import { mobile, viewport } from '../../ui/mobile'
 import { chatPanelsOn } from '../../social/panels'
 import { myCountry } from '../../social/country'
 import { isPublicStation } from '../../social/nostr-events'
@@ -60,7 +60,15 @@ export const searching = signal(false)
 /** Phone Search view: is the filter sheet open (the `[ filters ]` toggle)? */
 export const filtersOpen = signal(false)
 /** Desktop Search view: is the map showing on the right? (Not while searching.) Zoom and pan are kept either way. */
-export const mapOpen = computed(() => !searching.value)
+export const mapOpen = computed(() => filterColumn.value || !searching.value)
+
+/** A window at least this wide (css px) shows Discover in three columns. Narrower, the Map │ Filters tabs share the right pane. */
+export const WIDE_DISCOVER_PX = 1360
+/**
+ * Desktop, Search view, a wide window: Filters | Stations | Map, all three on screen (user, 2026-12-19). Typing then no longer
+ * swaps the map for the filters: both are there.
+ */
+export const filterColumn = computed(() => !mobile.value && viewport.value.w >= WIDE_DISCOVER_PX && discoverView.value === 'search')
 /** Phone layout: which of the two Discover views is showing (List | Map). */
 export const mobilePane = signal<'list' | 'map' | 'chat'>('list')
 
@@ -373,9 +381,31 @@ export const liveGroups = computed(() =>
 
 
 /** Stations inside the settled viewport (results plus near-fetched), nearest to the centre first. */
+/** A search (or a filter) is on: the map and its list show only its results, not the Stations around the view (user, 2026-12-19). */
+export const searchActive = computed(() => lastQuery.value.trim() !== '')
+
+/** What the map plots and the in-view list draws from: the results, and without a search the Stations near the view too. */
+function mapSources(): Station[][] {
+  return searchActive.value ? [results.value] : [results.value, nearStations.value]
+}
+
+/** A search's results without coordinates, at their city or country, so they are on the map too. */
+export const resultApprox = computed(() => {
+  const out = new Map<string, ApproxPoint>()
+  const anchors = countryAnchors.value
+  if (!anchors || !searchActive.value) return out
+  const cities = cityIndex.value
+  for (const st of results.value) {
+    if (st.geo) continue
+    const at = stationPoint(anchors, st, cities)
+    if (at) out.set(st.uuid, { lat: at.lat, lon: at.lon, country: at.country ?? '', ...(at.place ? { place: at.place } : {}) })
+  }
+  return out
+})
+
 export const inViewList = computed<Station[]>(() => {
   const { w, h } = mapSize.value
-  return stationsInView([results.value, nearStations.value], settledView.value, w, h)
+  return stationsInView(mapSources(), settledView.value, w, h, undefined, resultApprox.value)
 })
 
 /** Discover's two views, switched at the top: `Search` and `◉ Live`. Module-level, so it is remembered for the session. */
@@ -451,7 +481,7 @@ export const liveNowList = computed<Station[]>(() => {
  * play. Only Stations with a known country; an exact `geo` is never replaced. Empty until the places load.
  */
 export const approxPoints = computed(() => {
-  const out = new Map<string, ApproxPoint>()
+  const out = new Map<string, ApproxPoint>(resultApprox.value)
   const anchors = countryAnchors.value
   if (!anchors) return out
   const cities = cityIndex.value
@@ -598,7 +628,7 @@ export function startSelectionSync(): () => void {
 /** The Stations in the map rectangle right now (not the settled one), nearest to the centre first. */
 export function inViewNow(): Station[] {
   const { w, h } = mapSize.peek()
-  return stationsInView([results.peek(), nearStations.peek()], mapView.peek(), w, h)
+  return stationsInView(mapSources(), mapView.peek(), w, h, undefined, resultApprox.peek())
 }
 
 /** `j`/`k` on the focused map: select the next or previous Station in the rectangle. The map does not move. */

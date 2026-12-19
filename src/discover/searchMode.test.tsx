@@ -14,6 +14,7 @@ vi.hoisted(() => {
 
 import { DiscoverView } from './DiscoverView'
 import { discoverTab } from './index'
+import { nextRegion } from './logic'
 import { dispatchKey, initKeymap } from '../ui/keymap'
 import { discoverRegion, discoverView, filtersOpen, leaveSearching, searching, setDiscoverView, setRegion } from './map/state'
 import { facetCursor } from '../ui/state'
@@ -102,9 +103,9 @@ describe('Discover search mode', () => {
     act(() => void (moreFilters.value = false))
     act(() => setRegion('query'))
     const heads = () => [...root.querySelectorAll('.dc-fcol__h')].map((h) => h.textContent!.replace(/^[▸▾] /, '').replace(/ · .*$/, ''))
-    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'MORE: CODEC, LANGUAGE, BITRATE'])
+    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'MORE: CODEC, LANGUAGE, BITRATE'])
     act(() => (root.querySelector('.dc-fcol__more') as HTMLButtonElement).click())
-    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'LESS', 'CODEC', 'LANGUAGE', 'BITRATE'])
+    expect(heads()).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'LESS', 'CODEC', 'LANGUAGE', 'BITRATE'])
     const sort = [...root.querySelectorAll('.dc-fcol__sec')[0]!.querySelectorAll('.dc-frow')].map((r) => rowText(r))
     expect(sort).toEqual(['●votes', 'plays', 'trending', 'bitrate', 'A–Z', 'shuffle'])
     expect(root.querySelector('.dc-fcol__sec .dc-frow.is-on')?.textContent).toContain('votes') // the default order shows as on
@@ -298,6 +299,40 @@ describe('Discover search mode', () => {
   it('L is lucky, not a view switch, and there is no h/l chip switching: [ ] only', () => {
     expect(discoverTab.onKey!(key('L', { shift: true }))).toBe(true)
     expect(discoverView.value).toBe('search')
+  })
+
+  describe('a wide window: Filters | Stations | Map', () => {
+    beforeEach(() => {
+      act(() => void (viewport.value = { w: 1440, h: 900, coarse: false }))
+    })
+    const titles = () => [...root.querySelectorAll('.dc-main > .mr-box > .mr-box__head .mr-box__title')].map((t) => t.textContent?.replace(/\s+/g, ' ').trim())
+    it('three columns, filters on the left and the map on the right, also while typing', () => {
+      expect(root.querySelector('.dc-main--three')).not.toBeNull()
+      expect(titles()).toEqual(['[f] Filters', '[s] Stations', '[m] Map'])
+      act(() => {
+        input().focus()
+        input().value = 'ja'
+        input().dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(root.querySelector('.dc-mapbox .dc-map')).not.toBeNull() // typing no longer swaps the map away
+      expect(root.querySelectorAll('.dc-fcol')).toHaveLength(1)
+      expect(root.querySelector('.dc-panetabs')).toBeNull()
+    })
+    it('Tab walks the columns in screen order: query, filters, list, map', () => {
+      expect(nextRegion('query', false, false, false, true, true)).toBe('filters')
+      setRegion('filters')
+      const order: string[] = []
+      for (let i = 0; i < 3; i++) {
+        act(() => void discoverTab.onKey!(key('Tab')))
+        order.push(discoverRegion.value)
+      }
+      expect(order).toEqual(['list', 'map', 'query'])
+    })
+    it('narrower than that: two columns with the Map │ Filters tabs, as before', () => {
+      act(() => void (viewport.value = { w: 1280, h: 800, coarse: false }))
+      expect(root.querySelector('.dc-main--three')).toBeNull()
+      expect(root.querySelector('.dc-panetabs')).not.toBeNull()
+    })
   })
 
   describe('phone', () => {

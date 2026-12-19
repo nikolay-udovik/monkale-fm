@@ -56,8 +56,8 @@ describe('the filter column rows', () => {
     expect(rows).toHaveLength(1 + DIRECTORY_TAGS)
     expect(rows.some((r) => r.value === 't0')).toBe(false) // not the few tags the loaded results carry
   })
-  it('sections run Sort by, Country, Genre (tag), Codec, Language, Bitrate', () => {
-    expect(FILTER_SECTIONS.map((s) => s.title)).toEqual(['SORT BY', 'COUNTRY', 'GENRE (TAG)', 'CODEC', 'LANGUAGE', 'BITRATE'])
+  it('sections run Sort by, Country, Tags, Codec, Language, Bitrate', () => {
+    expect(FILTER_SECTIONS.map((s) => s.title)).toEqual(['SORT BY', 'COUNTRY', 'TAGS', 'CODEC', 'LANGUAGE', 'BITRATE'])
   })
 })
 

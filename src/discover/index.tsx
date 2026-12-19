@@ -18,6 +18,7 @@ import {
   type DiscoverViewId,
   liveNowOn,
   showPlayingOnMap,
+  filterColumn,
   refreshLive,
   searching,
   selectedLiveGroup,
@@ -217,7 +218,7 @@ function onKey(k: KeyInput): boolean {
     return true
   }
   if (k.key === 'Tab') {
-    setRegion(nextRegion(region, k.shift, liveNowOn.value, searching.value, chatPanelsOn.value))
+    setRegion(nextRegion(region, k.shift, liveNowOn.value, searching.value, chatPanelsOn.value, filterColumn.peek()))
     return true
   }
   // → from the Stations list to the filters (they take the map's place if it was showing), ← back to the list. The map keeps the

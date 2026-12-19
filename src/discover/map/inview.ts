@@ -11,15 +11,24 @@ export const IN_VIEW_CAP = 500
 export const isZoomedIn = (v: View): boolean => v.zoom > ZOOMED_IN
 
 /** Stations with coordinates inside the view rectangle, deduped by uuid (the first source wins), nearest to the centre first. */
-export function stationsInView(sources: readonly (readonly Station[])[], v: View, w: number, h: number, cap = IN_VIEW_CAP): Station[] {
+export function stationsInView(
+  sources: readonly (readonly Station[])[],
+  v: View,
+  w: number,
+  h: number,
+  cap = IN_VIEW_CAP,
+  approx?: ReadonlyMap<string, { lat: number; lon: number }>,
+): Station[] {
   const seen = new Set<string>()
   const out: { s: Station; d: number }[] = []
   const centre = { lat: v.lat, lon: v.lon }
   for (const list of sources) {
     for (const s of list) {
-      if (!s.geo || seen.has(s.uuid)) continue
+      // Without coordinates, a Station counts at its approximate point when `approx` has one (a search's results).
+      const g = s.geo ?? approx?.get(s.uuid)
+      if (!g || seen.has(s.uuid)) continue
       seen.add(s.uuid)
-      if (inView(v, w, h, s.geo.lat, s.geo.lon)) out.push({ s, d: haversineKm(centre, s.geo) })
+      if (inView(v, w, h, g.lat, g.lon)) out.push({ s, d: haversineKm(centre, g) })
     }
   }
   out.sort((a, b) => a.d - b.d)

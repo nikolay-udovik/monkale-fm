@@ -17,7 +17,7 @@ import { runSearch } from '../search'
 import { buildPlaceIndex } from '../search/places'
 import { decodePlaces, type Place } from './geobin'
 import { buildCountryAnchors, cityFor, stationPoint } from './map/approx'
-import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, mapView, mapZoomed, onUserSearch, placeList, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap } from './map/state'
+import { PLAYING_COUNTRY_ZOOM, PLAYING_ZOOM, WORLD_VIEW, approxPoints, discoverRegion, inViewNow, mapView, mapZoomed, nearStations, onUserSearch, placeList, resultApprox, selectedUuid, setDiscoverView, setMapSize, setView, showPlayingOnMap } from './map/state'
 import { clearSearch } from './searches'
 import { SearchBar } from './SearchBar'
 
@@ -133,5 +133,24 @@ describe('P: the Station that plays, on the map', () => {
     play({ uuid: 'x', name: 'Nowhere FM', url: 'https://x.example/', tags: [] })
     expect(showPlayingOnMap()).toBe(false)
     expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom)
+  })
+})
+
+describe('a search shows only its results on the map', () => {
+  afterEach(() => {
+    nearStations.value = []
+  })
+  it('results without coordinates are placed (city, else country); the Stations near the view are left out', () => {
+    placeList.value = places
+    setMapSize(800, 600)
+    const near: Station = { uuid: 'near', name: 'Not a match', url: 'https://n.example/', tags: [], geo: { lat: 53.5, lon: 10 } }
+    nearStations.value = [near]
+    results.value = [MANGO]
+    setView({ zoom: 64, lat: 53.55, lon: 10.0 }) // Hamburg
+    lastQuery.value = ''
+    expect(inViewNow().map((s) => s.uuid)).toEqual(['near']) // no search: what is around, MANGO has no coordinates
+    lastQuery.value = 'mango'
+    expect(resultApprox.value.get('mango')).toMatchObject({ place: 'Hamburg, Germany' })
+    expect(inViewNow().map((s) => s.uuid)).toEqual(['mango'])
   })
 })

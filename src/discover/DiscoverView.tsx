@@ -41,6 +41,7 @@ import {
   selectedLiveUnknown,
   filtersOpen,
   mobilePane,
+  filterColumn,
   selectedLiveGroup,
   setDiscoverView,
   searching,
@@ -620,12 +621,20 @@ export function DiscoverView() {
   const live = liveNowOn.value
   const filters = !live && searching.value
   const chat = live && chatPanelsOn.value
+  const three = filterColumn.value
 
   return (
     <div class="dc">
       <DiscoverSubTabs />
       {!live && <SearchBar />}
-      <div class="dc-main">
+      <div class={`dc-main${three ? ' dc-main--three' : ''}`}>
+        {three && (
+          <Box title="Filters" boxKey="f" focused={region === 'filters'} class="dc-filterbox">
+            <div class="dc-list__body" onMouseDown={() => setRegion('filters')}>
+              <FilterColumn />
+            </div>
+          </Box>
+        )}
         <Box
           title={live ? 'Live' : 'Stations'}
           boxKey="s"
@@ -646,7 +655,11 @@ export function DiscoverView() {
             )}
           </div>
         </Box>
-        {filters ? (
+        {three ? (
+          <Box title={<MapTitle />} focused={region === 'map'} class="dc-mapbox">
+            <MapCanvas />
+          </Box>
+        ) : filters ? (
           <Box
             title={<PaneTabs active="filters" />}
             focused={region === 'filters'}

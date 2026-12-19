@@ -51,6 +51,7 @@ import {
   setRegion,
   showPlayingOnMap,
   densityCells,
+  searchActive,
 } from './state'
 import { type DensityCell, type DensityPoint, densityPoints } from './density'
 
@@ -73,12 +74,14 @@ function densityLayer(res: readonly Station[], near: readonly Station[]): Densit
 }
 
 function buildLayers(): Layers {
-  const res = results.value.filter((s) => s.geo)
+  // With a search, only its results: those without coordinates at their city or country, and no Stations from around the view.
+  const approx0 = approxPoints.value
+  const res = results.value.filter((s) => s.geo || approx0.has(s.uuid))
   const inRes = new Set(res.map((s) => s.uuid))
   const near: Station[] = []
-  for (const s of nearStations.value) if (s.geo && !inRes.has(s.uuid)) near.push(s)
+  if (!searchActive.value) for (const s of nearStations.value) if (s.geo && !inRes.has(s.uuid)) near.push(s)
   const hoverId = hoverUuid.value
-  const approx = approxPoints.value
+  const approx = approx0
   const np = nowPlaying.value.station
   // The Station we play is plotted at its exact point, else at its country's approximate one.
   const playingStation = np && (np.geo || approx.has(np.uuid)) ? np : null

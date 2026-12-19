@@ -8,8 +8,9 @@ import type { Region } from './map/state'
  * Tab order on the Search view: query, list, then the right pane (the map; the filter column while searching). In the Live
  * view there is no query: list, the small map, the chat (spec §29); with the chat hidden, list and map.
  */
-export function nextRegion(from: Region, back: boolean, live = false, searching = false, chat = true): Region {
-  const order: Region[] = live ? (chat ? ['list', 'map', 'chat'] : ['list', 'map']) : ['query', 'list', searching ? 'filters' : 'map']
+export function nextRegion(from: Region, back: boolean, live = false, searching = false, chat = true, three = false): Region {
+  // Three columns (a wide window): the regions in screen order, filters on the left.
+  const order: Region[] = live ? (chat ? ['list', 'map', 'chat'] : ['list', 'map']) : three ? ['query', 'filters', 'list', 'map'] : ['query', 'list', searching ? 'filters' : 'map']
   const i = Math.max(0, order.indexOf(from))
   return order[(i + (back ? -1 : 1) + order.length) % order.length]!
 }
