@@ -443,13 +443,14 @@ function useLivePeek(): void {
 }
 
 /**
- * Phone: the list is the page, with no List | Map | Chat switch. Over the list: the Live status (search: nothing; filters are in
- * the search row).
- * Over the map or a chat (opened from a Station's map button or a live Station's chat button): a way back to the list.
+ * Phone: the list is the page. Over the list: the Live status (search: nothing; filters are in the search row).
+ * Over a chat (a live Station's chat button), or the map opened from Live: a way back to the list. The Search view's map has
+ * the floating `☰ list` pill instead (MapPill).
  */
 function MobileBar() {
   const pane = mobilePane.value
   const live = liveNowOn.value
+  if (pane === 'map' && !live) return null
   if (pane !== 'list') {
     const g = selectedLiveGroup.value
     return (
@@ -497,6 +498,23 @@ function FilterSheet() {
   )
 }
 
+/**
+ * Phone, Search view: one filled pill at the bottom centre, where the thumb is (user, 2026-12-19: "why no map on Android?").
+ * Over the list `◎ map` opens the map of the results; over the map `☰ list` goes back (so does the back button).
+ */
+function MapPill() {
+  const onMap = mobilePane.value === 'map'
+  return (
+    <button
+      class="dc-pill"
+      aria-label={onMap ? 'Back to the list' : 'Show the Stations on a map'}
+      onClick={() => (onMap ? backToList() : (mobilePane.value = 'map'))}
+    >
+      {onMap ? '☰ list' : '◎ map'}
+    </button>
+  )
+}
+
 /** Phone layout: the sub-tabs and query on top (Search only), then one of List | Map. Only the visible pane is mounted. */
 function MobileDiscover() {
   const list = discoverList.value
@@ -505,7 +523,7 @@ function MobileDiscover() {
   const pane = mobilePane.value
   const chat = live && chatPanelsOn.value
   return (
-    <div class="dc dc--m">
+    <div class={`dc dc--m${live ? '' : ' has-pill'}`}>
       <DiscoverSubTabs />
       {!live && <SearchBar />}
       <MobileBar />
@@ -527,6 +545,7 @@ function MobileDiscover() {
             onMap={showOnMap}
           />
         )}
+        {!live && pane !== 'chat' && <MapPill />}
       </div>
       {!live && filtersOpen.value && <FilterSheet />}
     </div>
