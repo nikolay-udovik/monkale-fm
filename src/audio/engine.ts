@@ -43,7 +43,8 @@ type AttemptResult =
   | { ok: false; aborted?: boolean; timeout?: boolean; readyState?: number; blocked?: boolean; reason: string }
 
 /** What one Station listing's URLs came to: it played, or why not (`stop`: the play was cancelled or blocked, nothing more to try). */
-type StreamResult = { ok: true } | { ok: false; stop: boolean; tried: string[]; reasons: string[] }
+/** `own`: why the Station's own listed URL failed, when it was tried (a later https guess failing says less: user, 2026-12-19). */
+type StreamResult = { ok: true } | { ok: false; stop: boolean; tried: string[]; reasons: string[]; own?: string }
 
 let gen = 0
 let ctl: AbortController | null = null
@@ -507,7 +508,7 @@ async function ladder(station: Station, token: number, signal: AbortSignal, reco
     if (r.stop) return
   }
   const n = first.tried.length
-  const head = n === 0 ? (first.reasons[0] ?? 'no playable URL') : `Could not play (${n > 1 ? `${n} URLs tried` : '1 URL tried'}): ${first.reasons.at(-1) ?? 'no route'}`
+  const head = n === 0 ? (first.reasons[0] ?? 'no playable URL') : `Could not play (${n > 1 ? `${n} URLs tried` : '1 URL tried'}): ${first.own ?? first.reasons.at(-1) ?? 'no route'}`
   fail(station, others > 0 ? `${head} · ${others} other listing${others > 1 ? 's' : ''} tried too` : head)
 }
 
@@ -534,6 +535,15 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
   applyVolume()
 
   const reasons: string[] = []
+  // The listed URL itself is tried first when it can play here (a Shell, an http page): its last failure is the one worth showing.
+  let own: string | undefined
+  const listed = (() => {
+    try {
+      return new URL(listing.url.trim()).href
+    } catch {
+      return ''
+    }
+  })()
   let corsFailure: string | null = null
   for (const [ui, url] of urls.entries()) {
     for (const kind of kinds) {
@@ -551,6 +561,7 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
       log('audio', `${kind} attempt failed for ${url}: ${r.reason}`, 'warn', ms)
       if (kind === 'cors') corsFailure = r.reason
       reasons.push(`${new URL(url).host} ${kind}: ${r.reason}`)
+      if (url === listed) own = reasons.at(-1)
       if (r.blocked) {
         fail(owner, r.reason)
         return { ok: false, stop: true, tried: urls, reasons }
@@ -560,7 +571,7 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
       if (r.timeout && !tryOpaqueAfterTimeout(ui === urls.length - 1, r.readyState ?? 0)) break
     }
   }
-  return { ok: false, stop: false, tried: urls, reasons }
+  return { ok: false, stop: false, tried: urls, reasons, own }
 }
 
 /** The Listener's Station plays through another listing: say so (the Station itself stays what was chosen, in Favorites, History and presence). */

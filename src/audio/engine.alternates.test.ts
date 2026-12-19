@@ -212,6 +212,22 @@ describe('session cache', () => {
   })
 })
 
+describe('the error names what failed', () => {
+  it("an http Station where http may play (a Shell, an http page): the error is its own address's, not the https guess's certificate", async () => {
+    vi.stubGlobal('location', { protocol: 'http:' })
+    try {
+      api.search.mockImplementation(async () => [])
+      await playStation(mk({ uuid: 'rmc', name: 'RMC Running', url: 'http://edge.example/rmcweb021' }))
+      await settle()
+      const err = nowPlaying.value.error ?? ''
+      expect(err).toMatch(/^Could not play \(2 URLs tried\): edge\.example opaque: /)
+      expect(err).not.toContain('certificate')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('http-only Station on a secure page', () => {
   it('says http is blocked', async () => {
     vi.stubGlobal('location', { protocol: 'https:' })
