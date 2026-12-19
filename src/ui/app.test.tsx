@@ -605,13 +605,14 @@ describe('App shell', () => {
     const m = root.querySelector('.mr-modal') as HTMLElement
     const t = m.textContent ?? ''
     expect(m.querySelector('h3')).toBeNull() // no second welcome heading
-    expect(m.querySelectorAll('.mr-welcome__line').length).toBe(9)
-    for (const w of ['a Radio Browser client in vim / tui style', 'no registration needed', 'favorites and settings stay in this browser', 'you can install it as an app', 'no telemetry · no analytics · no tracking', 'social mode · optional · anonymous', 'contributions welcome', 'GitHub', 'must follow the laws where you live', 'the author takes no responsibility']) expect(t, w).toContain(w)
+    expect(m.querySelectorAll('.mr-welcome__line').length).toBe(10)
+    expect(m.querySelector('a[href="https://github.com/nikolay-udovik/monkale-fm/blob/main/LICENSE"]')?.textContent).toBe('MIT')
+    for (const w of ['a Radio Browser client in vim / tui style', 'no registration needed', 'favorites and settings stay in this browser', 'you can install it as an app', 'no telemetry · no analytics · no tracking', 'social mode · optional · anonymous', 'contributions welcome', 'GitHub', 'license · MIT · provided as is, without warranty', 'must follow the laws where you live', 'the author takes no responsibility']) expect(t, w).toContain(w)
     expect(t).toContain(LEGAL_TEXT)
     for (const w of ['Discover', 'press ?', 'Be kind', 'code of conduct', 'volunteer-run', 'Recording', 'relays', 'ENS', 'IP address', 'Station servers']) expect(t, w).not.toContain(w)
-    expect([...m.querySelectorAll('.mr-welcome__tag')].map((e) => e.textContent)).toEqual(['[ i]', '[ok]', '[ok]', '[ok]', '[ok]', '[ok]', '[--]', '[ i]', '[!!]'])
+    expect([...m.querySelectorAll('.mr-welcome__tag')].map((e) => e.textContent)).toEqual(['[ i]', '[ok]', '[ok]', '[ok]', '[ok]', '[ok]', '[--]', '[ i]', '[ i]', '[!!]'])
     const hrefs = [...m.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')])
-    expect(hrefs).toEqual([['https://www.radio-browser.info', '_blank', 'noopener noreferrer'], ['https://ipfs.tech', '_blank', 'noopener noreferrer']])
+    expect(hrefs).toEqual([['https://www.radio-browser.info', '_blank', 'noopener noreferrer'], ['https://ipfs.tech', '_blank', 'noopener noreferrer'], ['https://github.com/nikolay-udovik/monkale-fm/blob/main/LICENSE', '_blank', 'noopener noreferrer']])
     expect(m.querySelector('.mr-welcome__act button')?.textContent).toBe('[ I agree · start listening · Enter ]')
     disclaimerOpen.value = false
   })
@@ -658,7 +659,7 @@ describe('App shell', () => {
     mount()
     const p = root.querySelector('.mr-settings__panel')!
     const t = p.textContent ?? ''
-    for (const w of ['What it is.', 'free, open-source web radio', 'How to use it.', 'Discover', 'Library', 'How it is built.', 'no backend, no server of ours', 'Social', 'License.', 'MIT', 'Source: GitHub']) expect(t, w).toContain(w)
+    for (const w of ['What it is.', 'free, open-source radio', 'How to use it.', 'Discover', 'Library', 'Ways to run it.', 'How it is built.', 'no backend', "I don't run any server", 'Social', 'License.', 'MIT', 'Source: GitHub']) expect(t, w).toContain(w)
     expect(t).toContain('Album covers come from iTunes, MusicBrainz, the Cover Art Archive and Wikipedia')
     expect([...p.querySelectorAll('.mr-about a')].map((a) => a.textContent)).toEqual(expect.arrayContaining(['iTunes', 'MusicBrainz', 'Cover Art Archive', 'Wikipedia']))
     expect(t).toContain(LEGAL_TEXT)
@@ -666,7 +667,7 @@ describe('App shell', () => {
     expect(t).toContain(buildLabel())
     expect(t).toContain('[ show the welcome page again ]')
     expect(t).not.toMatch(/\bens\b|ethereum|wallet/i)
-    expect([...p.querySelectorAll('.mr-about a')].map((a) => a.getAttribute('href'))).toEqual(['https://www.radio-browser.info', 'https://ipfs.tech', 'https://performance-partners.apple.com/search-api', 'https://musicbrainz.org', 'https://coverartarchive.org', 'https://www.wikipedia.org', 'https://www.radio-browser.info', 'https://nostr.com', 'https://ipfs.tech', 'https://pinata.cloud', 'https://github.com/nikolay-udovik/monkale-fm']) // + the Sources and Thanks paragraphs, and the source link
+    expect([...p.querySelectorAll('.mr-about a')].map((a) => a.getAttribute('href'))).toEqual(['https://www.radio-browser.info', 'https://www.radio-browser.info', 'https://performance-partners.apple.com/search-api', 'https://musicbrainz.org', 'https://coverartarchive.org', 'https://www.wikipedia.org', 'https://www.radio-browser.info', 'https://nostr.com', 'https://ipfs.tech', 'https://pinata.cloud', 'https://github.com/nikolay-udovik/monkale-fm/blob/main/LICENSE', 'https://github.com/nikolay-udovik/monkale-fm']) // + the Sources and Thanks paragraphs, the license and the source link
     // the Social link goes there
     act(() => (p.querySelector('.mr-readme__link') as HTMLButtonElement).click())
     expect(settingsSection.value).toBe('social')
