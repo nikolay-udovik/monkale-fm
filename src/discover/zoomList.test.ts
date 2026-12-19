@@ -122,7 +122,7 @@ describe('zoom = list', () => {
     expect(listIsInView.value).toBe(false)
   })
 
-  it('while typing (the filters in the map's place), the list keeps the map's area: a resize does not widen the search', () => {
+  it("while typing (the filters in the map's place), the list keeps the map's area: a resize does not widen the search", () => {
     setView(BERLIN)
     settle()
     expect(listIsInView.value).toBe(true)
