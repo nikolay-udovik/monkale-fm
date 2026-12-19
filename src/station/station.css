@@ -141,8 +141,3 @@ html.is-touch .st-openstream { min-height: 40px; line-height: 38px; padding: 0 1
 .st__cover .mr-cover { width: min(100cqw, 100cqh); }
 
 /* The Station's own place on a small map: the Room's box when chat is off, the phone's details page (user, 2026-12-18). */
-.st-around .mr-box__body { padding: 0.8em 0 0; display: flex; }
-.st-around .mr-box__head { z-index: 1; }
-.st-map { flex: 1; display: block; width: 100%; min-height: 12em; padding: 0; border: 0; background: var(--bg); cursor: pointer; position: relative; overflow: hidden; }
-.st-map canvas { position: absolute; inset: 0; display: block; }
-.pp-info .st-map { flex: none; height: 14em; border: 1px solid var(--border); }

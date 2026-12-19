@@ -499,7 +499,6 @@ export function buildRows(): SettingsRow[] {
   rows.push(vizDefaultRow())
   rows.push(choice('appearance', 'fps', 'Visualizer fps', [15, 30, 60] as const, 'lower saves battery'))
   rows.push(idleStationRow())
-  rows.push(toggle('appearance', 'stationMap', 'Station map', 'where the Station is, on Now playing'))
   rows.push(...wallpaperSettingRows('appearance'))
   {
     const sides = ['song', 'logo'] as const

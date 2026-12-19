@@ -71,7 +71,6 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   countPlays: false,
   idleStation: 120,
   backupReminder: false,
-  stationMap: false,
   trackLog: false,
   trackLogDays: 7,
   keepLiked: false,

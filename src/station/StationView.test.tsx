@@ -468,12 +468,12 @@ describe('Station page', () => {
 describe('Station page: hidden chat panels', () => {
   const play = () => (nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' })
 
-  it('Social off (the default): no Room, no off card; the same two columns, the Station map in the Room\'s place', () => {
+  it('Social off (the default): no Room, no off card, and no small map in its place; the same two columns', () => {
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: { ...ST, geo: { lat: 52.5, lon: 13.4 } }, state: 'playing', access: 'cors' }
     settings.value = { ...DEFAULT_SETTINGS, socialEnabled: false }
     const r = mount(<StationView />)
-    expect(r.querySelector('.st__room .st-around .st-map canvas')).not.toBeNull()
-    expect(r.querySelector('.st-around')?.textContent).toContain('Germany')
+    expect(r.querySelector('.st__room')).toBeNull()
+    expect(r.querySelector('canvas.st-map, .st-map')).toBeNull()
     expect(r.querySelector('.st-room')).toBeNull()
     expect(r.querySelector('[data-winkey="i"]')).toBeNull()
     expect(r.textContent).not.toContain('Station Room')
@@ -508,7 +508,6 @@ describe('Station page: hidden chat panels', () => {
     settings.value = { ...DEFAULT_SETTINGS, socialEnabled: true }
     const r = mount(<StationView />)
     expect(r.querySelector('.st__room .mr-soc__room')).not.toBeNull()
-    expect(r.querySelector('.st-around')).toBeNull()
     expect(r.querySelector('.st--nochat')).toBeNull()
     expect(r.querySelector('[data-winkey="i"]')).not.toBeNull()
   })
@@ -543,10 +542,10 @@ describe('Station page: more about the Station (user, 2026-12-18)', () => {
     }
   })
 
-  it('the Station map can be switched off; m and the Map button open the big map on the Station', () => {
+  it('no small map on Now playing; m and the Map button open the big map on the Station', () => {
     const st: Station = { ...ST, geo: { lat: 52.5, lon: 13.4 } }
     nowPlaying.value = { ...IDLE_NOW_PLAYING, station: st, state: 'playing', access: 'cors' }
-    settings.value = { ...DEFAULT_SETTINGS, stationMap: false }
+    settings.value = { ...DEFAULT_SETTINGS }
     const r = mount(<StationView />)
     expect(r.querySelector('.st-map')).toBeNull()
     activeTab.value = 'station'

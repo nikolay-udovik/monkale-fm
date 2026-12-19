@@ -293,7 +293,6 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   countPlays: bool,
   idleStation: (v) => (v === 0 || v === 30 || v === 60 || v === 120 ? v : undefined),
   backupReminder: bool,
-  stationMap: bool,
   trackLog: bool,
   trackLogDays: (v) => (v === 0 || v === 7 || v === 30 || v === 90 ? v : undefined),
   keepLiked: bool,
@@ -301,7 +300,7 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
 }
 
 /** Settings of removed features. An old stored value or backup that still has one loads fine: it is dropped, not carried on. */
-const RETIRED_SETTINGS: readonly string[] = ['freshPersona']
+const RETIRED_SETTINGS: readonly string[] = ['freshPersona', 'stationMap']
 
 /** Settings fields that an import never sets: they decide where data goes. They keep the current value. */
 export const NEVER_IMPORTED: readonly (keyof Settings)[] = ['socialEnabled', 'relays']
