@@ -123,7 +123,14 @@ html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 html.kb-open .pp-dots, html.kb-open .pp-title, html.kb-open .pp-ctl, html.kb-open .pp-vol { display: none; }
 /* The details page scrolls inside itself. */
 .pp-info { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 0.7em; }
-.pp-info .st-detail { grid-template-columns: 10ch minmax(0, 1fr); column-gap: 1.5ch; }
+.pp-info { gap: 18px; }
+/* Phone Station page: the tags, then the facts, each with room around it; a fact is a muted label over its value. */
+.pp-info .st-info { display: flex; flex-direction: column; gap: 18px; }
+.pp-info .st-tags { gap: 8px; }
+.pp-info .st-tag { padding: 4px 10px; line-height: 1.3; }
+.pp-info .st-details__body { gap: 12px; }
+.pp-info .st-detail { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+.pp-info .st-detail__k { color: var(--muted); }
 .pp-info .st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pp-info .st-act { min-height: 44px; justify-content: center; }
 /* Page dots, and the hint until the first swipe. */
