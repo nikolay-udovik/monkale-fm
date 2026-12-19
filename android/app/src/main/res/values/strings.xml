@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">MonkaleFM</string>
     <string name="channel_playback">Playback</string>
+    <string name="channel_chat">Chat</string>
+    <string name="channel_chat_quiet">Chat (the app plays its own sound)</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_next">Next</string>

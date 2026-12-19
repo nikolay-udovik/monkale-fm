@@ -18,6 +18,11 @@ try {
   check('monkaleShell fields', s?.platform === 'desktop' && s.release === cfg.release && s.updateHint === 'brew upgrade --cask monkale-fm',
     `platform=${s?.platform} release=${s?.release} updateHint=${s?.updateHint}`)
 
+  // Chat notifications: the web Notification is there and allowed for our origin; a click can bring the window back.
+  const perm = typeof Notification === 'function' ? await Notification.requestPermission() : 'missing'
+  check('notifications allowed', perm === 'granted', `permission=${perm}`)
+  check('monkaleShell.focus', typeof s?.focus === 'function')
+
   // 2. Path traversal refused; a legit file served.
   const own = await fetch('/index.html')
   check('app://monkale serves its own file', own.status === 200)

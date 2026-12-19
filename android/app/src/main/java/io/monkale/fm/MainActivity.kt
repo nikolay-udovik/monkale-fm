@@ -67,6 +67,7 @@ class MainActivity : Activity() {
         if (!bridge.install()) Toast.makeText(this, R.string.toast_webview_old, Toast.LENGTH_LONG).show()
 
         webView.loadUrl(ShellWebViewClient.PAGE)
+        openRoomFrom(intent)
 
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
@@ -117,6 +118,18 @@ class MainActivity : Activity() {
         }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRoomFrom(intent)
+    }
+
+    /** Opened from a chat notification: the page goes to that Station Room (after it has loaded, when it is starting). */
+    private fun openRoomFrom(intent: Intent?) {
+        if (intent?.action != ChatNotifier.ACTION_OPEN) return
+        val tag = intent.getStringExtra(ChatNotifier.EXTRA_TAG) ?: return
+        webView.postDelayed({ bridge.openFromNotification(tag) }, if (webView.progress < 100) 2500L else 0L)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

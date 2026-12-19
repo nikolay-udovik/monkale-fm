@@ -29,7 +29,7 @@ import { copyBuild } from './actions'
 import { wallpaperSettingRows } from './wallpaper'
 import { INSTALL_IOS_TEXT, INSTALL_TEXT, currentInstallMode, promptInstall } from './install'
 import { confirmClearSongLog, songLog } from '../library'
-import { confirmClearCache } from '../data/cache'
+import { confirmEraseEverything } from '../data/erase'
 import { shell } from '../core/shell'
 export type RowKind = 'toggle' | 'choice' | 'radio' | 'action' | 'text' | 'info'
 
@@ -262,8 +262,8 @@ function backupRows(): SettingsRow[] {
 }
 
 /**
- * Settings → Data, last: how much this device holds (in a browser, also that the browser may clear it), and `[ clear cache ]`,
- * which asks first. The old `[ keep permanently ]` is gone (user, 2026-12-19: it read as nothing).
+ * Settings → Data, last: how much this device holds (in a browser, also that the browser may clear it), and
+ * `[ erase everything ]`: a fresh start with a new identity (user, 2026-12-19).
  */
 function storageRows(): SettingsRow[] {
   const used = storageUsage.value
@@ -272,13 +272,13 @@ function storageRows(): SettingsRow[] {
   return [
     { key: 'storage', section: 'data', label: 'Storage', kind: 'info', value: parts.join(' · '), tone: mayClear ? 'warn' : 'muted' },
     {
-      key: 'cache:clear',
+      key: 'erase:all',
       section: 'data',
-      label: '[ clear cache ]',
+      label: '[ erase everything ]',
       kind: 'action',
-      tone: 'muted',
-      hint: 'covers, search words, offline copy; asks first',
-      activate: () => void confirmClearCache(),
+      tone: 'warn',
+      hint: 'start fresh, as someone new',
+      activate: () => void confirmEraseEverything(),
     },
   ]
 }

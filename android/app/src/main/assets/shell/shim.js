@@ -154,6 +154,60 @@
     /* storage unavailable */
   }
 
+  // --- Notification (WebView has none): chat notifications go to Android's own, one per tag; a tap runs onclick
+
+  if (typeof window.Notification !== 'function') {
+    var live = {}
+    var waiting = []
+    var Shown = function Notification(title, options) {
+      options = options || {}
+      this.title = String(title)
+      this.body = String(options.body || '')
+      this.tag = String(options.tag || 'chat')
+      this.data = options.data
+      this.onclick = null
+      live[this.tag] = this
+      send({ t: 'notify', tag: this.tag, title: this.title, body: this.body, silent: !!options.silent })
+    }
+    Shown.permission = '__NOTIFY_PERMISSION__'
+    Shown.requestPermission = function (callback) {
+      return new Promise(function (resolve) {
+        waiting.push(function (p) {
+          if (typeof callback === 'function') callback(p)
+          resolve(p)
+        })
+        send({ t: 'notifyPermission' })
+      })
+    }
+    Shown.prototype.close = function () {
+      delete live[this.tag]
+      send({ t: 'notifyClose', tag: this.tag })
+    }
+    window.Notification = Shown
+    Object.defineProperty(window, '__monkaleNotifyPermission', {
+      value: function (p) {
+        Shown.permission = p
+        var all = waiting
+        waiting = []
+        all.forEach(function (f) {
+          f(p)
+        })
+      },
+    })
+    Object.defineProperty(window, '__monkaleNotifyClick', {
+      value: function (tag) {
+        var n = live[tag]
+        if (n && typeof n.onclick === 'function') {
+          try {
+            n.onclick({ target: n })
+          } catch (e) {
+            /* the page's own error */
+          }
+        }
+      },
+    })
+  }
+
   // --- window.monkaleShell (src/core/shell.ts)
 
   var shell = {

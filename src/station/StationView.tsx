@@ -452,12 +452,23 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             <div class="pp-art">{props.preview ? <PreviewCover station={st} /> : <CoverView size="lg" flip />}</div>
             {!props.preview && (
               <div class="pp-acts">
-                <button class={`pp-act${fav ? ' is-on' : ''}`} aria-pressed={fav} onClick={() => toggleFavorite(st)}>
-                  <span aria-hidden="true">{favGlyph(fav)}</span> {fav ? 'saved' : 'save'}
+                {/* Each says what it keeps (user, 2026-12-19: "save" and "like" read as the same thing): ★ the Station, ♥ the song. */}
+                <button
+                  class={`pp-act${fav ? ' is-on' : ''}`}
+                  aria-pressed={fav}
+                  aria-label={fav ? 'Remove the Station from Favorites' : 'Add the Station to Favorites'}
+                  onClick={() => toggleFavorite(st)}
+                >
+                  <span aria-hidden="true">{favGlyph(fav)}</span> station
                 </button>
                 {likes && (
-                  <button class={`pp-act${liked ? ' is-on' : ''}`} aria-pressed={liked} title={liked ? 'unlike this song' : 'like this song'} onClick={likePlaying}>
-                    <span aria-hidden="true">{likeGlyph(liked)}</span> {liked ? 'liked' : 'like'}
+                  <button
+                    class={`pp-act${liked ? ' is-on' : ''}`}
+                    aria-pressed={liked}
+                    aria-label={liked ? 'Unlike this song' : 'Like this song: it is kept in Library → Songs'}
+                    onClick={likePlaying}
+                  >
+                    <span aria-hidden="true">{likeGlyph(liked)}</span> song
                   </button>
                 )}
                 <button class="pp-act" onClick={() => openShare(st)}>
@@ -526,8 +537,8 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
             {!props.preview && (
               // The same row as the Cover page's, so the cover keeps its size as the swipe lands.
               <div class="pp-acts">
-                <span class="pp-act">{favGlyph(fav)} {fav ? 'saved' : 'save'}</span>
-                {likes && <span class="pp-act">{likeGlyph(liked)} {liked ? 'liked' : 'like'}</span>}
+                <span class="pp-act">{favGlyph(fav)} station</span>
+                {likes && <span class="pp-act">{likeGlyph(liked)} song</span>}
                 <span class="pp-act">⤴ share</span>
                 {!plain && <span class="pp-act">● {rec ? 'stop' : 'rec'}</span>}
               </div>

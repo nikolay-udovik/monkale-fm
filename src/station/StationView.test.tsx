@@ -311,7 +311,7 @@ describe('Station page', () => {
       expect(slots[0]!.querySelector('.st-details__body')).not.toBeNull()
       expect(slots[slots.length - 1]!.classList.contains('pp-ghost--cover')).toBe(true)
       expect(slots.filter((e) => e.classList.contains('pp-ghost')).every((e) => e.hasAttribute('inert') && e.getAttribute('aria-hidden') === 'true')).toBe(true)
-      expect(r.querySelector('.pp-page--cover .pp-acts')?.textContent).toMatch(/save.*share.*rec/)
+      expect(r.querySelector('.pp-page--cover .pp-acts')?.textContent).toMatch(/station.*share.*rec/)
       expect(r.querySelector('.pp-page--viz .pp-viz')?.children.length).toBe(0) // not drawn while another page shows
       expect(r.querySelectorAll('.pp-dots button')).toHaveLength(3)
       expect(r.querySelector('.pp-ctl .pp-btn--play')).not.toBeNull()

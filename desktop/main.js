@@ -1,6 +1,6 @@
 // MonkaleFM desktop Shell: serves the web build from app://monkale and lifts CORS and mixed content for the app's own
 // media and fetch requests, so every Station plays and its title, EQ and Visualizer work (like the radiosh client).
-const { app, BrowserWindow, Menu, protocol, session, shell, screen } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, screen } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -101,6 +101,24 @@ function trackState(win) {
 
 const isExternal = (url) => /^(https?|mailto):/i.test(url)
 
+/**
+ * Windows shows a notification only for an app it knows: the app's ID, and a Start menu shortcut that carries it. The portable
+ * .exe has no installer, so it adds that shortcut itself (pointing at the .exe, which also puts MonkaleFM in the Start menu).
+ */
+function windowsNotifications() {
+  if (process.platform !== 'win32') return
+  const id = 'io.monkale.fm'
+  app.setAppUserModelId(id)
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath
+  const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'MonkaleFM.lnk')
+  try {
+    const fs = require('node:fs')
+    shell.writeShortcutLink(link, fs.existsSync(link) ? 'update' : 'create', { target: exe, appUserModelId: id, description: 'MonkaleFM' })
+  } catch (e) {
+    console.warn(`notifications: no Start menu shortcut: ${e}`)
+  }
+}
+
 let win = null
 function createWindow() {
   const st = loadState()
@@ -159,12 +177,31 @@ if (!app.requestSingleInstanceLock()) {
     win.focus()
   })
 
+  // Chat notifications: a click on one brings the window back (the page then opens that Station Room).
+  ipcMain.on('monkale:focus', () => {
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
+
   app.whenReady().then(() => {
+    windowsNotifications()
     protocol.handle('app', serve)
     liftCors(session.defaultSession)
+    // Our own page only. A custom scheme's URL has the origin "null", so the scheme and host are compared, not `.origin`.
+    const ours = (url) => {
+      try {
+        const u = new URL(url)
+        return `${u.protocol}//${u.host}` === ORIGIN
+      } catch {
+        return false
+      }
+    }
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-      cb(new URL(details.requestingUrl || wc.getURL()).origin === ORIGIN)
+      cb(ours(details.requestingUrl || wc.getURL()))
     })
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => ours(details?.requestingUrl || origin || wc?.getURL() || ''))
     // No menu bar on Linux and Windows. macOS needs a menu for Cmd+Q, copy and paste.
     if (process.platform === 'darwin') {
       Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]))
