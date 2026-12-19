@@ -1,6 +1,6 @@
 // The Song log: each song title a Station resolves is kept on this device with the time and the Station, so a Listener can
 // look a song up later without Shazam, and export the list to build a playlist in another app (CSV or plain text).
-// On by default (Settings → Data → Song log); kept 30 days by default, or 7, 90 or forever. A liked song (♥) stays past
+// On by default (Settings → Data → Song log); kept 24 hours by default, or 7, 30, 90 days or forever. A liked song (♥) stays past
 // the keep time (Keep liked songs, on by default), and can be exported on its own. Stored under its own key, mr:v1:songlog, never in the JSON backup.
 import { computed, effect, signal } from '@preact/signals'
 import { nowPlaying, setStatus, settings } from '../core/store'
@@ -62,11 +62,22 @@ export function songOf(np: Pick<NowPlaying, 'station' | 'state' | 'title' | 'art
   if (!st || np.state !== 'playing') return null
   const split = np.artist?.trim() && np.track?.trim() ? { artist: np.artist.trim(), track: np.track.trim() } : null
   const title = np.title?.trim() || (split ? `${split.artist} - ${split.track}` : np.track?.trim() || '')
-  if (!title) return null
+  if (!title || isPromo(title)) return null
   const name = fold(st.name)
   if (fold(title) === name || (split && fold(`${split.artist} - ${split.track}`) === name)) return null
   return { at, uuid: st.uuid, station: st.name.trim() || st.uuid, ...(split ?? {}), title }
 }
+
+/**
+ * A title with a web address is the Station talking ("Tracklist: https://dancewave.online/"), not a song: never logged,
+ * nothing to like (user, 2026-12-19). Pure.
+ */
+export function isPromo(title: string): boolean {
+  return /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i.test(title)
+}
+
+/** A title back within this many of its Station's newest lines is a slogan taking turns with others, not a new song. */
+export const RECENT_REPEAT = 3
 
 /** Entries younger than `days` (0 keeps all), or liked while `keepLiked`, at most SONGLOG_MAX. Pure. */
 export function pruneSongs(list: readonly SongEntry[], days: Settings['trackLogDays'], now: number, keepLiked = true): SongEntry[] {
@@ -76,22 +87,26 @@ export function pruneSongs(list: readonly SongEntry[], days: Settings['trackLogD
 }
 
 /**
- * `list` with `e` added at the front, or the same list when `e` repeats the last song logged for its Station (by raw title
- * or by artist and track). A repeat that now has the artist and track the logged one lacked fills them in. Pure.
+ * `list` with `e` added at the front, or the same list when `e` repeats one of the last RECENT_REPEAT songs logged for its
+ * Station (by raw title or by artist and track): the same song again, or slogans taking turns ("All about Dance…",
+ * "Tracklist: …", every 15 s, user 2026-12-19). A repeat of the last one that now has the artist and track it lacked fills
+ * them in. Pure.
  */
 export function addSong(list: readonly SongEntry[], e: SongEntry): SongEntry[] {
-  const i = list.findIndex((x) => x.uuid === e.uuid)
-  const last = i >= 0 ? list[i]! : null
-  if (last) {
-    const lk = keysOf(last)
-    if (keysOf(e).some((k) => lk.includes(k))) {
-      if (e.artist && e.track && !(last.artist && last.track)) {
-        const next = list.slice()
-        next[i] = { ...last, artist: e.artist, track: e.track }
-        return next
-      }
-      return list as SongEntry[]
+  const ek = keysOf(e)
+  let seen = 0
+  for (let i = 0; i < list.length && seen < RECENT_REPEAT; i++) {
+    const x = list[i]!
+    if (x.uuid !== e.uuid) continue
+    seen++
+    const xk = keysOf(x)
+    if (!ek.some((k) => xk.includes(k))) continue
+    if (seen === 1 && e.artist && e.track && !(x.artist && x.track)) {
+      const next = list.slice()
+      next[i] = { ...x, artist: e.artist, track: e.track }
+      return next
     }
+    return list as SongEntry[]
   }
   return [e, ...list]
 }
@@ -145,6 +160,10 @@ export function repairSongs(list: readonly SongEntry[]): SongEntry[] {
   let out: SongEntry[] = []
   for (let i = list.length - 1; i >= 0; i--) {
     let e = list[i]!
+    if (!e.liked && isPromo(e.title)) {
+      changed = true
+      continue
+    }
     const clean = cleanStreamTitle(e.title)
     if (clean !== e.title) {
       const p = parseArtistTitle(clean)
@@ -154,7 +173,8 @@ export function repairSongs(list: readonly SongEntry[]): SongEntry[] {
     const next = addSong(out, e)
     if (next === out || next.length === out.length) {
       changed = true
-      const j = next.findIndex((x) => x.uuid === e.uuid)
+      const ek = keysOf(e)
+      const j = next.findIndex((x) => x.uuid === e.uuid && keysOf(x).some((k) => ek.includes(k)))
       if (e.liked && j >= 0 && !next[j]!.liked) {
         const copy = next.slice()
         copy[j] = { ...next[j]!, liked: true }

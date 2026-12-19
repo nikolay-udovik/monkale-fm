@@ -329,15 +329,14 @@ describe('Discover search mode', () => {
       }
       expect(order).toEqual(['list', 'map', 'query'])
     })
-    it('the arrows go to the column on that side: list → map, list ← filters, filters → list', () => {
-      setRegion('list')
-      act(() => void discoverTab.onKey!(key('ArrowRight')))
-      expect(discoverRegion.value).toBe('map')
-      setRegion('list')
-      act(() => void discoverTab.onKey!(key('ArrowLeft')))
-      expect(discoverRegion.value).toBe('filters')
-      act(() => void discoverTab.onKey!(key('ArrowRight')))
-      expect(discoverRegion.value).toBe('list')
+    it('← and → switch between the list and the filters, never to the map (it would keep the arrows)', () => {
+      for (const arrow of ['ArrowLeft', 'ArrowRight']) {
+        setRegion('list')
+        act(() => void discoverTab.onKey!(key(arrow)))
+        expect(discoverRegion.value).toBe('filters')
+        act(() => void discoverTab.onKey!(key(arrow)))
+        expect(discoverRegion.value).toBe('list')
+      }
     })
     it('narrower than that: two columns with the Map │ Filters tabs, as before', () => {
       act(() => void (viewport.value = { w: 1280, h: 800, coarse: false }))

@@ -19,6 +19,10 @@ object Playback {
         private set
     var album = ""
         private set
+
+    /** The picture the page shows for it (the song's cover, else the Station's logo): an http(s) URL, or "". */
+    var art = ""
+        private set
     var state = NONE
         private set
 
@@ -32,7 +36,8 @@ object Playback {
     /** Delivers a transport action (from the notification, headset, lock screen) to the page. Set by the activity. */
     var sink: ((String) -> Unit)? = null
 
-    fun setMeta(title: String, artist: String, album: String) {
+    fun setMeta(title: String, artist: String, album: String, art: String = "") {
+        this.art = art
         this.title = title
         this.artist = artist
         this.album = album

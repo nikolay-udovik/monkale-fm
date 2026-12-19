@@ -68,7 +68,7 @@ class ShellBridge(private val activity: Activity, private val webView: WebView) 
         }
         when (m.optString("t")) {
             "meta" -> {
-                Playback.setMeta(m.optString("title"), m.optString("artist"), m.optString("album"))
+                Playback.setMeta(m.optString("title"), m.optString("artist"), m.optString("album"), m.optString("art"))
                 Playback.sync(activity)
             }
             "actions" -> {

@@ -241,7 +241,7 @@ export interface Settings {
   /** Song log: each resolved track title is kept on this device with the time and the Station (Library → Tracks). On by default. */
   trackLog: boolean
   /** Days the Song log keeps a track; 0 = forever. */
-  trackLogDays: 0 | 7 | 30 | 90
+  trackLogDays: 0 | 1 | 7 | 30 | 90
   /** Liked songs (♥) stay in the Song log past the keep time. On by default. */
   keepLiked: boolean
   /** Library → Recent: remember the Stations played. Off: nothing is kept, the list is emptied and the Recent tab hides. On by default. */

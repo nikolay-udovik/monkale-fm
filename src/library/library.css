@@ -27,6 +27,11 @@ html.is-touch .lib__backup-btn { min-height: 44px; padding: 0 1ch; }
 .lib__find input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 /* Songs (the Song log): a muted line and the export buttons over the list, then one row per song: time, song, Station. */
 .lib__songs { padding: 0 1ch; line-height: 1.6; }
+/* The note over the Songs list: what it is, in a frame titled on its border, until its close ✕. */
+.lib__note { position: relative; margin: 0.9em 0 0.5em; padding: 0.5em 1ch 0.4em; border: 1px solid var(--accent); color: var(--fg); line-height: 1.5; }
+.lib__note::before { content: attr(data-title); position: absolute; top: -0.75em; left: 1ch; padding: 0 1ch; background: var(--bg); color: var(--accent); text-transform: uppercase; line-height: 1.3; }
+.lib__note-x { position: absolute; top: -0.75em; right: 1ch; background: var(--bg); line-height: 1.3; }
+html.is-touch .lib__note-x .mr-sheet__close { min-height: 0; padding: 0 1ch; }
 .lib-song.mr-row, .has-extra .lib-song.mr-row { --cols: 2ch 11ch minmax(12ch, 1fr) minmax(0, 30ch); cursor: pointer; }
 .lib-song__line { color: var(--fg); }
 /* ♡ on each row likes the song; a liked song's ♥ is lit. A glyph, not a box: same cell as the text. */

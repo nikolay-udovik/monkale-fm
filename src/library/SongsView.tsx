@@ -3,7 +3,9 @@
 // for a playlist elsewhere, and clears the log (press twice).
 import { getCursor, setCursor, setStatus, settings } from '../core/store'
 import type { KeyInput } from '../core/types'
-import { Empty } from '../ui/kit'
+import { signal } from '@preact/signals'
+import { readJSON, writeJSON } from '../core/persist'
+import { CloseX, Empty } from '../ui/kit'
 import { VirtualList } from '../ui/VirtualList'
 import { clampIndex } from '../ui/virtual'
 import { copyText } from '../ui/actions'
@@ -24,17 +26,32 @@ export function rowTime(at: number, now = Date.now()): string {
   return dayKey(d) === dayKey(new Date(now)) ? hm : `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`
 }
 
-/** Touch screens: the keep time in one short line (the buttons say the rest). Pure. */
-export function keepShort(days: number, keepLiked = false): string {
-  if (days === 0) return 'Kept on this device.'
-  return `Kept ${days} days on this device${keepLiked ? ', liked ones stay' : ''}.`
+/** What the Song log is, in the note over it: what lands here, when it goes, how to keep and export. Pure. */
+export function songsNoteText(days: number, keepLiked = true): string {
+  const keep = days === 0 ? '' : days === 1 ? '24 hours' : `${days} days`
+  const wiped = !keep ? 'They stay until you clear them.' : keepLiked ? `They're wiped after ${keep} unless you ♥ save them.` : `They're wiped after ${keep}, ♥ saved ones too.`
+  return `Songs you hear on the radio land here. ${wiped} Export them to build a playlist in another app.`
 }
 
-/** The muted line over the list, with the actual keep time. Pure. */
-export function keepText(days: number, keepLiked = false): string {
-  const kept = days === 0 ? 'kept' : `kept ${days} days`
-  const liked = days > 0 && keepLiked ? ' (liked ones stay)' : ''
-  return `Songs you heard, ${kept} on this device${liked}. Export them to build a playlist in another app.`
+const SONGS_NOTE_KEY = 'mr:v1:songsNote'
+/** The note was closed: it stays closed (until the app's data is erased). */
+export const songsNoteClosed = signal(readJSON<boolean>(SONGS_NOTE_KEY, false) === true)
+export function closeSongsNote(): void {
+  writeJSON(SONGS_NOTE_KEY, true)
+  songsNoteClosed.value = true
+}
+
+/** The framed note over the Songs list, on every screen, until its close ✕ (user, 2026-12-19). */
+function SongsNote() {
+  if (songsNoteClosed.value) return null
+  return (
+    <div class="lib__note" data-title="song log" role="note">
+      <span class="lib__note-x">
+        <CloseX onClick={closeSongsNote} title="close this note" />
+      </span>
+      {songsNoteText(settings.value.trackLogDays, settings.value.keepLiked)}
+    </div>
+  )
 }
 
 export async function copySong(e: SongEntry): Promise<void> {
@@ -64,7 +81,6 @@ function onClear(): void {
 
 /** The line over the Songs list: what it is, and `[ ♥ show liked only ] [ export CSV ] [ export text ] [ clear ]`. */
 export function SongsBar() {
-  const days = settings.value.trackLogDays
   const liked = likedOnly.value
   const empty = (liked ? songLog.value.filter((e) => e.liked) : songLog.value).length === 0
   // Touch: a short line, then the four buttons as an even row of finger-sized cells (no [ ] brackets).
@@ -72,7 +88,7 @@ export function SongsBar() {
   const label = (desk: string, touch: string) => (t ? touch : `[ ${desk} ]`)
   return (
     <div class={`lib__songs${t ? ' lib__songs--touch' : ''}`} role="group" aria-label="Song log">
-      <div class="tone-muted">{t ? keepShort(days, settings.value.keepLiked) : keepText(days, settings.value.keepLiked)}</div>
+      <SongsNote />
       <div class="lib__songs-acts">
         <button
           class={`lib__backup-btn ${liked ? 'tone-accent2' : 'tone-muted'}`}

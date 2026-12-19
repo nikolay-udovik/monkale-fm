@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   idleStation: 30,
   backupReminder: true,
   trackLog: true,
-  trackLogDays: 30,
+  trackLogDays: 1, // 24 hours: the log is for "what was that song?", a ♥ keeps one (user, 2026-12-19)
   keepLiked: true,
   recentOn: true,
   recentDays: 30,

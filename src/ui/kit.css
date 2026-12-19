@@ -10,7 +10,10 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: var(--fs)/var(--lh) var(--font); }
-::selection { background: var(--accent); color: var(--bg); }
+/* Selected text. Its own tokens, fixed at the root: inside a reverse-video selection --accent turns into bg (below), and text
+   selected there was drawn bg on bg, invisible (user, 2026-12-19). There it takes the page's own colours instead. */
+:root { --sel-bg: var(--accent); --sel-fg: var(--bg); }
+::selection { background: var(--sel-bg); color: var(--sel-fg); }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 /* Reverse video: the one hover, focus and selection look. */
 button:not(:disabled):focus-visible { background: var(--fg); color: var(--bg); outline: 0; }
@@ -110,8 +113,10 @@ html:not(.is-touch) ::-webkit-scrollbar-corner { background: var(--bg); }
 .mr-cpick__item.is-sel, .mr-row.is-sel, .mr-facet.is-sel, .mr-settings__nav.is-focused .mr-snav.is-sel, .mr-set.is-sel, .mr-mode.mode-insert,
 .mr-pal.is-sel, .mr-subtab.is-on, .mr-bnav__btn.is-active {
   --accent: var(--bg); --accent2: var(--bg); --muted: var(--bg); --warn: var(--bg); --error: var(--bg); --border: var(--bg);
+  --sel-bg: var(--bg); --sel-fg: var(--fg);
 }
 /* Where a touch layout drops the fill of a selection, its children take the page's colours again. */
 html.is-touch .dc-frow.is-sel, html.is-touch .dc-fcol__toggle.is-sel, html.is-mobile .mr-set.is-sel, html.is-tablet .mr-set.is-sel {
   --accent: inherit; --accent2: inherit; --muted: inherit; --warn: inherit; --error: inherit; --border: inherit;
+  --sel-bg: inherit; --sel-fg: inherit;
 }

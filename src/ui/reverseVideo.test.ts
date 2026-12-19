@@ -37,6 +37,11 @@ describe('reverse video keeps its children readable', () => {
     for (const t of ['accent', 'accent2', 'muted', 'warn', 'error', 'border']) expect(rule![0]).toContain(`--${t}: var(--bg)`)
   })
 
+  it('text selected inside a selection stays readable: its own tokens, the page colours there (accent is bg there)', () => {
+    expect(kit).toContain('::selection { background: var(--sel-bg); color: var(--sel-fg); }')
+    expect(rule![0]).toContain('--sel-bg: var(--bg); --sel-fg: var(--fg);')
+  })
+
   it('lists every persistent reverse-video selector in the app (hover, active and focus states aside)', () => {
     const missing: string[] = []
     for (const f of walk(SRC)) {

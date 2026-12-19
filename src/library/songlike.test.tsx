@@ -14,7 +14,7 @@ import { canLike, currentSongIndex, nowLiked, pruneSongs, sanitizeSongs, songLog
 import { initLibrary } from '.'
 import { LibraryView } from './LibraryView'
 import { libraryFilter, likedOnly } from './state'
-import { keepText } from './SongsView'
+import { songsNoteClosed, songsNoteText } from './SongsView'
 import { dispatchKey } from '../ui/keymap'
 import { keyGuide } from '../ui/keyGuide'
 import { sectionRows } from '../ui/settingsModel'
@@ -163,20 +163,24 @@ describe('Library → Songs: liked songs', () => {
     expect(name).toMatch(/^monkalefm-liked-songs-\d{4}-\d\d-\d\d\.txt$/)
     expect(blob.size).toBe('C - Three\n'.length)
   })
-  it('on a phone: one short line and an even row of four finger-sized buttons', () => {
+  it('on a phone: the note and an even row of four finger-sized buttons', () => {
     act(() => void (viewport.value = { w: 390, h: 844, coarse: true }))
     try {
       const bar = root.querySelector('.lib__songs.lib__songs--touch')!
-      expect(bar.querySelector('.tone-muted')!.textContent).toBe('Kept 30 days on this device, liked ones stay.')
+      expect(bar.querySelector('.lib__note')!.textContent).toContain("They're wiped after 24 hours unless you ♥ save them.")
       expect([...bar.querySelectorAll('.lib__songs-acts button')].map((b) => b.textContent)).toEqual(['♡ liked', '⇩ CSV', '⇩ text', 'clear'])
     } finally {
       act(() => void (viewport.value = { w: 1280, h: 800, coarse: false }))
     }
   })
-  it('the keep line says liked songs stay while they do', () => {
-    expect(root.querySelector('.lib__songs')!.textContent).toContain('kept 30 days on this device (liked ones stay)')
-    expect(keepText(30, false)).not.toContain('liked')
-    expect(keepText(0, true)).not.toContain('liked')
+  it('the note says ♥ saves a song while liked ones stay; its close ✕ hides it for good', () => {
+    expect(root.querySelector('.lib__note')!.textContent).toContain('unless you ♥ save them')
+    expect(songsNoteText(1, false)).not.toContain('unless')
+    expect(songsNoteText(0, true)).not.toContain('♥')
+    act(() => (root.querySelector('.lib__note .mr-sheet__close') as HTMLButtonElement).click())
+    expect(root.querySelector('.lib__note')).toBeNull()
+    expect(songsNoteClosed.value).toBe(true)
+    act(() => void (songsNoteClosed.value = false))
   })
 })
 

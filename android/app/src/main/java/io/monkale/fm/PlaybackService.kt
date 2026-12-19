@@ -89,11 +89,15 @@ class PlaybackService : Service() {
             return
         }
         s.isActive = true
+        // The picture loads in the background and renders again once it is in.
+        ArtLoader.want(Playback.art) { render() }
+        val art = ArtLoader.bitmap.takeIf { ArtLoader.url == Playback.art }
         s.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, Playback.title.ifEmpty { getString(R.string.notif_idle_title) })
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, Playback.artist)
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, Playback.album)
+                .apply { if (art != null) putBitmap(MediaMetadata.METADATA_KEY_ART, art) }
                 .build(),
         )
         s.setPlaybackState(
@@ -144,6 +148,7 @@ class PlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_TRANSPORT)
+        ArtLoader.bitmap?.takeIf { ArtLoader.url == Playback.art }?.let { b.setLargeIcon(it) }
         val shown = ArrayList<Int>()
         if ("previoustrack" in Playback.actions) {
             b.addAction(action(android.R.drawable.ic_media_previous, R.string.action_previous, "previoustrack"))

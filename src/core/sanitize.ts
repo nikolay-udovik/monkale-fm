@@ -294,7 +294,7 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   idleStation: (v) => (v === 0 || v === 30 || v === 60 || v === 120 ? v : undefined),
   backupReminder: bool,
   trackLog: bool,
-  trackLogDays: (v) => (v === 0 || v === 7 || v === 30 || v === 90 ? v : undefined),
+  trackLogDays: (v) => (v === 0 || v === 1 || v === 7 || v === 30 || v === 90 ? v : undefined),
   keepLiked: bool,
   recentOn: bool,
   recentDays: (v) => (v === 0 || v === 7 || v === 30 || v === 90 ? v : undefined),

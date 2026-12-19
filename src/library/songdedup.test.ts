@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, IDLE_NOW_PLAYING, nowPlaying, settings } from '../cor
 import type { Station } from '../core/types'
 import { cleanStreamTitle } from '../core/util'
 import { titleFields } from '../audio/icy'
-import { addSong, repairSongs, songOf, type SongEntry } from './songlog'
+import { addSong, isPromo, repairSongs, songOf, type SongEntry } from './songlog'
 
 const RMC = (start: string, end: string, pos: string) =>
   `Let's Go~Jaden Bojsen & David Guetta~~2024~UKWLG2400097~158~2026-12-19T${start}~2026-12-19T${end}~Radio Monte Carlo Running~${pos}~a7f9f973-d626-48ca-bec5-1cb2239598f7`
@@ -54,5 +54,36 @@ describe('the Song log keeps one line per song', () => {
     expect(fixed.map((e) => e.title)).toEqual(['Dua Lipa - Levitating', "Jaden Bojsen & David Guetta - Let's Go"])
     expect(fixed[1]).toMatchObject({ at: 1, liked: true, artist: 'Jaden Bojsen & David Guetta' })
     expect(repairSongs(fixed)).toBe(fixed) // nothing left to repair: the same list
+  })
+})
+
+describe('Station talk is not a song (Dance Wave!, user 2026-12-19)', () => {
+  const DW = { ...ST, uuid: 'dw', name: 'Dance Wave!' }
+  const SLOGAN = 'All about Dance from 2000 till today!'
+  const LINK = 'Tracklist: https://dancewave.online/'
+  const heard = (title: string, at: number) => songOf({ ...IDLE_NOW_PLAYING, station: DW, state: 'playing', title }, at)
+  it('a title with a web address is never a song: not logged, nothing to like', () => {
+    expect(heard(LINK, 1)).toBeNull()
+    expect(heard('More at www.dancewave.online', 1)).toBeNull()
+    expect(isPromo('Daft Punk - One More Time')).toBe(false)
+    expect(isPromo('Mr. Probz - Waves')).toBe(false)
+  })
+  it('slogans taking turns every 15 s log once, not once per turn', () => {
+    let log: SongEntry[] = []
+    for (let i = 0; i < 40; i++) {
+      const e = heard(i % 2 ? LINK : i % 4 ? 'Station ID' : SLOGAN, i * 15_000)
+      if (e) log = addSong(log, e)
+    }
+    expect(log.map((e) => e.title)).toEqual(['Station ID', SLOGAN])
+  })
+  it('a real song after three others logs again', () => {
+    let log: SongEntry[] = []
+    for (const [i, t] of ['A - 1', 'B - 2', 'C - 3', 'D - 4', 'A - 1'].entries()) log = addSong(log, heard(t, i)!)
+    expect(log.map((e) => e.title)).toEqual(['A - 1', 'D - 4', 'C - 3', 'B - 2', 'A - 1'])
+  })
+  it('a log written before this is repaired on load: the links go, the turns fold, a liked one stays', () => {
+    const raw = (at: number, title: string, extra: Partial<SongEntry> = {}): SongEntry => ({ at, uuid: 'dw', station: 'Dance Wave!', title, ...extra })
+    const stored = [raw(6, LINK), raw(5, SLOGAN), raw(4, LINK, { liked: true }), raw(3, SLOGAN), raw(2, LINK), raw(1, SLOGAN)]
+    expect(repairSongs(stored).map((e) => [e.at, e.title])).toEqual([[4, LINK], [1, SLOGAN]])
   })
 })

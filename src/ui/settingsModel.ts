@@ -340,11 +340,11 @@ function recentRows(): SettingsRow[] {
   return rows
 }
 
-export const TRACK_LOG_DAYS = [7, 30, 90, 0] as const
+export const TRACK_LOG_DAYS = [1, 7, 30, 90, 0] as const
 
-/** The label of a Song log keep time: `7 days` … `forever`. */
+/** The label of a Song log keep time: `24 hours`, `7 days` … `forever`. */
 export function keepLabel(days: number): string {
-  return days === 0 ? 'forever' : `${days} days`
+  return days === 0 ? 'forever' : days === 1 ? '24 hours' : `${days} days`
 }
 
 /** Settings → Data: the Song log switch, how long it keeps songs and whether liked ones stay (while on), and a clear that asks first. Off keeps the log. */

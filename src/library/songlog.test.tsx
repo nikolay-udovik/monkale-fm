@@ -31,7 +31,7 @@ import {
 import { initLibrary } from '.'
 import { LibraryView } from './LibraryView'
 import { libraryFilter, shownFilter } from './state'
-import { keepText, rowTime } from './SongsView'
+import { rowTime, songsNoteText } from './SongsView'
 import { dispatchKey } from '../ui/keymap'
 import { sectionRows } from '../ui/settingsModel'
 import { dataDangerOpen } from '../ui/state'
@@ -160,6 +160,7 @@ describe('keep time and cap', () => {
   it('when the setting changes: a shorter keep time prunes at once', () => {
     const t = Date.now()
     kv.setItem(SONGLOG_KEY, JSON.stringify([entry(t - DAY, 'a', 'new'), entry(t - 20 * DAY, 'a', 'mid')]))
+    settings.value = { ...settings.value, trackLogDays: 30 }
     const stop = initSongLog()
     expect(songLog.value).toHaveLength(2)
     settings.value = { ...settings.value, trackLogDays: 7 }
@@ -232,12 +233,14 @@ describe('export builders', () => {
     expect(songsFileName('csv', new Date(2026, 0, 2))).toBe('monkalefm-songs-2026-01-02.csv')
     expect(songsFileName('txt', new Date(2026, 0, 2))).toBe('monkalefm-songs-2026-01-02.txt')
   })
-  it('row time: hh:mm today, mm-dd hh:mm before; the keep line says the days or forever', () => {
+  it('row time: hh:mm today, mm-dd hh:mm before; the note says what the log is and when it is wiped', () => {
     const now = new Date(2026, 11, 17, 12, 0).getTime()
     expect(rowTime(t0, now)).toBe('09:05')
     expect(rowTime(t0 - DAY, now)).toBe('12-16 09:05')
-    expect(keepText(30)).toBe('Songs you heard, kept 30 days on this device. Export them to build a playlist in another app.')
-    expect(keepText(0)).toContain('Songs you heard, kept on this device.')
+    expect(songsNoteText(1)).toBe("Songs you hear on the radio land here. They're wiped after 24 hours unless you ♥ save them. Export them to build a playlist in another app.")
+    expect(songsNoteText(30)).toContain("wiped after 30 days unless you ♥ save them")
+    expect(songsNoteText(7, false)).toContain("wiped after 7 days, ♥ saved ones too.")
+    expect(songsNoteText(0)).toContain('They stay until you clear them.')
   })
 })
 
@@ -274,11 +277,11 @@ describe('Library → Songs', () => {
     act(() => void (settings.value = { ...settings.value, trackLog: false }))
     expect(chips()).toEqual(['[ ★ Favorites 0 ]', '[ ⟲ Recent 0 ]'])
   })
-  it('lists the songs newest first with the Station muted, and the keep line', () => {
+  it('lists the songs newest first with the Station muted, under the note', () => {
     act(() => void (libraryFilter.value = 'tracks'))
     expect([...root.querySelectorAll('.lib-song__line')].map((n) => n.textContent)).toEqual(['C – Three', 'Jingle'])
     expect([...root.querySelectorAll('.lib-song__station')].map((n) => n.textContent)).toEqual(['Bravo FM', 'Alpha'])
-    expect(root.querySelector('.lib__songs')!.textContent).toContain('kept 30 days on this device')
+    expect(root.querySelector('.lib__note')!.textContent).toContain('Songs you hear on the radio land here.')
     expect(root.querySelector('.mr-box__right')!.textContent).toBe('2 songs')
   })
   it('turning the log off while on Songs falls back to Favorites', () => {
@@ -330,7 +333,10 @@ describe('Settings → Data: Song log rows', () => {
   const row = (k: string) => sectionRows('data').find((r) => r.key === k)
   it('a switch, the keep time (only while on), and a clear that asks first', async () => {
     expect(row('trackLog')!.value).toBe('on')
-    expect(row('trackLogDays')!.value).toBe('30 days')
+    expect(row('trackLogDays')!.value).toBe('24 hours')
+    row('trackLogDays')!.adjust!(1)
+    expect(settings.value.trackLogDays).toBe(7)
+    row('trackLogDays')!.adjust!(1)
     row('trackLogDays')!.adjust!(1)
     expect(settings.value.trackLogDays).toBe(90)
     row('trackLogDays')!.adjust!(1)

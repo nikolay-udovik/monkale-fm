@@ -1,6 +1,6 @@
 // Idle → Station page (spec §27): fake timers, the skip conditions, the setting values.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS, IDLE_NOW_PLAYING, activeTab, disclaimerOpen, helpOpen, mode, nowPlaying, settings, vizFullscreen } from '../core/store'
+import { DEFAULT_SETTINGS, IDLE_NOW_PLAYING, activeTab, disclaimerOpen, helpOpen, mode, nowPlaying, settings, status, vizFullscreen } from '../core/store'
 import type { Station } from '../core/types'
 import { IDLE_EVENTS, idleBlocked, shouldShowStation, startIdle } from './idle'
 
@@ -35,6 +35,8 @@ describe('idle → Station', () => {
     expect(activeTab.value).toBe('library')
     secs(2)
     expect(activeTab.value).toBe('station')
+    // The status line says why, and where to turn it off.
+    expect(status.value?.text).toBe('no input for 30 s, so Now playing opened · Settings → Appearance turns this off')
   })
 
   it('watches keydown, pointerdown, pointermove, wheel and touchstart: each one restarts the wait', () => {

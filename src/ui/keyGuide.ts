@@ -82,8 +82,9 @@ export function keyGuide(page: TabId, focus: GuideFocus): GuideItem[] {
   // elsewhere only while there is a song playing to like.
   const likes = page === 'library' && focus === 'songs' ? settings.value.trackLog : canLike.value
   const out = own.filter((it) => (chatPanelsOn.value || it.keys !== 'i') && (likes || it.keys !== 'l'))
-  // Three columns (Filters | Stations | Map): from the list, ← is the filters and → the map.
-  if (page === 'discover' && focus === 'list' && filterColumn.value) return out.flatMap((it) => (it.keys === '→' ? [g('←', 'filters'), g('→', 'map')] : [it]))
+  // Three columns (Filters | Stations | Map): ← and → switch between the list and the filters.
+  if (page === 'discover' && filterColumn.value && focus === 'list') return out.map((it) => (it.keys === '→' ? g('←/→', 'filters') : it))
+  if (page === 'discover' && filterColumn.value && focus === 'filters') return out.map((it) => (it.keys === '←' ? g('←/→', 'list') : it))
   return out
 }
 
