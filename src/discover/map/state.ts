@@ -21,6 +21,8 @@ import type { Place } from '../geobin'
 import { type GeoData, type GeoPaths, buildGeoPaths, loadGeoData } from './geodata'
 import { type ApproxPoint, buildCountryAnchors, stationPoint } from './approx'
 import { createNearFetcher } from './near'
+import { type DensityCell, decodeDensity } from './density'
+import { fetchWithTimeout } from '../../core/util'
 import {
   type View,
   clampView,
@@ -282,6 +284,23 @@ export function ensureMapData(): void {
     (p) => (placeList.value = p.places),
     () => undefined,
   )
+  void loadDensity()
+}
+
+/** How many Stations sit in each 0.5° cell (data/density.bin, made at release). Null until loaded, or when the file is missing (a dev build). */
+export const densityCells = signal<DensityCell[] | null>(null)
+export const DENSITY_URL = './data/density.bin'
+
+async function loadDensity(): Promise<void> {
+  try {
+    const res = await fetchWithTimeout(DENSITY_URL, { timeoutMs: 15000 })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const cells = decodeDensity(new Uint8Array(await res.arrayBuffer()))
+    densityCells.value = cells.length ? cells : null
+    log('map', `density: ${cells.length} cells`)
+  } catch (e) {
+    log('map', `density.bin not loaded (${e instanceof Error ? e.message : String(e)}): the map shows only what it fetched`, 'debug')
+  }
 }
 
 // ---------- near-view Stations ----------

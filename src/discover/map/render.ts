@@ -23,8 +23,14 @@ import {
   type Pt,
 } from './cluster'
 import { APPROX_TAIL, type ApproxPoint } from './approx'
+import type { DensityPoint } from './density'
+
+/** What a density count stands for in a hit: no Station (a click on a cluster zooms, never selects). */
+const DENSITY_STATION: Station = { uuid: 'density', name: '', url: '', tags: [] }
 
 export interface Layers {
+  /** Counts of Stations per cell (data/density.bin): drawn as clusters, `[1.2k]`. */
+  density?: readonly DensityPoint[]
   results: Station[]
   near: Station[]
   favorites: Station[]
@@ -45,8 +51,10 @@ export interface Hit {
   x: number
   y: number
   st: Station
-  /** More than 1 for a cluster: `st` is its most voted Station. */
+  /** A cluster's count (`st` is its most voted Station). */
   count?: number
+  /** A cluster: a click zooms in on it (even a `[1]` from the density counts, which stands for no Station that is loaded). */
+  cluster?: boolean
   /** Where the Station's name label sits (css px), when it has one: a click on the label selects the Station too. */
   label?: Box
 }
@@ -348,6 +356,13 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
   }
   const results = plain(layers.results)
   const near = plain(layers.near)
+  // Density counts (data/density.bin): one weighted point per cell in view, clustered with the markers.
+  const density: Pt[] = []
+  for (const d of layers.density ?? []) {
+    const p = project(view, w, h, d.lat, d.lon)
+    if (p.x < -12 || p.x > w + 12 || p.y < -12 || p.y > h + 12) continue
+    density.push({ x: Math.round(p.x), y: Math.round(p.y), st: DENSITY_STATION, w: d.n })
+  }
   const playing = layers.playing ? at(layers.playing) : null
   const selected = layers.selected ? at(layers.selected) : null
   const listeners: Layout['listeners'] = []
@@ -356,11 +371,11 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
     if (p) listeners.push({ p, count: l.count, approx: !l.station.geo })
   }
 
-  const visible = results.length + near.length + favorites.length + listeners.length + (playing ? 1 : 0) + (selected ? 1 : 0)
+  const visible = results.length + near.length + density.length + favorites.length + listeners.length + (playing ? 1 : 0) + (selected ? 1 : 0)
   const few = visible <= FEW_STATIONS
   // A cluster cell is never narrower than its own `[nn]` text, so neighbouring counts do not overprint.
   const cell = few ? 0 : Math.max(clusterCellPx(view.zoom), Math.ceil(charW * 4) + 6)
-  const merged = [...results, ...near]
+  const merged = [...results, ...near, ...density]
   const nearIds = new Set(near.map((p) => p.st.uuid))
   const { singles, clusters } = clusterPoints(merged, cell)
   const sResults = singles.filter((p) => !nearIds.has(p.st.uuid))
@@ -445,7 +460,7 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
   const hits: Hit[] = []
   const taken: Box[] = [...pBoxes]
   for (const c of finalClusters) {
-    hits.push({ x: c.x, y: c.y, st: c.lead, count: c.count })
+    hits.push({ x: c.x, y: c.y, st: c.lead, count: c.count, cluster: true })
     taken.push(clusterBox(c))
   }
   for (const list of [fNear, fResults, fFavs]) {
@@ -471,7 +486,7 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
   const labelBox = new Map<string, Box>()
   for (const l of labels) if (l.ref) labelBox.set(l.ref, l.box)
   for (const k of hits) {
-    const b = k.count && k.count > 1 ? undefined : labelBox.get(k.st.uuid)
+    const b = k.cluster ? undefined : labelBox.get(k.st.uuid)
     if (b) k.label = b
   }
   return { results: fResults, near: fNear, favorites: fFavs, clusters: finalClusters, listeners: fListeners, playing, selected, you: !!layers.live?.you, labels, hits, taken, charW, lh }

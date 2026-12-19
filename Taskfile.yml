@@ -176,6 +176,11 @@ tasks:
     cmds:
       - bun run typecheck
 
+  density:
+    desc: Count every Radio Browser Station per 0.5° map cell into public/data/density.bin (the map's clusters; downloads the whole directory once). task release runs it
+    cmds:
+      - bun scripts/gen-density.ts
+
   icons:
     desc: Re-render public/icons/*.png from public/icon.svg
     cmds:
@@ -545,10 +550,12 @@ tasks:
         npx --yes wrangler deploy
 
   release:
-    desc: 'Preflight, build, pin locally, deploy to fm.monkale.io (Cloudflare), upload to Pinata, package desktop and Android, publish the GitHub Release and the cask, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it. DRY_RUN=1 pushes and publishes nothing'
+    desc: 'Preflight, count the map Stations (density), build, pin locally, deploy to fm.monkale.io (Cloudflare), upload to Pinata, package desktop and Android, publish the GitHub Release and the cask, then (in a terminal, with ENS_OWNER_WALLET_KEY set) offer to point ENS_NAME at it. DRY_RUN=1 pushes and publishes nothing'
     interactive: true
     cmds:
       - task: release:preflight
+      # The map's Station counts, from the directory as it is today (public/data/density.bin, not committed).
+      - task: density
       # Dry run: build the web app into a temp dir instead (see release:web:dry). Real run: the existing steps, unchanged.
       - task: release:web:dry
         if: '{{eq .DRY_RUN "1"}}'

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Station } from '../../core/types'
-import { NEAR_CAP_KM, createNearFetcher, nearKey, nearRadiusKm, nearRequestFor } from './near'
+import { NEAR_CAP_KM, NEAR_LIMIT, createNearFetcher, nearKey, nearRadiusKm, nearRequestFor } from './near'
 import { zoomForRadius } from './proj'
 
 const W = 840
@@ -44,7 +44,7 @@ describe('near fetcher', () => {
     await vi.advanceTimersByTimeAsync(2)
     expect(fetch).toHaveBeenCalledTimes(1)
     const call = fetch.mock.calls[0] as unknown as [number, number, number, number]
-    expect(call[3]).toBe(300)
+    expect(call[3]).toBe(NEAR_LIMIT)
     f.request(view, W, H)
     await vi.advanceTimersByTimeAsync(500)
     expect(fetch).toHaveBeenCalledTimes(1)
