@@ -2,7 +2,7 @@
 // minute tick for day/night. Nothing blinks or pulses (spec §18.7); zoom and pan redraw instantly.
 import { effect } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
-import { favorites, nowPlaying, palette, results } from '../../core/store'
+import { favorites, lastQuery, nowPlaying, palette, results } from '../../core/store'
 import { flagEmoji } from '../../core/flags'
 import type { Station } from '../../core/types'
 import { playStation } from '../../audio'
@@ -50,10 +50,27 @@ import {
   zoomBy,
   setRegion,
   showPlayingOnMap,
+  densityCells,
 } from './state'
+import { type DensityCell, type DensityPoint, densityPoints } from './density'
 
 const CLICK_SLOP = 4
 const MINUTE_MS = 60_000
+
+/**
+ * The density counts to draw (data/density.bin), less the Stations drawn as markers. Only without a search (a search shows
+ * its own results) and outside Live. Kept while the inputs are the same objects (layers rebuild on every view change).
+ */
+let densityMemo: { cells: readonly DensityCell[]; res: readonly Station[]; near: readonly Station[]; points: DensityPoint[] } | null = null
+function densityLayer(res: readonly Station[], near: readonly Station[]): DensityPoint[] | undefined {
+  const cells = densityCells.value
+  if (!cells || liveNowOn.value || lastQuery.value.trim()) return undefined
+  if (densityMemo?.cells !== cells || densityMemo.res !== res || densityMemo.near !== near) {
+    const loaded = [...res, ...near].flatMap((s) => (s.geo ? [s.geo] : []))
+    densityMemo = { cells, res, near, points: densityPoints(cells, loaded) }
+  }
+  return densityMemo.points
+}
 
 function buildLayers(): Layers {
   const res = results.value.filter((s) => s.geo)
@@ -82,6 +99,7 @@ function buildLayers(): Layers {
     }
   }
   return {
+    density: densityLayer(results.value, nearStations.value),
     results: res,
     near,
     favorites: favorites.value.map((f) => f.station).filter((s) => s.geo),
@@ -352,7 +370,7 @@ export function MapCanvas(props: { compact?: boolean }) {
       const h = hit(p.x, p.y, TOUCH_HIT_PX)
       if (h) {
         lastTap = null
-        if (h.count && h.count > 1) zoomBy(2.5, h.x, h.y)
+        if (h.cluster) zoomBy(2.5, h.x, h.y)
         else selectFromMap(h.st)
         return
       }
@@ -397,7 +415,7 @@ export function MapCanvas(props: { compact?: boolean }) {
         return
       }
       const h = hit(p.x, p.y)
-      const id = h && !(h.count && h.count > 1) ? h.st.uuid : null
+      const id = h && !h.cluster ? h.st.uuid : null
       if (hoverUuid.peek() !== id) hoverUuid.value = id
       cv.style.cursor = h ? 'pointer' : 'crosshair'
     }
@@ -410,7 +428,7 @@ export function MapCanvas(props: { compact?: boolean }) {
       if (d.moved) return
       const p = local(e)
       const h = hit(p.x, p.y)
-      if (h && h.count && h.count > 1) {
+      if (h?.cluster) {
         lastClick = null
         return zoomBy(2.5, h.x, h.y)
       }

@@ -4,7 +4,7 @@
 // (Radio Browser's `state` is often the city), else that capital (else the country's most populous place). An exact `geo`
 // always wins; this is only the fallback, and the map says `approx.` wherever it shows one.
 import type { Station } from '../../core/types'
-import { normalizeName } from '../../search/places'
+import { normalizeName } from '../../search/placeIndex'
 import type { Place } from '../geobin'
 
 export interface ApproxPoint {

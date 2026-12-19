@@ -5,6 +5,8 @@ export interface Pt {
   x: number
   y: number
   st: Station
+  /** A count of Stations (a density cell), not one Station: always drawn as a cluster, and counts as `w`. */
+  w?: number
 }
 
 export interface Cluster {
@@ -36,7 +38,12 @@ export const LABEL_MAX_CHARS = 18
  * holds fewer points) without any state.
  */
 export function clusterPoints(pts: Pt[], cell: number): { singles: Pt[]; clusters: Cluster[] } {
-  if (cell <= 0 || pts.length < 2) return { singles: pts.slice(), clusters: [] }
+  if (cell <= 0 || pts.length < 2) {
+    const singles: Pt[] = []
+    const clusters: Cluster[] = []
+    for (const p of pts) (p.w ? clusters.push({ x: p.x, y: p.y, count: p.w, lead: p.st, members: [p] }) : singles.push(p))
+    return { singles, clusters }
+  }
   const cells = new Map<number, Pt[]>()
   for (const p of pts) {
     const key = Math.floor(p.x / cell) * 65536 + Math.floor(p.y / cell)
@@ -47,19 +54,23 @@ export function clusterPoints(pts: Pt[], cell: number): { singles: Pt[]; cluster
   const singles: Pt[] = []
   const clusters: Cluster[] = []
   for (const l of cells.values()) {
-    if (l.length === 1) {
+    if (l.length === 1 && !l[0]!.w) {
       singles.push(l[0]!)
       continue
     }
+    // The centre is weighted by the counts, so a big city pulls the number towards it.
     let sx = 0
     let sy = 0
+    let n = 0
     let lead = l[0]!
     for (const p of l) {
-      sx += p.x
-      sy += p.y
+      const w = p.w ?? 1
+      sx += p.x * w
+      sy += p.y * w
+      n += w
       if ((p.st.votes ?? 0) > (lead.st.votes ?? 0)) lead = p
     }
-    clusters.push({ x: sx / l.length, y: sy / l.length, count: l.length, lead: lead.st, members: l })
+    clusters.push({ x: sx / n, y: sy / n, count: n, lead: lead.st, members: l })
   }
   return { singles, clusters }
 }

@@ -4,7 +4,7 @@ import { type View, halfDiagonalKm } from './proj'
 
 export const NEAR_MIN_ZOOM = 4
 export const NEAR_CAP_KM = 500
-export const NEAR_LIMIT = 300
+export const NEAR_LIMIT = 500
 export const NEAR_DEBOUNCE_MS = 400
 export const NEAR_TTL_MS = 10 * 60 * 1000
 const NEAR_ERROR_TTL_MS = 30 * 1000
