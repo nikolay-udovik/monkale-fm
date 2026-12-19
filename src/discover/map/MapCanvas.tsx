@@ -2,7 +2,7 @@
 // minute tick for day/night. Nothing blinks or pulses (spec §18.7); zoom and pan redraw instantly.
 import { effect } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
-import { favorites, lastQuery, nowPlaying, palette, results } from '../../core/store'
+import { favorites, nowPlaying, palette, results } from '../../core/store'
 import { flagEmoji } from '../../core/flags'
 import type { Station } from '../../core/types'
 import { playStation } from '../../audio'
@@ -51,6 +51,7 @@ import {
   setRegion,
   showPlayingOnMap,
   densityCells,
+  nearMatching,
   searchActive,
   admin1,
   ensureAdmin1,
@@ -68,7 +69,7 @@ const MINUTE_MS = 60_000
 let densityMemo: { cells: readonly DensityCell[]; res: readonly Station[]; near: readonly Station[]; points: DensityPoint[] } | null = null
 function densityLayer(res: readonly Station[], near: readonly Station[]): DensityPoint[] | undefined {
   const cells = densityCells.value
-  if (!cells || liveNowOn.value || lastQuery.value.trim()) return undefined
+  if (!cells || liveNowOn.value || searchActive.value) return undefined
   if (densityMemo?.cells !== cells || densityMemo.res !== res || densityMemo.near !== near) {
     const loaded = [...res, ...near].flatMap((s) => (s.geo ? [s.geo] : []))
     densityMemo = { cells, res, near, points: densityPoints(cells, loaded) }
@@ -82,7 +83,8 @@ function buildLayers(): Layers {
   const res = results.value.filter((s) => s.geo || approx0.has(s.uuid))
   const inRes = new Set(res.map((s) => s.uuid))
   const near: Station[] = []
-  if (!searchActive.value) for (const s of nearStations.value) if (s.geo && !inRes.has(s.uuid)) near.push(s)
+  // With a search, only the Stations around the view that match it.
+  for (const s of nearMatching.value) if (s.geo && !inRes.has(s.uuid)) near.push(s)
   const hoverId = hoverUuid.value
   const approx = approx0
   const np = nowPlaying.value.station

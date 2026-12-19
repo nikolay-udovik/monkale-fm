@@ -9,6 +9,7 @@ import { type LiveSelf, knownStations, liveGroups as buildLiveGroups, liveStatio
 import { log } from '../../core/log'
 import { flyMapTo, haversineKm, mapTarget } from '../../search/geo'
 import { parseQuery } from '../../search/query'
+import { compileFilter, sortStations } from '../../search/filter'
 import { buildPlaceIndex, loadPlaces, resolvePlace } from '../../search/places'
 import { searchFocus } from '../../ui/state'
 import { mobile, viewport } from '../../ui/mobile'
@@ -395,12 +396,45 @@ export const liveGroups = computed(() =>
 
 
 /** Stations inside the settled viewport (results plus near-fetched), nearest to the centre first. */
-/** A search (or a filter) is on: the map and its list show only its results, not the Stations around the view (user, 2026-12-19). */
-export const searchActive = computed(() => lastQuery.value.trim() !== '')
+/** The query the map follows: the last search the Listener ran, parsed. */
+const mapQuery = computed(() => parseQuery(lastQuery.value))
 
-/** What the map plots and the in-view list draws from: the results, and without a search the Stations near the view too. */
+/**
+ * A search or a filter is on (words, country, genre, language, codec, bitrate, `near:`...): the map and its list show only what
+ * matches (user, 2026-12-19). A sort alone (or a limit) is no search: it reorders what is there, it does not take any of it away.
+ */
+export const searchActive = computed(() => {
+  const q = mapQuery.value
+  return !!(
+    q.name.trim() ||
+    q.tags.length ||
+    q.countrycodes.length ||
+    q.country ||
+    q.languages.length ||
+    q.codecs.length ||
+    q.bitrateMin != null ||
+    q.bitrateMax != null ||
+    q.votesMin != null ||
+    q.clicksMin != null ||
+    q.httpsOnly ||
+    q.geoOnly ||
+    q.hls != null ||
+    q.favOnly ||
+    q.near
+  )
+})
+
+/** The Stations near the view that match the search (all of them without one): a zoomed-in search covers the area, not only its top results. */
+export const nearMatching = computed<Station[]>(() => {
+  const near = nearStations.value
+  if (!searchActive.value) return near
+  const keep = compileFilter(mapQuery.value)
+  return near.filter(keep)
+})
+
+/** What the map plots and the in-view list draws from: the results and the Stations near the view (those that match, with a search). */
 function mapSources(): Station[][] {
-  return searchActive.value ? [results.value] : [results.value, nearStations.value]
+  return [results.value, nearMatching.value]
 }
 
 /** A search's results without coordinates, at their city or country, so they are on the map too. */
@@ -417,9 +451,12 @@ export const resultApprox = computed(() => {
   return out
 })
 
+/** The Stations in view, nearest the centre first, or in the order the Listener picked (sort:clicks and so on). */
 export const inViewList = computed<Station[]>(() => {
   const { w, h } = mapSize.value
-  return stationsInView(mapSources(), settledView.value, w, h, undefined, resultApprox.value)
+  const list = stationsInView(mapSources(), settledView.value, w, h, undefined, resultApprox.value)
+  const sort = mapQuery.value.sort
+  return sort.length ? sortStations(list, sort) : list
 })
 
 /** Discover's two views, switched at the top: `Search` and `◉ Live`. Module-level, so it is remembered for the session. */
