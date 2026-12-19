@@ -72,7 +72,7 @@ function toggleFavorite(st: Station): void {
     setStatus(`removed ${st.name} from Favorites`, 'info')
   } else {
     favorites.value = [{ station: st, addedAt: Date.now() }, ...favorites.value]
-    setStatus(`★ added ${st.name}`, 'ok')
+    setStatus(`★ ${st.name.trim()} saved to Favorites`, 'ok')
   }
 }
 

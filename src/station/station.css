@@ -15,6 +15,12 @@
 .st-detail { display: grid; grid-template-columns: 12ch minmax(0, 1fr); column-gap: 1ch; }
 .st-detail__v { overflow-wrap: anywhere; }
 .st-viz .mr-box__body { padding: 0.8em 1ch 0.5em; }
+/* The title rides the top border on one line: in a narrow window "Visualizer ·" goes first, then the end is cut, never wrapped
+   onto the picture. */
+.st-viz { container: stviz / inline-size; }
+.st-viz .mr-box__head { min-width: 0; }
+.st-viz .mr-box__title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container stviz (max-width: 62ch) { .st-viz__word { display: none; } }
 .st-viz__body { flex: 1 1 auto; min-height: 0; display: flex; }
 .st-viz .mr-box__right { text-transform: none; }
 .st-link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
@@ -82,9 +88,10 @@ html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 .pp-art { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
 .pp-art .mr-cover { width: min(100cqw, 100cqh - 1.6em); }
 .pp-art .mr-cover__frame { width: 100% !important; }
-.pp-acts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-/* One cell per action: ☆ ♡ share rec, or fewer (no ♡ while the Song log is off, no rec on iPhone). */
-.pp-act { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+.pp-acts { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Two per line: [☆ save station] [♡ save song] over [⤴ share] [● rec] (fewer without the Song log or on iPhone). A label
+   never leaves its button: at worst it ends in an ellipsis. */
+.pp-act { min-height: 44px; min-width: 0; display: block; line-height: 42px; text-align: center; padding: 0 8px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-act.is-on { color: var(--warn); border-color: var(--warn); }
 .pp-act.is-rec { color: var(--error); border-color: var(--error); }
 .pp-act:disabled { color: var(--muted); cursor: default; }

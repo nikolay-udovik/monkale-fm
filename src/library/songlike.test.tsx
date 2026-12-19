@@ -91,7 +91,7 @@ describe('like the song playing', () => {
     nowPlaying.value = np(st('a'), { title: 'A - One', artist: 'A', track: 'One' })
     dispatchKey(key('l'))
     expect(nowLiked.value).toBe(true)
-    expect(status.value?.text).toBe('♥ liked: A - One')
+    expect(status.value?.text).toBe('♥ saved to your songs: A - One')
     settings.value = { ...settings.value, trackLog: false }
     dispatchKey(key('l'))
     expect(status.value?.level).toBe('warn')

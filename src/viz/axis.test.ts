@@ -28,6 +28,17 @@ describe('Hz axis', () => {
     expect(t[t.length - 1].x).toBe(960)
     for (let i = 1; i < t.length; i++) expect(t[i].x).toBeGreaterThan(t[i - 1].x)
   })
+  it('half a screen: "16k", shifted inward to stay on the plot, never lands on "10k"', () => {
+    for (const w of [300, 360, 420, 480, 560, 640]) {
+      const kept = fitTicks(hzTicks(w), 8, 8 * 0.4, w)
+      const at = (t: { x: number; label: string }) => Math.min(w - (t.label.length * 8) / 2, Math.max((t.label.length * 8) / 2, t.x))
+      for (let i = 1; i < kept.length; i++) {
+        const a = kept[i - 1]!
+        const b = kept[i]!
+        expect(at(b) - (b.label.length * 8) / 2, `${w}px: ${a.label} / ${b.label}`).toBeGreaterThanOrEqual(at(a) + (a.label.length * 8) / 2)
+      }
+    }
+  })
   it('thins labels that would touch on a narrow plot, keeping the first', () => {
     const wide = fitTicks(hzTicks(900), 8)
     expect(wide.length).toBe(10)

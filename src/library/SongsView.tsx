@@ -51,7 +51,7 @@ function onExport(kind: 'csv' | 'txt'): void {
 /** Like or unlike a song of the list, and say so. */
 export function likeSong(e: SongEntry): void {
   const on = toggleLike(e)
-  if (on != null) setStatus(on ? `${likeGlyph(true)} liked: ${songText(e)}` : `unliked: ${songText(e)}`, on ? 'ok' : 'info')
+  if (on != null) setStatus(on ? `${likeGlyph(true)} saved to your songs: ${songText(e)}` : `removed from your songs: ${songText(e)}`, on ? 'ok' : 'info')
 }
 
 function onClear(): void {

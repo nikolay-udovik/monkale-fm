@@ -244,7 +244,7 @@ export function likePlaying(): void {
   const list = songLog.peek()
   const e = list[currentSongIndex(list, nowPlaying.peek())]
   const t = e ? songText(e) : ''
-  setStatus(on ? `♥ liked: ${t}` : `unliked: ${t}`, on ? 'ok' : 'info')
+  setStatus(on ? `♥ saved to your songs: ${t}` : `removed from your songs: ${t}`, on ? 'ok' : 'info')
 }
 
 /** The songs logged for one Station, newest first; `limit` caps how many. */
