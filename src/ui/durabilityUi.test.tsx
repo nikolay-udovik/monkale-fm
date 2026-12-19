@@ -28,9 +28,12 @@ describe('Settings → Data: the storage line', () => {
     storageUsage.value = { usage: 2_500_000, quota: 1e9 }
     expect(row('storage')).toMatchObject({ value: '2.5 MB used · the browser may clear it', tone: 'warn' })
   })
-  it('storage and [ erase everything ] come last in Data', () => {
-    const keys = sectionRows('data').map((r) => r.key)
-    expect(keys.slice(-2)).toEqual(['storage', 'erase:all'])
+  it('storage, then the folded danger zone, come last in Data; opened, it holds the three clears', () => {
+    const keys = () => sectionRows('data').map((r) => r.key)
+    expect(keys().slice(-2)).toEqual(['storage', 'grp:data:danger'])
+    sectionRows('data').find((r) => r.key === 'grp:data:danger')!.activate!()
+    expect(keys().slice(-4)).toEqual(['grp:data:danger', 'songlog:clear', 'recent:clear', 'erase:all'])
+    sectionRows('data').find((r) => r.key === 'grp:data:danger')!.activate!()
   })
   it('has no one-address note (About says it), and has a backup reminder switch (default on)', () => {
     expect(row('storage:note')).toBeUndefined()

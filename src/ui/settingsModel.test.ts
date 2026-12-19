@@ -303,7 +303,7 @@ describe('Settings are only settings (DRY pass)', () => {
       'social:about',
       'grp:social:advanced',
     ])
-    expect(keys('data')).toEqual(['export:json', 'export:m3u', 'export:link', 'export:qr', 'import', 'backup:last', 'backupReminder', 'trackLog', 'trackLogDays', 'keepLiked', 'songlog:clear', 'recentOn', 'recentDays', 'recent:clear', 'storage', 'erase:all'])
+    expect(keys('data')).toEqual(['export:json', 'export:m3u', 'export:link', 'export:qr', 'import', 'backup:last', 'backupReminder', 'trackLog', 'trackLogDays', 'keepLiked', 'recentOn', 'recentDays', 'storage', 'grp:data:danger'])
     expect(keys('about')).toEqual(['about:text', 'about:build', 'about:install', 'about'])
     expect(keys('appearance').filter((k) => !k.startsWith('theme:'))).toEqual(['covers', 'fetchTitles', 'coverStyle', 'vizDefault', 'fps', 'idleStation', 'wall:source', 'wall:dim', 'coverShows', 'countPlays', 'grp:network:advanced'])
   })
