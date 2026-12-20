@@ -21,6 +21,7 @@ import { effectiveVolume, normVolume, volumeText } from './volume'
 import { RETRY_DELAYS_MS, retryInfo } from './retry'
 import { plainAudio } from './plain'
 import { shell } from '../core/shell'
+import { chooseTls, orderByTls, rememberTls } from './tls'
 
 type Kind = PathKind
 type HlsInstance = InstanceType<typeof import('hls.js').default>
@@ -512,9 +513,28 @@ async function ladder(station: Station, token: number, signal: AbortSignal, reco
   fail(station, others > 0 ? `${head} · ${others} other listing${others > 1 ? 's' : ''} tried too` : head)
 }
 
+/** `host[:port]` of a URL, lower case; '' when it does not parse. */
+function hostOf(url: string): string {
+  try {
+    return new URL(url.trim()).host.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
 /** One listing's ladder: its URLs, each on the CORS element, then the plain one. `owner` is the Station the Listener chose. */
 async function tryListing(owner: Station, listing: Station, token: number, signal: AbortSignal, reconnecting: boolean): Promise<StreamResult> {
-  const { urls, skipped } = buildCandidates(listing.url, shell ? 'http:' : location.protocol) // a Shell has no mixed-content rule: try the listed http URL first
+  const built = buildCandidates(listing.url, shell ? 'http:' : location.protocol) // a Shell has no mixed-content rule: http plays too
+  const skipped = built.skipped
+  let urls = built.urls
+  // A Shell, an http-listed Station: https first when its server offers it (remembered per server; the first time a quick
+  // check gets a one-second head start, then the listed http address plays).
+  const tlsHost = shell && /^http:/i.test(listing.url.trim()) ? hostOf(listing.url) : ''
+  if (tlsHost && urls.some((u) => /^https:/i.test(u))) {
+    const pref = await chooseTls(tlsHost, urls.filter((u) => /^https:/i.test(u)), signal)
+    if (token !== gen) return { ok: false, stop: true, tried: [], reasons: [] }
+    urls = orderByTls(urls, pref)
+  }
   if (urls.length === 0) {
     log('audio', `${listing.name}: ${skipped}`, 'warn')
     return { ok: false, stop: false, tried: [], reasons: [skipped ?? 'no playable URL'] }
@@ -567,6 +587,7 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
       const ms = Math.round(performance.now() - t0)
       if (r.ok) {
         log('audio', `${kind} playing ${url}`, 'info', ms)
+        if (tlsHost) rememberTls(tlsHost, /^https:/i.test(url) ? 'https' : 'http')
         onSuccess(owner, kind, url, r.hls, reconnecting, plainForLock, kind === 'opaque' ? corsFailure : null)
         return { ok: true }
       }

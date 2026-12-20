@@ -132,7 +132,7 @@ function NowPlayingCard() {
             <div class="viz-np__meta">{meta || '—'}</div>
             <div class="viz-np__row">
               <span class="viz-np__access">
-                <AccessBadge access={np.access} />
+                <AccessBadge access={np.access} url={np.playingUrl} />
               </span>
               <span class="viz-np__time" title="listening time">
                 {elapsed}

@@ -175,7 +175,7 @@ export function PlayerBar() {
         ))}
       {!phone && !plain && (
         <span class="mr-pbar__badge">
-          <AccessBadge access={np.access} />
+          <AccessBadge access={np.access} url={np.playingUrl} />
         </span>
       )}
       {!plain && (

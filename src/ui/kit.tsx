@@ -60,20 +60,31 @@ export function Badge(props: { tone?: Tone; title?: string; children: ComponentC
   )
 }
 
-/** What the Listener gets from the current stream: [EQ+VIZ] or [AUDIO ONLY]. */
-export function AccessBadge(props: { access: AudioAccess }) {
+/** What the Listener gets from the current stream: [EQ+VIZ] or [AUDIO ONLY], and [HTTP] in red when it is not encrypted. */
+export function AccessBadge(props: { access: AudioAccess; url?: string }) {
+  const http = !!props.url && /^http:/i.test(props.url) && (
+    <Badge tone="error" title="plain http: your network can see which Station plays and its song titles (the Station offers no https)">
+      HTTP
+    </Badge>
+  )
   switch (props.access) {
     case 'cors':
       return (
-        <Badge tone="accent2" title="full access: EQ, Visualizers and Recording">
-          EQ+VIZ
-        </Badge>
+        <>
+          <Badge tone="accent2" title="full access: EQ, Visualizers and Recording">
+            EQ+VIZ
+          </Badge>
+          {http && <> {http}</>}
+        </>
       )
     case 'opaque':
       return (
-        <Badge tone="warn" title="plays, but EQ, Visualizers and Recording are unavailable for this Station">
-          AUDIO ONLY
-        </Badge>
+        <>
+          <Badge tone="warn" title="plays, but EQ, Visualizers and Recording are unavailable for this Station">
+            AUDIO ONLY
+          </Badge>
+          {http && <> {http}</>}
+        </>
       )
     default:
       return null
