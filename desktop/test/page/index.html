@@ -86,6 +86,19 @@ try {
     el.pause(); el.removeAttribute('src'); el.load(); ctx.close()
   }
 
+  // 4b. The same from a server that hangs up on preflights (PowerFM): no OPTIONS may be sent at all.
+  {
+    const ac2 = new AbortController()
+    try {
+      const res = await fetch(cfg.streamUrl.replace('/stream.mp3', '/hangup.mp3'), { headers: { 'Icy-MetaData': '1' }, cache: 'no-store', credentials: 'omit', signal: ac2.signal })
+      check('fetch reads icy-metaint from a server that hangs up on OPTIONS', res.status === 200 && res.headers.get('icy-metaint') === String(cfg.metaint), `status=${res.status} icy-metaint=${res.headers.get('icy-metaint')}`)
+    } catch (e) {
+      fail('fetch reads icy-metaint from a server that hangs up on OPTIONS', `${e.name}: ${e.message}`)
+    } finally {
+      ac2.abort()
+    }
+  }
+
   // 4. A fetch with Icy-MetaData: 1 (a non-safelisted header: the server answers the preflight with 400) reads icy-metaint and the title.
   const ac = new AbortController()
   try {

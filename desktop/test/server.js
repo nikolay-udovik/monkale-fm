@@ -20,8 +20,11 @@ function metaBlock() {
 
 function start(port = 0) {
   const server = http.createServer((req, res) => {
+    const route = req.url.split('?')[0]
+    // /hangup.mp3: like PowerFM's Icecast (cast.brg.ua), a preflight gets no answer at all, the connection just closes.
+    if (req.method === 'OPTIONS' && route === '/hangup.mp3') return req.socket.destroy()
     if (req.method === 'OPTIONS') { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request') }
-    if (req.url.split('?')[0] !== '/stream.mp3') { res.writeHead(404); return res.end() }
+    if (route !== '/stream.mp3' && route !== '/hangup.mp3') { res.writeHead(404); return res.end() }
     const wantsMeta = req.headers['icy-metadata'] === '1'
     const headers = { 'content-type': 'audio/mpeg', 'icy-name': 'Test Radio', 'cache-control': 'no-store' }
     if (wantsMeta) headers['icy-metaint'] = String(METAINT)

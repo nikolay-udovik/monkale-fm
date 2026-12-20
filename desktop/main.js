@@ -1,5 +1,5 @@
-// MonkaleFM desktop Shell: serves the web build from app://monkale and lifts CORS and mixed content for the app's own
-// media and fetch requests, so every Station plays and its title, EQ and Visualizer work (like the radiosh client).
+// MonkaleFM desktop Shell: serves the web build from app://monkale with web security off (no CORS, no mixed-content blocking),
+// so every Station plays and its title, EQ and Visualizer work (like the radiosh client).
 const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell, screen } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -52,7 +52,7 @@ async function serve(req) {
   }
 }
 
-/** CORS lifted for the app's own media and fetch requests only (webSecurity stays on). */
+/** Open CORS headers on the app's own media and fetch answers too (webSecurity is off; this kept for the media element's crossOrigin reads). */
 function liftCors(ses) {
   ses.webRequest.onHeadersReceived((d, cb) => {
     if (d.initiatorOrigin !== ORIGIN || (d.resourceType !== 'media' && d.resourceType !== 'xhr')) return cb({})
@@ -136,6 +136,10 @@ function createWindow() {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      // No CORS and no mixed-content blocking in the app (user, 2026-12-20): the page is our own code from app://monkale, and
+      // Stations are any server on the web. Without it, a title fetch sends an OPTIONS preflight first, and a server that
+      // hangs up on it (PowerFM's Icecast) gave no titles. Node stays off, the renderer sandboxed and isolated.
+      webSecurity: false,
       autoplayPolicy: 'no-user-gesture-required',
     },
   })
