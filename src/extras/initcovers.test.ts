@@ -42,6 +42,11 @@ describe('initCovers', () => {
     expect(cover.value).toBeNull()
   })
 
+  it('an artist with the Station\'s name still gets its cover ("Slipknot - XIX" on the Station "Slipknot")', () => {
+    nowPlaying.value = { ...nowPlaying.value, station: { ...station('k'), name: 'Kraftwerk' }, artist: 'Kraftwerk', track: 'Autobahn' }
+    expect(cover.value).toEqual({ url: 'https://c/1.jpg', source: 'caa', link: undefined })
+  })
+
   it('shows only the favicon when covers are off', () => {
     settings.value = { ...settings.value, covers: false }
     nowPlaying.value = { ...nowPlaying.value, station: station('c', 'https://c.test/i.png'), artist: 'Kraftwerk', track: 'Autobahn' }

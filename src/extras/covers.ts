@@ -692,7 +692,10 @@ export function initCovers(): void {
       return
     }
     if (!on || !artist || !track) return
-    if (norm(artist) === norm(st.name)) return
+    // An artist with the Station's name is still an artist: "Slipknot - XIX" on the Station "Slipknot" had no cover (user,
+    // 2026-12-20). The lookup checks the artist and the title of every match, so a "Kiss FM - Live" slogan finds nothing.
+    // A web address is the Station talking ("Tracklist: https://…"), never a song.
+    if (/\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i.test(`${artist} ${track}`)) return
     const q = cleanQuery(artist, track)
     if (!q) return
 
