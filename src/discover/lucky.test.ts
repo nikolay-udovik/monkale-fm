@@ -9,8 +9,8 @@ vi.mock('../audio', async (orig) => ({ ...(await orig<object>()), playStation: p
 
 import { resetApiState } from '../api/client'
 import { LUCKY_RECENT } from '../search/lucky'
-import { LUCKY_MAX_TRIES, LUCKY_PLAY_TIMEOUT_MS, LUCKY_ROUNDS, LUCKY_ZOOM, NO_LUCKY, feelLucky, luckyBusy, luckyLine, luckyRecent, nearestCity, resetLucky } from './lucky'
-import { WORLD_VIEW, discoverList, discoverRegion, discoverView, leaveSearching, mapView, nearStations, placeList, resetView, searching, selectedUuid, setMapSize, setRegion, settledView } from './map/state'
+import { LUCKY_MAX_TRIES, LUCKY_PLAY_TIMEOUT_MS, LUCKY_ROUNDS, NO_LUCKY, feelLucky, luckyBusy, luckyLine, luckyRecent, nearestCity, resetLucky } from './lucky'
+import { discoverList, discoverRegion, discoverView, leaveSearching, mapView, nearStations, placeList, resetView, searching, selectedUuid, setMapSize, setRegion, settledView } from './map/state'
 import { viewport } from '../ui/mobile'
 
 const raw = (uuid: string, extra: Record<string, unknown> = {}) => ({
@@ -102,21 +102,12 @@ describe('feelLucky: a pick', () => {
     expect(luckyBusy.value).toBe(false)
   })
 
-  it('flies the map to the Station and selects its marker', async () => {
+  it('never moves the map: it selects the Station\'s marker where the map is (user, 2026-12-20)', async () => {
     serve([raw('a', { geo_lat: 35.68, geo_long: 139.69 })])
-    expect(mapView.value.zoom).toBe(WORLD_VIEW.zoom)
+    const before = { ...mapView.value }
     await feelLucky()
-    expect(mapView.value.lat).toBeCloseTo(35.68, 1)
-    expect(mapView.value.lon).toBeCloseTo(139.69, 1)
-    expect(mapView.value.zoom).toBeGreaterThanOrEqual(LUCKY_ZOOM)
+    expect(mapView.value).toEqual(before)
     expect(selectedUuid.value).toBe('a')
-  })
-
-  it('keeps a closer zoom the Listener already has', async () => {
-    serve([raw('a')])
-    mapView.value = { zoom: 40, lat: 10, lon: 10 }
-    await feelLucky()
-    expect(mapView.value.zoom).toBe(40)
   })
 
   it('puts a Station that was not in the list at the top, selected', async () => {
@@ -373,13 +364,14 @@ describe('feelLucky: zoomed in, the area in view (user, 2026-12-20)', () => {
     expect(mapView.value).toEqual(before)
     expect(selectedUuid.value).toBe(got?.uuid)
   })
-  it('a view a pick flew to is not an area: the next press is global again', async () => {
+  it('at world view a press after a press is worldwide again (nothing zoomed in)', async () => {
     serve([raw('a', { geo_lat: 35.68, geo_long: 139.69 })], [raw('b', { geo_lat: -33.9, geo_long: 151.2 })])
     await feelLucky()
     nowPlaying.value = { ...IDLE_NOW_PLAYING }
     expect((await feelLucky())?.uuid).toBe('b')
     expect(urls.length).toBe(2)
   })
+
   it('nothing in view: says so, and stays in the area', async () => {
     serve([raw('far')])
     results.value = [st('sydney', -33.9, 151.2)]

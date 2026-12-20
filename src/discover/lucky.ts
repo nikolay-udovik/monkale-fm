@@ -1,5 +1,6 @@
-// "I'm feeling lucky" in Discover: pick a random music Station with a map location and a high bitrate, play it, and take the
-// map to it (the same fly-to and selection as Live). The Listener stays on Discover. Entry points: the `[ ⚄ lucky ]` button
+// "I'm feeling lucky" in Discover: pick a random music Station with a map location and a high bitrate, play it and select it.
+// The map never moves (user, 2026-12-20: a pick zoomed into Chile, and the next press was stuck there): at world view a pick
+// comes from anywhere, zoomed in from the area in view. The Listener stays on Discover. Entry points: the `[ ⚄ lucky ]` button
 // in the query bar, the `L` key, and `:lucky [query]`.
 import { batch, signal } from '@preact/signals'
 import { playStation, unlockAudio } from '../audio'
@@ -15,7 +16,7 @@ import { ensureVocab, vocab } from '../search/vocab'
 import { kbps } from '../ui/format'
 import { mobile } from '../ui/mobile'
 import type { Place } from './geobin'
-import { discoverList, discoverRegion, discoverView, inViewList, leaveSearching, listIsInView, mapView, mobilePane, moveTo, placeList, selectedUuid, setDiscoverView, setRegion, settledView } from './map/state'
+import { discoverList, discoverRegion, discoverView, inViewList, leaveSearching, listIsInView, mobilePane, placeList, selectedUuid, setDiscoverView, setRegion } from './map/state'
 
 /** Plays tried from one batch of random Stations after the first one fails (an error, or no audio). */
 export const LUCKY_RETRIES = 3
@@ -25,8 +26,6 @@ export const LUCKY_ROUNDS = 3
 export const LUCKY_MAX_TRIES = 8
 /** A play that has neither started nor failed after this long counts as failed (the ladder itself gives up at about 7 s). */
 export const LUCKY_PLAY_TIMEOUT_MS = 10_000
-/** The map zoom a pick flies to (Live uses the same: a region around the Station). */
-export const LUCKY_ZOOM = 6
 /** A populated place this close to the Station names its city. */
 const CITY_KM = 60
 
@@ -40,7 +39,6 @@ export function resetLucky(): void {
   recent.length = 0
   seq++
   luckyBusy.value = false
-  flownTo = null
 }
 
 /** A press is running (fetching or trying to play). */
@@ -77,21 +75,6 @@ export function luckyLine(st: Station, places: readonly Place[] | null = placeLi
   return ['⚄ feeling lucky', `${flag ? `${flag} ` : ''}${st.name.trim() || '(unnamed)'}`, where, kbps(st.bitrate)].filter(Boolean).join(' · ')
 }
 
-/**
- * Bring a pick into sight, like selecting a Station in Live: the filter column closes, the map flies to the Station (and the
- * phone shows the Map pane), its marker is selected, and its row is selected: at the top of the list when it was not there.
- */
-/** Where the last pick flew the map: a view Lucky chose is not an area the Listener zoomed into. */
-let flownTo: { zoom: number; lat: number; lon: number } | null = null
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
-
-/** The map shows an area the Listener zoomed into (not one a pick flew to): presses stay in it. */
-export function luckyInView(): boolean {
-  if (!listIsInView.peek()) return false
-  const v = settledView.peek()
-  return !(flownTo && near(v.zoom, flownTo.zoom) && near(v.lat, flownTo.lat) && near(v.lon, flownTo.lon))
-}
-
 /** No Station to pick in the area the map shows. */
 export const NO_LUCKY_IN_VIEW = 'no lucky Station in this area · zoom out or [ × reset ]'
 
@@ -106,7 +89,11 @@ export function inViewPool(extra: string, avoid: ReadonlySet<string>): Station[]
   return good.length ? good : all
 }
 
-export function showLucky(st: Station, opts: { stay?: boolean } = {}): boolean {
+/**
+ * Bring a pick into sight without moving the map: the filter column closes (the phone shows the Map pane), its marker is
+ * selected, and its row is selected: at the top of the list when it was not there.
+ */
+export function showLucky(st: Station): boolean {
   let inserted = false
   batch(() => {
     if (discoverView.peek() !== 'search') setDiscoverView('search')
@@ -116,14 +103,6 @@ export function showLucky(st: Station, opts: { stay?: boolean } = {}): boolean {
     if (!results.peek().some((s) => s.uuid === st.uuid)) {
       results.value = [st, ...results.peek()]
       inserted = true
-    }
-    // A pick from the area in view is already on screen: the map stays where the Listener put it.
-    if (st.geo && !opts.stay) {
-      const v = mapView.peek()
-      moveTo({ zoom: Math.max(v.zoom, LUCKY_ZOOM), lat: st.geo.lat, lon: st.geo.lon })
-      flownTo = { ...mapView.peek() }
-      // The list follows the map once it settles; settle now so the row is found in the list the map will show.
-      settledView.value = mapView.peek()
     }
     selectedUuid.value = st.uuid
     const i = discoverList.peek().findIndex((s) => s.uuid === st.uuid)
@@ -175,7 +154,7 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
     let tried = 0
     let reached = false
     // Zoomed in: the Stations in view, one batch, the map stays put.
-    if (luckyInView()) {
+    if (listIsInView.peek()) {
       let pool = inViewPool(extra, avoid)
       while (tried < LUCKY_MAX_TRIES) {
         const st = pickLucky(pool)
@@ -183,7 +162,7 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
         tried++
         pool = pool.filter((s) => s !== st)
         remember(st.uuid)
-        showLucky(st, { stay: true })
+        showLucky(st)
         setStatus(luckyLine(st))
         log('search', `try ${tried} (in view): ${st.name} (${st.bitrate}k ${st.codec})`)
         const ok = await tryPlay(st, mine)
