@@ -111,6 +111,8 @@ brew install --cask monkale-fm
 
 On mac it's not notarized (I don't pay Apple): open it once, then System Settings → Privacy & Security → "Open Anyway".
 
+On Linux it's an AppImage, which needs FUSE 2 (`libfuse.so.2`). If it doesn't start, install it: `sudo dnf install fuse fuse-libs` on Fedora, `sudo apt install libfuse2` on Ubuntu (`libfuse2t64` from 24.04).
+
 > I tested it on my Linux and it looks good. I can't test it on a mac, so there are no real-world cases yet. If something doesn't work, use the browser version and let me know: [open an issue](https://github.com/nikolay-udovik/monkale-fm/issues).
 
 ### Windows
