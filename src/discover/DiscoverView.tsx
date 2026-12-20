@@ -126,8 +126,16 @@ function DiscoverHints() {
   if (listIsInView.value && !hintClosed('area'))
     return (
       <Note id="area" title="the area in view">
-        Zoomed in, the list and the filters show only the Stations on the map, and a search keeps this area. {mobile.value ? '× reset' : '[ × reset ] or Esc'} goes back
-        to the whole world.
+        The map is zoomed in{viewPlace.value ? ` on ${viewPlace.value}` : ''}: the list and the filters show only the Stations there, and a search keeps this area.{' '}
+        {mobile.value ? '× reset' : '[ × reset ] or Esc'} goes back to the whole world.
+        {mobile.value && mobilePane.value !== 'map' && (
+          <>
+            {' '}
+            <button class="dc-guidelink" onClick={() => (mobilePane.value = 'map')}>
+              show the map
+            </button>
+          </>
+        )}
       </Note>
     )
   if (searching.value && !hintClosed('search'))

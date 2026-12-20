@@ -52,7 +52,10 @@ describe('Discover hints', () => {
       expect(note()).toBeNull() // world view: nothing to explain
       act(() => void (settledView.value = { zoom: 20, lat: 52, lon: 19 }))
       expect(note()!.getAttribute('data-note')).toBe('area')
+      expect(note()!.textContent).toContain('The map is zoomed in')
       expect(note()!.textContent).toContain('a search keeps this area')
+      // Phone: the map is behind its tab, so the note offers it.
+      expect(!!note()!.querySelector('.dc-guidelink')).toBe(phone)
       expect(note()!.textContent).toContain(phone ? '× reset' : '[ × reset ] or Esc')
       act(() => (note()!.querySelector('.mr-sheet__close') as HTMLButtonElement).click())
       expect(note()).toBeNull()
