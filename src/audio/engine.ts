@@ -587,7 +587,9 @@ async function tryListing(owner: Station, listing: Station, token: number, signa
       const ms = Math.round(performance.now() - t0)
       if (r.ok) {
         log('audio', `${kind} playing ${url}`, 'info', ms)
-        if (tlsHost) rememberTls(tlsHost, /^https:/i.test(url) ? 'https' : 'http')
+        // Only an https success is news: http often plays only because the https check was still running (a server that
+        // answers https in 1.5 s), and that check remembers its own answer when it comes.
+        if (tlsHost && /^https:/i.test(url)) rememberTls(tlsHost, 'https')
         onSuccess(owner, kind, url, r.hls, reconnecting, plainForLock, kind === 'opaque' ? corsFailure : null)
         return { ok: true }
       }
