@@ -14,7 +14,8 @@ import { canLike, currentSongIndex, nowLiked, pruneSongs, sanitizeSongs, songLog
 import { initLibrary } from '.'
 import { LibraryView } from './LibraryView'
 import { libraryFilter, likedOnly } from './state'
-import { songsNoteClosed, songsNoteText } from './SongsView'
+import { songsNoteText } from './SongsView'
+import { closedNotes } from '../ui/Note'
 import { dispatchKey } from '../ui/keymap'
 import { keyGuide } from '../ui/keyGuide'
 import { sectionRows } from '../ui/settingsModel'
@@ -179,8 +180,8 @@ describe('Library → Songs: liked songs', () => {
     expect(songsNoteText(0, true)).not.toContain('♥')
     act(() => (root.querySelector('.lib__note .mr-sheet__close') as HTMLButtonElement).click())
     expect(root.querySelector('.lib__note')).toBeNull()
-    expect(songsNoteClosed.value).toBe(true)
-    act(() => void (songsNoteClosed.value = false))
+    expect(closedNotes.value).toContain('songs')
+    act(() => void (closedNotes.value = []))
   })
 })
 

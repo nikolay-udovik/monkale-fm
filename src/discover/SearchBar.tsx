@@ -278,7 +278,7 @@ export function SearchBar() {
               if (!clearSearch()) i?.focus()
             }}
           >
-            {small ? '×' : '[ × reset ]'}
+            {small ? '× reset' : '[ × reset ]'}
           </button>
         )}
         {small && region === 'query' ? (

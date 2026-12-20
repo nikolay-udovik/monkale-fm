@@ -45,8 +45,16 @@ describe('parseApiServer', () => {
 })
 
 describe('buildHostList', () => {
-  it('auto: discovered first, then the built-ins, no duplicates', () => {
-    expect(buildHostList(AUTO_CHOICE, [...FOUND, FALLBACK[0]!], FALLBACK)).toEqual([...FOUND, ...FALLBACK])
+  it('auto: discovered first (the mirrors whose votes agree before the others), then the built-ins, no duplicates', () => {
+    expect(buildHostList(AUTO_CHOICE, [...FOUND, FALLBACK[0]!], FALLBACK)).toEqual([FALLBACK[0]!, ...FOUND, FALLBACK[1]!])
+  })
+  it('auto: fi1 counts its own votes, so de1 and de2 serve first and fi1 only fails over (user, 2026-12-20)', () => {
+    const fi1 = 'fi1.api.radio-browser.info'
+    for (let i = 0; i < 20; i++) {
+      const order = buildHostList(AUTO_CHOICE, [fi1, 'de1.api.radio-browser.info'], [...FALLBACK, fi1], (a) => (Math.random() < 0.5 ? a : [...a].reverse()))
+      expect(order[0]).toBe('de1.api.radio-browser.info')
+      expect(order.indexOf(fi1)).toBeGreaterThan(0)
+    }
   })
   it('auto with nothing discovered uses the built-ins', () => {
     expect(buildHostList(AUTO_CHOICE, [], FALLBACK)).toEqual(FALLBACK)

@@ -191,3 +191,16 @@ describe('zoomed in, a sort reorders what is in view; it takes nothing away', ()
     expect(inViewList.value.map((s) => s.uuid)).toEqual(['far', 'near']) // the area's rock Stations, by plays
   })
 })
+
+describe('the map header names a :goto place only while it is in view (user, 2026-12-20)', () => {
+  it('goes at world view', async () => {
+    const { mapLabel } = await import('./map/state')
+    const { flyMapTo } = await import('../search/geo')
+    setMapSize(800, 600)
+    flyMapTo(55.75, 37.61, 100, 'Moscow, Russia')
+    settledView.value = mapView.value
+    expect(mapLabel.value).toBe('Moscow, Russia')
+    settledView.value = WORLD_VIEW
+    expect(mapLabel.value).toBe('')
+  })
+})

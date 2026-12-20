@@ -51,6 +51,9 @@ export function parseApiServer(raw: unknown): ApiServerChoice {
  * pick: the picked mirror first, then the auto order (so a dead mirror still fails over).
  * custom: that host alone. A Listener who typed their own server never gets silently moved to another one.
  */
+/** Mirrors whose votes agree, so the "top voted" list is the same on each. */
+export const PREFERRED_HOSTS: readonly string[] = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info']
+
 export function buildHostList(
   choice: ApiServerChoice,
   found: readonly string[],
@@ -58,7 +61,12 @@ export function buildHostList(
   shuffle: <T>(a: T[]) => T[] = (a) => a,
 ): string[] {
   if (choice.mode === 'custom') return [choice.host]
-  const auto = [...new Set([...shuffle([...found]), ...fallback])]
+  // The mirrors share the Stations but not the votes: fi1 counts its own (.977 Country tops it with 57k, where de1 and de2
+  // agree on MANGORADIO with 834k). So "top voted" changed with the mirror a launch drew (user, 2026-12-20). The ones that
+  // agree go first (shuffled between them, to share the load), the rest only when those fail.
+  const preferred = shuffle(found.filter((h) => PREFERRED_HOSTS.includes(h)))
+  const rest = shuffle(found.filter((h) => !PREFERRED_HOSTS.includes(h)))
+  const auto = [...new Set([...preferred, ...rest, ...fallback])]
   if (choice.mode === 'pick') return [...new Set([choice.host, ...auto])]
   return auto
 }

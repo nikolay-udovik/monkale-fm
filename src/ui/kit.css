@@ -120,3 +120,10 @@ html.is-touch .dc-frow.is-sel, html.is-touch .dc-fcol__toggle.is-sel, html.is-mo
   --accent: inherit; --accent2: inherit; --muted: inherit; --warn: inherit; --error: inherit; --border: inherit;
   --sel-bg: inherit; --sel-fg: inherit;
 }
+
+/* A framed note (ui/Note.tsx): its title on the border, close ✕ in the top-right corner, until closed. */
+.mr-note { position: relative; flex: none; margin: 0.9em 0 0.4em; padding: 0.5em 1ch 0.4em; border: 1px solid var(--accent); color: var(--fg); line-height: 1.5; }
+.mr-note::before { content: attr(data-title); position: absolute; top: -0.75em; left: 1ch; padding: 0 1ch; background: var(--bg); color: var(--accent); text-transform: uppercase; line-height: 1.3; }
+.mr-note__x { position: absolute; top: -0.75em; right: 1ch; background: var(--bg); line-height: 1.3; }
+html.is-touch .mr-note__x .mr-sheet__close { min-height: 0; padding: 0 1ch; }
+html.is-mobile .dc--m > .mr-note { margin: 0.9em 8px 0.4em; }

@@ -7,13 +7,15 @@ import { flagEmoji } from '../core/flags'
 import { log } from '../core/log'
 import { activeTab, lastQuery, nowPlaying, results, setCursor, setStatus } from '../core/store'
 import type { Station } from '../core/types'
-import { fetchLuckyPool, LUCKY_RECENT, pickLucky } from '../search/lucky'
+import { fetchLuckyPool, LUCKY_MIN_KBPS, LUCKY_RECENT, pickLucky } from '../search/lucky'
+import { compileFilter } from '../search/filter'
+import { parseQuery } from '../search/query'
 import { haversineKm } from '../search/geo'
 import { ensureVocab, vocab } from '../search/vocab'
 import { kbps } from '../ui/format'
 import { mobile } from '../ui/mobile'
 import type { Place } from './geobin'
-import { discoverList, discoverRegion, discoverView, leaveSearching, mapView, mobilePane, moveTo, placeList, selectedUuid, setDiscoverView, setRegion, settledView } from './map/state'
+import { discoverList, discoverRegion, discoverView, inViewList, leaveSearching, listIsInView, mapView, mobilePane, moveTo, placeList, selectedUuid, setDiscoverView, setRegion, settledView } from './map/state'
 
 /** Plays tried from one batch of random Stations after the first one fails (an error, or no audio). */
 export const LUCKY_RETRIES = 3
@@ -38,6 +40,7 @@ export function resetLucky(): void {
   recent.length = 0
   seq++
   luckyBusy.value = false
+  flownTo = null
 }
 
 /** A press is running (fetching or trying to play). */
@@ -78,7 +81,32 @@ export function luckyLine(st: Station, places: readonly Place[] | null = placeLi
  * Bring a pick into sight, like selecting a Station in Live: the filter column closes, the map flies to the Station (and the
  * phone shows the Map pane), its marker is selected, and its row is selected: at the top of the list when it was not there.
  */
-export function showLucky(st: Station): boolean {
+/** Where the last pick flew the map: a view Lucky chose is not an area the Listener zoomed into. */
+let flownTo: { zoom: number; lat: number; lon: number } | null = null
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+
+/** The map shows an area the Listener zoomed into (not one a pick flew to): presses stay in it. */
+export function luckyInView(): boolean {
+  if (!listIsInView.peek()) return false
+  const v = settledView.peek()
+  return !(flownTo && near(v.zoom, flownTo.zoom) && near(v.lat, flownTo.lat) && near(v.lon, flownTo.lon))
+}
+
+/** No Station to pick in the area the map shows. */
+export const NO_LUCKY_IN_VIEW = 'no lucky Station in this area · zoom out or [ × reset ]'
+
+/**
+ * Zoomed in, a press picks from the Stations in view (the list on screen, already narrowed by the search), not from the
+ * whole directory (user, 2026-12-20): `extra` narrows them further. High bitrates first, then any. Pure but for the signals.
+ */
+export function inViewPool(extra: string, avoid: ReadonlySet<string>): Station[] {
+  const keep = extra.trim() ? compileFilter(parseQuery(extra)) : () => true
+  const all = inViewList.peek().filter((s) => !avoid.has(s.uuid) && keep(s))
+  const good = all.filter((s) => (s.bitrate ?? 0) >= LUCKY_MIN_KBPS)
+  return good.length ? good : all
+}
+
+export function showLucky(st: Station, opts: { stay?: boolean } = {}): boolean {
   let inserted = false
   batch(() => {
     if (discoverView.peek() !== 'search') setDiscoverView('search')
@@ -89,9 +117,11 @@ export function showLucky(st: Station): boolean {
       results.value = [st, ...results.peek()]
       inserted = true
     }
-    if (st.geo) {
+    // A pick from the area in view is already on screen: the map stays where the Listener put it.
+    if (st.geo && !opts.stay) {
       const v = mapView.peek()
       moveTo({ zoom: Math.max(v.zoom, LUCKY_ZOOM), lat: st.geo.lat, lon: st.geo.lon })
+      flownTo = { ...mapView.peek() }
       // The list follows the map once it settles; settle now so the row is found in the list the map will show.
       settledView.value = mapView.peek()
     }
@@ -144,6 +174,29 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
     // LUCKY_MAX_TRIES Stations in all, until one plays. A newer press or another Station picked ends it at once.
     let tried = 0
     let reached = false
+    // Zoomed in: the Stations in view, one batch, the map stays put.
+    if (luckyInView()) {
+      let pool = inViewPool(extra, avoid)
+      while (tried < LUCKY_MAX_TRIES) {
+        const st = pickLucky(pool)
+        if (!st) break
+        tried++
+        pool = pool.filter((s) => s !== st)
+        remember(st.uuid)
+        showLucky(st, { stay: true })
+        setStatus(luckyLine(st))
+        log('search', `try ${tried} (in view): ${st.name} (${st.bitrate}k ${st.codec})`)
+        const ok = await tryPlay(st, mine)
+        if (ok === null) return null
+        if (ok) {
+          setStatus(luckyLine(st), 'ok')
+          return st
+        }
+      }
+      if (mine !== seq) return null
+      setStatus(tried === 0 ? NO_LUCKY_IN_VIEW : 'lucky: no Station in this area played · try again', tried === 0 ? 'warn' : 'error')
+      return null
+    }
     for (let round = 0; round < LUCKY_ROUNDS && tried < LUCKY_MAX_TRIES; round++) {
       if (round > 0) setStatus('⚄ feeling lucky… trying others')
       let pool: Station[]

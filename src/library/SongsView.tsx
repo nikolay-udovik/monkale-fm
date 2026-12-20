@@ -4,8 +4,9 @@
 import { getCursor, setCursor, setStatus, settings } from '../core/store'
 import type { KeyInput } from '../core/types'
 import { signal } from '@preact/signals'
-import { readJSON, writeJSON } from '../core/persist'
-import { CloseX, Empty } from '../ui/kit'
+import { readJSON } from '../core/persist'
+import { Empty } from '../ui/kit'
+import { Note, hintClosed } from '../ui/Note'
 import { VirtualList } from '../ui/VirtualList'
 import { clampIndex } from '../ui/virtual'
 import { copyText } from '../ui/actions'
@@ -34,23 +35,16 @@ export function songsNoteText(days: number, keepLiked = true): string {
 }
 
 const SONGS_NOTE_KEY = 'mr:v1:songsNote'
-/** The note was closed: it stays closed (until the app's data is erased). */
+/** The note was closed: it stays closed (until the app's data is erased). Its own key from r96 on, still honoured. */
 export const songsNoteClosed = signal(readJSON<boolean>(SONGS_NOTE_KEY, false) === true)
-export function closeSongsNote(): void {
-  writeJSON(SONGS_NOTE_KEY, true)
-  songsNoteClosed.value = true
-}
 
 /** The framed note over the Songs list, on every screen, until its close ✕ (user, 2026-12-19). */
 function SongsNote() {
-  if (songsNoteClosed.value) return null
+  if (songsNoteClosed.value || hintClosed('songs')) return null
   return (
-    <div class="lib__note" data-title="song log" role="note">
-      <span class="lib__note-x">
-        <CloseX onClick={closeSongsNote} title="close this note" />
-      </span>
+    <Note id="songs" title="song log" class="lib__note">
       {songsNoteText(settings.value.trackLogDays, settings.value.keepLiked)}
-    </div>
+    </Note>
   )
 }
 

@@ -53,6 +53,7 @@ import {
 } from './map/state'
 import { activeFacet } from './logic'
 import { clearSearch, listEpoch } from './searches'
+import { Note, hintClosed } from '../ui/Note'
 import { ALONE_NOTE, liveSelfNote, updatedText, type LiveGroup } from './live'
 import './discover.css'
 
@@ -115,6 +116,28 @@ function FindElsewhere() {
       Not listed? Type a country, genre or language in the search box.
     </div>
   )
+}
+
+/**
+ * First-time hints over the Stations list, each until its close ✕ (user, 2026-12-20: search is a bit complicated). One at a
+ * time: zoomed in, what the area does; while typing, how suggestions work.
+ */
+function DiscoverHints() {
+  if (listIsInView.value && !hintClosed('area'))
+    return (
+      <Note id="area" title="the area in view">
+        Zoomed in, the list and the filters show only the Stations on the map, and a search keeps this area. {mobile.value ? '× reset' : '[ × reset ] or Esc'} goes back
+        to the whole world.
+      </Note>
+    )
+  if (searching.value && !hintClosed('search'))
+    return (
+      <Note id="search" title="searching">
+        Words search Station names. The list under the box suggests a genre, country or language: {mobile.value ? 'tap one' : '↓ or Tab, then Enter, or a click'} to
+        use it. Enter alone searches the words as typed.
+      </Note>
+    )
+  return null
 }
 
 /** The zoomed-in list is empty: say where, and how to look everywhere instead. */
@@ -569,6 +592,7 @@ function MobileDiscover() {
       {!live && <SearchBar />}
       {!live && <PhoneViewTabs />}
       <MobileBar />
+      {!live && <DiscoverHints />}
       <div class="dc-mpane">
         {chat && pane === 'chat' ? (
           <LiveChat />
@@ -669,10 +693,12 @@ export function DiscoverView() {
           class="dc-list"
         >
           <div class="dc-list__body" onMouseDown={() => setRegion('list')}>
+            {!live && <DiscoverHints />}
             {live ? (
               <LiveList />
             ) : (
               <StationList
+                key={listEpoch.value}
                 tab="discover"
                 stations={list}
                 empty={inview ? <NothingInView /> : <NothingFound />}

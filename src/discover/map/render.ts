@@ -220,10 +220,10 @@ function drawLines(a: DrawArgs, S: number, x0: number, y0: number, kmin: number,
   const paths = a.paths
   if (!paths) return
   ctx.lineJoin = 'round'
-  const strokeAll = (p: Path2D, color: string, px: number) => {
+  const strokeAll = (p: Path2D, color: string, px: number, dash: [number, number]) => {
     ctx.strokeStyle = color
     ctx.lineWidth = px / S
-    ctx.setLineDash([1.5 / S, 3 / S])
+    ctx.setLineDash([dash[0] / S, dash[1] / S])
     for (let k = kmin; k <= kmax; k++) {
       ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * (x0 + k * S), dpr * y0)
       ctx.stroke(p)
@@ -239,8 +239,10 @@ function drawLines(a: DrawArgs, S: number, x0: number, y0: number, kmin: number,
       ctx.stroke(a.admin1.lines)
     }
   }
-  strokeAll(paths.borders, mixHex(pal.bg, pal.muted, 0.3), 1)
-  strokeAll(paths.coast, mixHex(pal.bg, pal.muted, 0.6), 1)
+  // Country borders: the strongest line, dense dots, so they stand out from the states and provinces (user, 2026-12-20:
+  // they were fainter than those and hard to find). Coasts as before.
+  strokeAll(paths.borders, mixHex(pal.bg, pal.muted, 0.85), 1.25, [2.5, 1.5])
+  strokeAll(paths.coast, mixHex(pal.bg, pal.muted, 0.6), 1, [1.5, 3])
   ctx.setLineDash([])
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
@@ -275,6 +277,17 @@ function lineHeight(): number {
   return Math.round(fs * 1.3)
 }
 
+/** Where a city's name may go, in order: right of its dot, left, above, below. `x` is where the text starts. Pure. */
+export function placeSpots(px: number, py: number, tw: number, lh: number): { x: number; y: number; box: Box }[] {
+  const at = (x: number, y: number) => ({ x, y, box: { x0: x - 2, y0: y - lh / 2, x1: x + tw + 2, y1: y + lh / 2 } })
+  return [
+    { x: px + 6, y: py, box: { x0: px - 3, y0: py - lh / 2, x1: px + 6 + tw + 2, y1: py + lh / 2 } },
+    at(px - 6 - tw, py),
+    at(px - tw / 2, py - lh * 1.2),
+    at(px - tw / 2, py + lh * 1.2),
+  ]
+}
+
 function drawPlaces(a: DrawArgs, taken: Box[]): void {
   const { ctx, w, h, view, pal, places } = a
   if (!places) return
@@ -291,11 +304,13 @@ function drawPlaces(a: DrawArgs, taken: Box[]): void {
     const pt = project(view, w, h, p.lat, p.lon)
     if (pt.x < 4 || pt.x > w - 4 || pt.y < lh / 2 + 1 || pt.y > h - lh / 2 - 1) continue
     const tw = p.name.length * charW
-    const box: Box = { x0: pt.x - 3, y0: pt.y - lh / 2, x1: pt.x + 6 + tw + 2, y1: pt.y + lh / 2 }
-    if (box.x1 > w || taken.some((t) => overlaps(box, t))) continue
-    taken.push(box)
+    // Right of the dot first; else left, above or below it. A big city is where its Stations are, so its own cluster
+    // ("[2.4k]") covers the right-hand spot: Moscow went unnamed (user, 2026-12-20).
+    const spot = placeSpots(pt.x, pt.y, tw, lh).find((c) => c.box.x0 >= 0 && c.box.x1 <= w && c.box.y0 >= 0 && c.box.y1 <= h && !taken.some((t) => overlaps(c.box, t)))
+    if (!spot) continue
+    taken.push(spot.box)
     dots.rect(Math.round(pt.x) - 1, Math.round(pt.y) - 1, 2, 2)
-    labels.push({ text: p.name, x: pt.x + 6, y: pt.y, tw })
+    labels.push({ text: p.name, x: spot.x, y: spot.y, tw })
     if (++n >= MAX_LABELS) break
   }
   // Cities stay quiet (a dimmer flat shade) so the Station glyphs pop. The text sits on cleared cells, like a terminal.
@@ -483,7 +498,16 @@ function layoutStations(a: DrawArgs, charW: number): Layout {
   // 2. Hide what sits under them; merge hidden clusters into the nearest cluster that stays.
   const kept: Cluster[] = []
   const hidden: Cluster[] = []
-  for (const c of clusters) (under(clusterBox(c)) ? hidden : kept).push(c)
+  for (const c of clusters) {
+    if (!under(clusterBox(c))) {
+      kept.push(c)
+      continue
+    }
+    // A city's cluster under the selected or playing Station (it is often in that city): just above or below it instead,
+    // so the count stays on the map (user, 2026-12-20: Moscow's cluster was gone while one of its Stations was selected).
+    const moved = [2.4, -2.4, 4.4, -4.4].map((k) => ({ ...c, y: c.y + k * gh })).find((m) => m.y > gh && m.y < h - gh && !under(clusterBox(m)))
+    ;(moved ? kept : hidden).push(moved ?? c)
+  }
   for (const c of hidden) {
     let best: Cluster | null = null
     let bd = (cell * 3) ** 2

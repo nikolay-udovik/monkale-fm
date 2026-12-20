@@ -358,3 +358,35 @@ describe('the status text', () => {
     placeList.value = null
   })
 })
+
+describe('feelLucky: zoomed in, the area in view (user, 2026-12-20)', () => {
+  const st = (uuid: string, lat: number, lon: number, bitrate = 256): Station => ({ uuid, name: `S ${uuid}`, url: `https://${uuid}/s`, tags: [], geo: { lat, lon }, bitrate, codec: 'MP3' })
+  it('picks a Station in view, asks the directory nothing, and leaves the map where it is', async () => {
+    serve([raw('far', { geo_lat: -33.9, geo_long: 151.2 })])
+    results.value = [st('paris', 48.85, 2.35), st('lyon', 45.76, 4.84), st('sydney', -33.9, 151.2)]
+    mapView.value = { zoom: 8, lat: 48.85, lon: 2.35 }
+    settledView.value = mapView.value
+    const before = { ...mapView.value }
+    const got = await feelLucky()
+    expect(['paris', 'lyon']).toContain(got?.uuid) // both in view; never Sydney
+    expect(urls).toEqual([])
+    expect(mapView.value).toEqual(before)
+    expect(selectedUuid.value).toBe(got?.uuid)
+  })
+  it('a view a pick flew to is not an area: the next press is global again', async () => {
+    serve([raw('a', { geo_lat: 35.68, geo_long: 139.69 })], [raw('b', { geo_lat: -33.9, geo_long: 151.2 })])
+    await feelLucky()
+    nowPlaying.value = { ...IDLE_NOW_PLAYING }
+    expect((await feelLucky())?.uuid).toBe('b')
+    expect(urls.length).toBe(2)
+  })
+  it('nothing in view: says so, and stays in the area', async () => {
+    serve([raw('far')])
+    results.value = [st('sydney', -33.9, 151.2)]
+    mapView.value = { zoom: 8, lat: 48.85, lon: 2.35 }
+    settledView.value = mapView.value
+    expect(await feelLucky()).toBeNull()
+    expect(urls).toEqual([])
+    expect(status.value?.text).toContain('no lucky Station in this area')
+  })
+})

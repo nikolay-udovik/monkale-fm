@@ -37,7 +37,7 @@ export interface RBSearchParams {
 
 export const DISCOVERY_URL = 'https://all.api.radio-browser.info/json/servers'
 // Checked 2026-12-11: all.api, de1 and de2 answered 503 while fi1 served, so fi1 stays in the built-in list.
-export const FALLBACK_HOSTS = ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info', 'de2.api.radio-browser.info']
+export const FALLBACK_HOSTS = ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info']
 export const REQUEST_TIMEOUT_MS = 8000
 const DISCOVERY_TIMEOUT_MS = 5000
 const BENCH_MS = 10 * 60 * 1000

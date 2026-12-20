@@ -34,6 +34,7 @@ import {
   zoomForRadius,
 } from './proj'
 import { isZoomedIn, stationsInView, stepStation } from './inview'
+import { viewName } from './viewName'
 
 export const WORLD_VIEW: View = { zoom: 1, lat: 25, lon: 15 }
 
@@ -258,7 +259,20 @@ effect(() => {
   // Fit the radius on the short axis too, so Stations at its edge are not clipped.
   const zoom = t.radiusKm ? zoomForRadius(t.radiusKm * 1.4, t.lat, w, h) : 128
   mapLabel.value = t.label ?? ''
+  labelAt = { lat: t.lat, lon: t.lon }
   moveTo({ zoom, lat: t.lat, lon: t.lon })
+})
+
+// The place's name in the map header goes once the place has left the view, or the map is back at the world (user,
+// 2026-12-20: "Moscow, Russia" stayed over the whole world after :goto Moscow).
+let labelAt: { lat: number; lon: number } | null = null
+effect(() => {
+  const v = settledView.value
+  if (!labelAt) return
+  const { w, h } = mapSize.peek()
+  if (isZoomedIn(v) && inView(v, w, h, labelAt.lat, labelAt.lon)) return
+  mapLabel.value = ''
+  labelAt = null
 })
 
 /** Move the map to a city by name (populated places) or "lat,lon". Resolves false when unknown. */
@@ -594,26 +608,14 @@ export const liveChatOn = computed(() => liveNowOn.value && chatPanelsOn.value &
 
 /**
  * Where the zoomed-in map is, for the search bar (user, 2026-12-19: working on the filters, "still on Cyprus" must show): the
- * country of the named place nearest the centre, and the place itself close in. Null at world view or before the places load.
+ * country, continent or two continents most of the places in view are in, the nearest city close in (viewName). Null at
+ * world view or before the places load.
  */
 export const viewPlace = computed<string | null>(() => {
   const v = settledView.value
-  const places = placeList.value
-  if (!places || !isZoomedIn(v)) return null
-  const c = Math.cos((v.lat * Math.PI) / 180)
-  let best: Place | null = null
-  let bd = Infinity
-  for (const p of places) {
-    const dx = (p.lon - v.lon) * c
-    const dy = p.lat - v.lat
-    const d = dx * dx + dy * dy
-    if (d < bd) {
-      bd = d
-      best = p
-    }
-  }
-  if (!best) return null
-  return v.zoom >= 48 && best.country ? `${best.name}, ${best.country}` : best.country || best.name
+  if (!isZoomedIn(v)) return null
+  const { w, h } = mapSize.value
+  return viewName(placeList.value, v, w, h)
 })
 
 /**
