@@ -153,4 +153,16 @@ describe('filtering the Library (/ on desktop)', () => {
     libraryQuery.value = ''
     libraryFindOpen.value = false
   })
+
+  it('/ filters the Library in the phone layout too (a narrow desktop window has a keyboard)', async () => {
+    const { viewport } = await import('../ui/mobile')
+    viewport.value = { w: 340, h: 800, coarse: false }
+    activeTab.value = 'library'
+    libraryFindOpen.value = false
+    expect(libraryTab.onKey!({ key: '/', ctrl: false, shift: false, alt: false, meta: false, count: 1 })).toBe(true)
+    expect(activeTab.value).toBe('library')
+    expect(libraryFindOpen.value).toBe(true)
+    libraryFindOpen.value = false
+    viewport.value = { w: 1280, h: 800, coarse: false }
+  })
 })

@@ -6,7 +6,7 @@ import { readJSON, writeJSON } from '../core/persist'
 import { account, disclaimerOpen, installPrompt, setStatus, settings, status, vizFullscreen } from '../core/store'
 import type { PageId, TabId } from '../core/types'
 import { InstallButton, InstallHow } from './InstallNote'
-import { gotoTab, pageUnder } from './actions'
+import { gotoTab, openSettingsSection, pageUnder } from './actions'
 import { currentInstallMode, dismissInstallHint, installHintSeen } from './install'
 import { keyboardOpen } from './mobile'
 import { TABS } from './tabs'
@@ -61,7 +61,8 @@ export function MobileHeaderRight() {
       )}
       {/* The name and flag only in Social mode: with it off nobody sees them. */}
       {settings.value.socialEnabled && (
-        <button class="mr-account" aria-label="Account: open Settings" onClick={() => gotoTab('settings')}>
+        // Not a second Settings button: it opens Social mode's section, where the name and flag are set (user, 2026-12-21).
+        <button class="mr-account" aria-label="Your name and flag: Social mode settings" onClick={() => openSettingsSection('social')}>
           {a ? <Who pubkey={a.pubkey} label={a.label} size={20} cc={shownCountry.value} /> : '…'}
         </button>
       )}

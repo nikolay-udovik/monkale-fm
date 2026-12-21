@@ -29,7 +29,8 @@ html.is-tablet .mr-app { padding: env(safe-area-inset-top, 0px) calc(env(safe-ar
 html.is-mobile .mr-header { flex: none; border-width: 0 0 1px; padding: 6px 12px; gap: 10px; justify-content: space-between; min-height: 44px; }
 html.is-mobile .mr-wordmark { display: inline; }
 html.is-mobile .mr-header__right { gap: 12px; min-width: 0; }
-html.is-mobile .mr-account { min-height: 36px; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* No overflow clip here: the name ellipsizes itself, and a clip cut the flag (its emoji is drawn wider than its box). */
+html.is-mobile .mr-account { min-height: 36px; max-width: 24ch; min-width: 0; white-space: nowrap; }
 html.is-mobile .mr-gh { min-height: 36px; padding: 0 2px; }
 html.is-mobile .mr-gh--install { border: 1px solid var(--accent); padding: 0 10px; }
 html.is-touch .mr-body { flex: 1; display: block; min-height: 0; padding: 0; }
@@ -352,7 +353,7 @@ html.is-tablet .mr-tab { min-height: 44px; display: inline-flex; align-items: ce
 html.is-tablet .mr-tab__n { display: none; }
 html.is-tablet .mr-header__right { gap: 10px; min-width: 0; }
 html.is-tablet .mr-gh, html.is-tablet .mr-account { min-height: 44px; padding: 0 4px; }
-html.is-tablet .mr-account { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-tablet .mr-account { max-width: 14ch; min-width: 0; white-space: nowrap; }
 html.is-tablet .mr-account .mr-ptag { display: none; }
 @media (max-width: 899px) { html.is-tablet .mr-gh:not(.mr-gh--install) { display: none; } }
 html.is-tablet .mr-tabs { flex: none; overflow: visible; }

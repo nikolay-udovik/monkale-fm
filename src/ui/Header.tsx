@@ -2,7 +2,7 @@
 import { account, settings } from '../core/store'
 import type { TabId } from '../core/types'
 import { TABS } from './tabs'
-import { gotoTab, pageUnder } from './actions'
+import { gotoTab, openSettingsSection, pageUnder } from './actions'
 import { GITHUB_SOON, GITHUB_URL, openGithub } from './links'
 import { mobile } from './mobile'
 import { MobileHeaderRight } from './MobileShell'
@@ -23,7 +23,8 @@ function AccountBadge() {
   if (!settings.value.socialEnabled) return null
   if (!a) return <span class="mr-account tone-muted">◉ …</span>
   return (
-    <button class="mr-account" title="Account · open Settings" onClick={() => gotoTab('settings')}>
+    // Not a second Settings button: it opens Social mode's section, where the name and flag are set (user, 2026-12-21).
+    <button class="mr-account" title="Your name and flag · Social mode settings" onClick={() => openSettingsSection('social')}>
       <Who pubkey={a.pubkey} label={a.label} size={18} cc={shownCountry.value} />
     </button>
   )

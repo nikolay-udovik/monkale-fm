@@ -115,8 +115,14 @@ describe('App shell', () => {
     const badge = root.querySelector('.mr-account')!
     expect(badge.textContent).toContain('GlitchRonin#4abf')
     expect(badge.querySelector('svg')).not.toBeNull()
-    expect(badge.getAttribute('title')).toBe('Account · open Settings')
+    expect(badge.getAttribute('title')).toBe('Your name and flag · Social mode settings')
     expect(badge.textContent).not.toMatch(/guest|wallet/i)
+    act(() => (badge as HTMLButtonElement).click())
+    expect(activeTab.value).toBe('settings')
+    expect(settingsSection.value).toBe('social') // straight to the name and flag, not the Settings page's top
+    settingsSection.value = 'appearance'
+    settingsFocus.value = 'nav'
+    activeTab.value = 'discover'
     account.value = null
     settings.value = { ...settings.value, socialEnabled: false }
   })

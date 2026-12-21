@@ -58,14 +58,14 @@ export function BackupReminder() {
   )
 }
 
-/** Desktop: open the Library's filter box and put the caret in it (`/`). */
+/** Open the Library's filter box and put the caret in it (`/`). */
 export function openLibraryFind(): void {
   libraryFindOpen.value = true
   queueMicrotask(() => document.querySelector<HTMLInputElement>('.lib__find input')?.focus())
 }
 
 /**
- * The filter box over the list (desktop, after `/`): typing narrows Favorites or Recent by name, genre, country or language.
+ * The filter box over the list (after `/`): typing narrows Favorites or Recent by name, genre, country or language.
  * Enter or the down arrow hands the keys back to the list and keeps the filter; Esc clears it and closes the box.
  */
 function LibraryFind() {
@@ -123,7 +123,7 @@ export function LibraryView() {
   const songs = f === 'tracks'
   const n = songs ? librarySongs.value.length : stations.length
   const all = songs ? (likedOnly.value ? songLog.value.filter((e) => e.liked).length : songLog.value.length) : libraryAll.value.length
-  const find = !phone && (libraryFindOpen.value || libraryQuery.value.trim() !== '')
+  const find = libraryFindOpen.value || libraryQuery.value.trim() !== ''
   return (
     <div class="lib">
       <SubTabs items={librarySubTabs()} active={f} onChange={(id) => setFilter(id as LibraryFilter)} label="Library" />

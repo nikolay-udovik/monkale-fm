@@ -2,7 +2,6 @@
 import type { KeyInput, TabModule } from '../core/types'
 import { registerSubTabs } from '../ui/subtabs'
 import { LibraryView, openLibraryFind, setFilter } from './LibraryView'
-import { touch } from '../ui/mobile'
 import { settings } from '../core/store'
 import { libraryFilters, shownFilter, watchSongsTab, type LibraryFilter } from './state'
 import { initSongLog } from './songlog'
@@ -33,9 +32,12 @@ export function initLibrary(): () => void {
   }
 }
 
-/** `/` in the Library (desktop): filter this list, instead of leaving for the search on Discover. */
+/**
+ * `/` in the Library: filter this list, instead of leaving for the search on Discover. Any layout: a key press means a
+ * keyboard, and a narrow desktop window has the phone layout (user, 2026-12-21).
+ */
 function onKey(k: KeyInput): boolean {
-  if (k.key === '/' && !k.ctrl && !k.alt && !k.meta && !touch.peek()) {
+  if (k.key === '/' && !k.ctrl && !k.alt && !k.meta) {
     openLibraryFind()
     return true
   }
