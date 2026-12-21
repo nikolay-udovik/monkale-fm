@@ -37,7 +37,7 @@ const same = (a: Raster, b: Raster) => a.data.length === b.data.length && a.data
 
 describe('sakura-dusk scene', () => {
   it('is registered with the other scenes, and an unknown id falls back to it', () => {
-    expect(Object.keys(SCENES).sort()).toEqual(['daylight', 'digital-rain', 'lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'vaporwave'])
+    expect(Object.keys(SCENES).sort()).toEqual(['daylight', 'digital-rain', 'lofi-room', 'natsu-summer', 'neon-alley', 'sakura-dusk', 'snowfall', 'storm-sea', 'vaporwave'])
     expect(getScene('no-such-scene').id).toBe('sakura-dusk')
     expect(SCENES.hifi).toBeUndefined() // the amp Theme has no background any more
   })
@@ -92,6 +92,7 @@ describe.each([
   ['snowfall', 'winter'],
   ['digital-rain', 'matrix'],
   ['daylight', 'daylight'],
+  ['storm-sea', 'storm'],
 ])('%s scene (spec §23)', (sceneId, themeId) => {
   const draw = (w: number, h: number, seed: number, t = 0) => {
     const r = new Raster(w, h)
