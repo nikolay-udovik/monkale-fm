@@ -109,7 +109,13 @@ brew trust nikolay-udovik/monkale-fm
 brew install --cask monkale-fm
 ```
 
-On mac it's not notarized (I don't pay Apple): open it once, then System Settings → Privacy & Security → "Open Anyway".
+On mac it's not notarized (I don't pay Apple), so macOS blocks it the first time. Once:
+
+1. Open MonkaleFM. macOS says it can't check it for malware: click **Done** (or **OK**).
+2. Open System Settings → **Privacy & Security**, scroll down to "MonkaleFM was blocked…", and click **Open Anyway**.
+3. Open MonkaleFM again and click **Open** (it may ask for your password or Touch ID).
+
+After that it opens normally.
 
 On Linux it's an AppImage, which needs FUSE 2 (`libfuse.so.2`). If it doesn't start, install it: `sudo dnf install fuse fuse-libs` on Fedora, `sudo apt install libfuse2` on Ubuntu (`libfuse2t64` from 24.04).
 
