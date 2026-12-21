@@ -32,7 +32,8 @@ export function librarySubTabs(): SubTabItem[] {
   const counts: Record<LibraryFilter, number> = { favorites: favorites.value.length, recent: history.value.length, tracks: songLog.value.length }
   return libraryFilters().map((f) => ({
     id: f.id,
-    label: `${f.glyph} ${f.label}`,
+    glyph: f.glyph,
+    label: f.label,
     count: counts[f.id],
     title: TAB_TITLES[f.id],
   }))

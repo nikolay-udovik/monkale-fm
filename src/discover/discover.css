@@ -65,6 +65,7 @@ html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--mute
 .dc-frow__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dc-frow__n { flex: none; color: var(--muted); }
 .dc-frow.is-on { color: var(--accent); }
+.dc-frow--more { color: var(--accent2, var(--accent)); }
 .dc-frow:hover, .dc-frow.is-sel, .dc-frow.is-sel:hover { background: var(--fg); color: var(--bg); }
 .dc-frow:hover .dc-frow__n, .dc-frow.is-sel .dc-frow__n { color: inherit; }
 
@@ -152,7 +153,8 @@ html.is-touch .dc-fchip { min-height: 32px; }
 .dc-sheet__go { background: var(--accent); color: var(--on-accent, var(--bg)); border-color: var(--accent) !important; font-weight: 700; }
 /* Sort keys as one wrapping row of chips instead of eight tall rows. */
 .dc-sheet .dc-fcol__sec:has(> .dc-frow[data-kind='sort']) { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 12px; }
-.dc-sheet .dc-fcol__sec:has(> .dc-frow[data-kind='sort']) > .dc-fcol__h { flex-basis: 100%; padding: 0; }
+/* Its header lines up with the other sections' headers (it opens and closes SORT BY like theirs). */
+.dc-sheet .dc-fcol__sec:has(> .dc-frow[data-kind='sort']) > .dc-fcol__h { flex-basis: calc(100% + 16px); margin: 0 -8px; }
 .dc-sheet .dc-frow[data-kind='sort'] { width: auto; flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); }
 .dc-sheet .dc-frow[data-kind='sort'] .dc-frow__mark { display: none; }
 .dc-sheet .dc-frow[data-kind='sort'].is-on { border-color: var(--accent); }

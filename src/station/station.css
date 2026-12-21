@@ -98,6 +98,11 @@ html.is-touch .st-empty .st-lucky { min-height: 52px; padding: 0 28px; }
 /* The Visualizer page: a console box (1 px frame, small title on the border) round a picture drawn on the page's own background,
    no fill of its own. A tap inside switches it. Touch keeps :hover after a tap, so no hover fill here. */
 .pp-page--viz { padding-top: 0.8em; }
+/* A narrow window (beside another app, user 2026-12-21): the title is the mode alone; narrower still, no title line at all
+   (it wrapped to two lines, and the song is what matters there). */
+.pp-page--viz { container: ppviz / inline-size; }
+@container ppviz (max-width: 400px) { .pp-vizbox__word { display: none; } }
+@container ppviz (max-width: 340px) { .pp-vizbox > .mr-box__head { display: none; } }
 .pp-vizbox { flex: 1; min-height: 0; display: flex; flex-direction: column; background: transparent; }
 .pp-vizbox > .mr-box__body { flex: 1; min-height: 0; display: flex; padding: 0.6em 0 0; background: transparent; }
 /* (button.…:not(:disabled):hover outranks kit.css's reverse-video `button:not(:disabled):hover`, which a tap leaves on.) */

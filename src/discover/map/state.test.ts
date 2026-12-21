@@ -1,6 +1,8 @@
 // Zoom, pan and fly-to move the map at once: no easing (spec §18.7).
 import { describe, expect, it } from 'vitest'
-import { backToList, mapView, mobilePane, moveTo, panFraction, resetView, selectedUuid, setMapSize, setView, showOnMap, WORLD_VIEW, zoomBy } from './state'
+import { settings } from '../../core/store'
+import { isZoomedIn } from './inview'
+import { backToList, mapView, mobilePane, moveTo, panFraction, resetView, selectedUuid, setDiscoverView, setMapSize, settledView, setView, showOnMap, WORLD_VIEW, zoomBy } from './state'
 
 describe('map view changes', () => {
   it('zoomBy changes the view synchronously, with no animation frames', () => {
@@ -45,5 +47,25 @@ describe('phone: a Station on the map and back', () => {
     mobilePane.value = 'list'
     showOnMap({ uuid: 'nowhere' })
     expect(mobilePane.value).toBe('list')
+  })
+})
+
+describe('Search and Live keep their own map', () => {
+  it('Live zooming into a Station does not move the Search map; each view comes back where it was left', () => {
+    settings.value = { ...settings.value, socialEnabled: true }
+    setMapSize(800, 600)
+    setDiscoverView('search')
+    resetView()
+    setDiscoverView('live')
+    moveTo({ zoom: 16, lat: 48.8, lon: 2.13 }) // Versailles, where a Listener plays
+    setDiscoverView('search')
+    expect(isZoomedIn(mapView.value)).toBe(false)
+    expect(settledView.value).toEqual(mapView.value) // the list follows at once
+    setView({ zoom: 4, lat: 50, lon: 10 })
+    setDiscoverView('live')
+    expect(mapView.value.lat).toBeCloseTo(48.8, 6)
+    setDiscoverView('search')
+    expect(mapView.value.zoom).toBeCloseTo(4, 6)
+    settings.value = { ...settings.value, socialEnabled: false }
   })
 })

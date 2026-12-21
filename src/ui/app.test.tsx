@@ -206,7 +206,8 @@ describe('App shell', () => {
     mount()
     expect(root.querySelector('.dc-fcol')).toBeNull() // browsing: the map is on the right
     press('/')
-    act(() => (root.querySelector('.dc-fcol__toggle') as HTMLButtonElement).click()) // COUNTRY starts collapsed
+    const country = [...root.querySelectorAll('.dc-fcol__toggle')].find((h) => h.textContent!.includes('COUNTRY')) as HTMLButtonElement
+    act(() => country.click()) // COUNTRY starts collapsed
     expect(root.querySelector('.dc-fcol .dc-frow .c-flag')?.textContent?.trim()).toBe('🇩🇪')
     expect(root.querySelector('.dc-live')).toBeNull()
     expect(root.textContent).not.toContain('live now')

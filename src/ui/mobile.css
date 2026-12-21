@@ -140,10 +140,13 @@ html.is-mobile .dc-query { flex-wrap: wrap; gap: 4px 8px; padding: 4px 8px; bord
 /* Phone: one field (/ glyph, input, ×) in a 1 px box, the ⚄ as a square cell beside it; the keyboard's search key runs the query. */
 html.is-mobile .dc-query { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 52px; align-items: center; column-gap: 0; padding: 6px 8px; border: 0; background: transparent; }
 html.is-mobile .dc-query__glyph { grid-column: 1; display: grid; place-items: center; height: 44px; padding: 0 2px 0 10px; border: 1px solid var(--border); border-right: 0; background: var(--bg); }
-html.is-mobile .dc-query__input { grid-column: 2; height: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-width: 1px 0; background: var(--bg); }
-html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; min-width: 40px; padding: 0 10px; border: 1px solid var(--border); border-left: 0; background: var(--bg); }
-html.is-mobile .dc-query:not(:has(.dc-query__clear)) .dc-query__input { grid-column: 2 / 4; border-right-width: 1px; }
-html.is-mobile .dc-query.is-focused .dc-query__glyph, html.is-mobile .dc-query.is-focused .dc-query__input, html.is-mobile .dc-query.is-focused .dc-query__clear { border-color: var(--accent); }
+html.is-mobile .dc-query__input { grid-column: 2; height: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-left: 0; background: var(--bg); }
+/* Reset is its own button beside the field, in the accent colour (user, 2026-12-21: a muted × inside the field read as
+   "clear the text", and nobody would know it also zooms the map out). */
+html.is-mobile .dc-query__clear { grid-column: 3; height: 44px; margin-left: 6px; padding: 0 10px; border: 1px solid var(--accent); color: var(--accent); background: var(--bg); }
+html.is-mobile .dc-query__clear:hover, html.is-mobile .dc-query__clear:focus-visible { background: var(--accent); color: var(--on-accent, var(--bg)); }
+html.is-mobile .dc-query:not(:has(.dc-query__clear)) .dc-query__input { grid-column: 2 / 4; }
+html.is-mobile .dc-query.is-focused .dc-query__glyph, html.is-mobile .dc-query.is-focused .dc-query__input { border-color: var(--accent); }
 html.is-mobile .dc-query .dc-query__lucky { grid-column: 4; justify-self: end; width: 44px; height: 44px; min-width: 0; padding: 0; border: 1px solid var(--border); font-size: 1.25em; }
 html.is-mobile .dc-query .dc-query__run { font-size: 1em; color: var(--accent); border-color: var(--accent); }
 html.is-mobile .dc-query__echo { grid-column: 1 / -1; max-width: 100%; padding: 4px 2px 0; }

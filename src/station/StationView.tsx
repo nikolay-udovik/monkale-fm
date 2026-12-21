@@ -489,7 +489,12 @@ function PhonePlayer(props: { station: Station; preview: boolean }) {
                 Drawn only while it is the page in view, or while a swipe passes over it. */}
             <Box
               class="pp-vizbox"
-              title={`Visualizer · ${settings.value.vizMode}`}
+              title={
+                <>
+                  <span class="pp-vizbox__word">Visualizer · </span>
+                  {settings.value.vizMode}
+                </>
+              }
               right={
                 props.preview ? undefined : settings.value.vizMode === settings.value.vizDefault ? (
                   <span class="tone-muted">★ default</span>

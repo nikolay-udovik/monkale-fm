@@ -79,6 +79,8 @@ html.is-touch .viz-default-btn::before { content: '★ '; }
 .mr-subtab.is-on, .mr-subtab.is-on:hover { background: var(--fg); color: var(--bg); text-decoration: none; }
 .mr-subtabs__edge { font: inherit; background: transparent; border: 0; padding: 0 0.5ch; color: var(--muted); cursor: pointer; display: inline-flex; gap: 0.5ch; align-items: center; }
 .mr-subtabs__edge:hover { background: var(--fg); color: var(--bg); }
+/* Too narrow for the labels (useTight in SubTabs.tsx): a tab with a glyph shows the glyph and its count. */
+.mr-subtabs.is-tight .mr-subtab__label { display: none; }
 html.is-touch .mr-subtabs { gap: 6px; padding: 0 8px; }
 html.is-touch .mr-subtab { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); }
 html.is-mobile .mr-subtab { flex: 1; padding: 0 6px; }

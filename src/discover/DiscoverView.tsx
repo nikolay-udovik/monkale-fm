@@ -8,7 +8,7 @@ import { flagEmoji } from '../core/flags'
 import { canLoadMore, ensureVocab, loadMore, loadingMore, parseQuery, runSearch } from '../search'
 import { StationList } from '../ui/StationList'
 import { Box, Empty, WinKey } from '../ui/kit'
-import { FILTER_SECTIONS, MORE_KINDS, PANEL_SORTS, activeSort, allFilterRows, applyFilterRow, filterRows, isMoreHead, isSectionHead, moreFilters, openFilterSections, type FilterRow } from '../ui/facetItems'
+import { FILTER_SECTIONS, MORE_KINDS, PANEL_SORTS, activeSort, allFilterRows, allTags, applyFilterRow, filterRows, isMoreHead, isSectionHead, isTagsMore, moreFilters, openFilterSections, type FilterRow } from '../ui/facetItems'
 import { SubTabs, type SubTabItem } from '../ui/SubTabs'
 import { facetCursor } from '../ui/state'
 import { openSearchGuide, focusMap } from '../ui/actions'
@@ -68,7 +68,7 @@ export function discoverSubTabs(): SubTabItem[] {
   if (!settings.value.socialEnabled) return []
   return [
     { id: 'search', label: 'Search', title: 'Find Stations by name, tag, country or place' },
-    { id: 'live', label: '◉ Live', count: liveGroups.value.length, title: 'Stations other Listeners play right now' },
+    { id: 'live', glyph: '◉', label: 'Live', count: liveGroups.value.length, title: 'Stations other Listeners play right now' },
   ]
 }
 
@@ -197,8 +197,9 @@ export function FilterColumn() {
         // "More" sits before the first of codec, language and bitrate: it shows or hides the three.
         const moreRow = rows.findIndex(isMoreHead)
         const moreHere = moreRow >= 0 && rows[moreRow]!.kind === sec.kind ? moreToggle(moreRow) : null
-        if (sec.kind !== 'sort') {
-          // The section's header row opens and closes it (a click, or Enter on it); collapsed, it names what is picked in it.
+        {
+          // The section's header row opens and closes it (a click, or Enter on it); collapsed, it names what is picked in it
+          // (SORT BY: the order in use).
           const head = mine.find((x) => isSectionHead(x.r))
           if (!head) return moreHere
           const isOpen = open.has(sec.kind)
@@ -227,13 +228,6 @@ export function FilterColumn() {
             </Fragment>
           )
         }
-        if (mine.length === 0) return null
-        return (
-          <div class="dc-fcol__sec" key={sec.kind}>
-            <div class="dc-fcol__h">{sec.title}</div>
-            {mine.map(({ r, i }) => renderRow(r, i))}
-          </div>
-        )
       })}
     </div>
   )
@@ -264,8 +258,28 @@ export function FilterColumn() {
   }
 
   function renderRow(r: FilterRow, i: number) {
-    const on = active(r)
     const sel = region === 'filters' && i === cur
+    if (isTagsMore(r))
+      return (
+        <button
+          key="tags-more"
+          ref={sel ? selRef : undefined}
+          class={`dc-frow dc-frow--more${sel ? ' is-sel' : ''}`}
+          aria-expanded={allTags.value}
+          tabIndex={-1}
+          onMouseDown={noFocus}
+          onClick={() => {
+            facetCursor.value = i
+            applyFilterRow(r)
+          }}
+        >
+          <span class="dc-frow__mark" aria-hidden="true">
+            {' '}
+          </span>
+          <span class="dc-frow__label">{r.label}</span>
+        </button>
+      )
+    const on = active(r)
     return (
       <button
         key={`${r.kind}:${r.value}`}
@@ -567,9 +581,9 @@ function PhoneViewTabs() {
   return (
     <SubTabs
       items={[
-        { id: 'list', label: '☰ List' },
-        { id: 'map', label: '◎ Map' },
-        { id: 'filters', label: '⚙ Filters', count: n || undefined },
+        { id: 'list', glyph: '☰', label: 'List' },
+        { id: 'map', glyph: '◎', label: 'Map' },
+        { id: 'filters', glyph: '⚙', label: 'Filters', count: n || undefined },
       ]}
       active={phoneView()}
       onChange={(id) => {

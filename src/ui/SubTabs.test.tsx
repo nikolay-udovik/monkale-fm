@@ -53,6 +53,30 @@ describe('SubTabs component', () => {
   ]
   const tabs = () => [...root.querySelectorAll('.mr-subtab')] as HTMLButtonElement[]
 
+  it('a tab with a glyph: the same text, the label in its own span; too narrow, the bar is is-tight and shows glyph and count', () => {
+    const glyphs = [
+      { id: 'f', glyph: '★', label: 'Favorites', count: 12 },
+      { id: 'r', glyph: '⟲', label: 'Recent', count: 3 },
+    ]
+    // happy-dom has no layout: a bar whose content is wider than its box is what the browser reports when it does not fit.
+    const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+    const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 400 })
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 300 })
+    try {
+      act(() => render(<SubTabs items={glyphs} active="f" onChange={() => {}} />, root))
+      expect(tabs().map((t) => t.textContent)).toEqual(['[ ★ Favorites 12 ]', '[ ⟲ Recent 3 ]'])
+      expect(tabs()[0]!.querySelector('.mr-subtab__label')?.textContent).toBe(' Favorites')
+      expect(tabs()[0]!.getAttribute('aria-label')).toBe('Favorites 12')
+      expect(root.querySelector('.mr-subtabs')!.classList.contains('is-tight')).toBe(true)
+    } finally {
+      for (const [k, d] of [['scrollWidth', sw], ['clientWidth', cw]] as const) {
+        if (d) Object.defineProperty(HTMLElement.prototype, k, d)
+        else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k]
+      }
+    }
+  })
+
   it('subTabText joins label, count and badge', () => {
     expect(subTabText({ id: 'x', label: '◉ Live', count: 3 })).toBe('◉ Live 3')
     expect(subTabText({ id: 'x', label: 'Live', count: 0 })).toBe('Live 0')

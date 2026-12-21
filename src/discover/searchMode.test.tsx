@@ -18,9 +18,9 @@ import { nextRegion } from './logic'
 import { dispatchKey, initKeymap } from '../ui/keymap'
 import { discoverRegion, discoverView, filtersOpen, leaveSearching, searching, setDiscoverView, setRegion } from './map/state'
 import { facetCursor } from '../ui/state'
-import { moreFilters, openFilterSections } from '../ui/facetItems'
+import { DEFAULT_OPEN_SECTIONS, allTags, moreFilters, openFilterSections } from '../ui/facetItems'
 
-const ALL_OPEN = new Set(['countries', 'tags', 'codecs', 'languages', 'bitrates'] as const)
+const ALL_OPEN = new Set(['sort', 'countries', 'tags', 'codecs', 'languages', 'bitrates'] as const)
 import { viewport } from '../ui/mobile'
 
 const st = (uuid: string, extra: Partial<Station> = {}): Station => ({ uuid, name: `Station ${uuid}`, url: `https://${uuid}.example/s`, tags: ['jazz'], countrycode: 'DE', country: 'Germany', codec: 'MP3', bitrate: 128, ...extra })
@@ -172,8 +172,8 @@ describe('Discover search mode', () => {
     expect(clear()).toBeNull()
   })
 
-  it('COUNTRY, TAGS and the other value sections start collapsed; a collapsed header names what is picked; a click opens it', () => {
-    act(() => void (openFilterSections.value = new Set()))
+  it('TAGS starts open; SORT BY, COUNTRY and the others start collapsed; a collapsed header names what is picked; a click opens it', () => {
+    act(() => void (openFilterSections.value = DEFAULT_OPEN_SECTIONS))
     act(() => void (search.value = { query: 'jazz cc:DE', status: 'done' }))
     act(() => setRegion('query'))
     expect(root.querySelectorAll('.dc-frow[data-kind="countries"]')).toHaveLength(0)
@@ -183,7 +183,27 @@ describe('Discover search mode', () => {
     act(() => head.click())
     expect(root.querySelectorAll('.dc-frow[data-kind="countries"]').length).toBeGreaterThan(0)
     expect(head.getAttribute('aria-expanded')).toBe('true')
-    expect(root.querySelectorAll('.dc-frow[data-kind="sort"]').length).toBe(6) // sort is always open
+    expect(root.querySelectorAll('.dc-frow[data-kind="tags"]').length).toBeGreaterThan(0) // TAGS is open
+    const sort = [...root.querySelectorAll('.dc-fcol__toggle')].find((h) => h.textContent!.includes('SORT BY')) as HTMLButtonElement
+    expect(sort.textContent).toBe('▸ SORT BY · votes') // collapsed, it says the order in use
+    expect(root.querySelectorAll('.dc-frow[data-kind="sort"]')).toHaveLength(0)
+    act(() => sort.click())
+    expect(root.querySelectorAll('.dc-frow[data-kind="sort"]')).toHaveLength(6)
+  })
+
+  it('TAGS lists its first 10 genres and "+ N more"; the row shows them all, "fewer" goes back', () => {
+    act(() => void (openFilterSections.value = DEFAULT_OPEN_SECTIONS))
+    act(() => void (allTags.value = false))
+    act(() => setRegion('query'))
+    const tags = () => root.querySelectorAll('.dc-frow[data-kind="tags"]').length
+    expect(tags()).toBe(10)
+    const more = () => root.querySelector('.dc-frow--more') as HTMLButtonElement
+    expect(more().textContent).toMatch(/^\s*\+ \d+ more$/)
+    act(() => more().click())
+    expect(tags()).toBeGreaterThan(10)
+    expect(more().textContent!.trim()).toBe('fewer')
+    act(() => more().click())
+    expect(tags()).toBe(10)
   })
 
   it('→ from the Stations list goes to the filters (opening them over the map), ← goes back to the list', () => {
@@ -216,7 +236,7 @@ describe('Discover search mode', () => {
   it('the keyboard reaches a collapsed section: j/k land on its header, Enter opens it', () => {
     act(() => void (openFilterSections.value = new Set()))
     act(() => setRegion('filters'))
-    act(() => void (facetCursor.value = 6)) // the six sort rows, then the COUNTRY header
+    act(() => void (facetCursor.value = 1)) // the SORT BY header, then the COUNTRY header
     expect(root.querySelector('.dc-fcol__toggle.is-sel')?.textContent).toContain('COUNTRY')
     act(() => void dispatchKey(key('Enter')))
     expect(openFilterSections.value.has('countries')).toBe(true)
@@ -260,10 +280,12 @@ describe('Discover search mode', () => {
     act(() => void dispatchKey(key('Tab')))
     expect(discoverRegion.value).toBe('filters')
     expect(root.querySelector('.dc-filterbox')?.classList.contains('is-focused')).toBe(true)
-    expect(root.querySelector('.dc-frow.is-sel')?.textContent).toBe('●votes') // votes is the order that is on
+    expect(root.querySelector('.dc-fcol .is-sel')?.textContent).toBe('▾ SORT BY · votes') // the order that is on
+    act(() => void dispatchKey(key('j')))
+    expect(root.querySelector('.dc-frow.is-sel')?.textContent).toBe('●votes')
     act(() => void dispatchKey(key('j')))
     act(() => void dispatchKey(key('j')))
-    expect(facetCursor.value).toBe(2)
+    expect(facetCursor.value).toBe(3)
     expect(root.querySelector('.dc-frow.is-sel')?.textContent).toBe(' trending')
     act(() => void dispatchKey(key('k')))
     act(() => void dispatchKey(key('Enter')))
@@ -371,7 +393,7 @@ describe('Discover search mode', () => {
     it('Filters says how it works, marks values [ ] / [x], and "N Stations ›" goes to the list', () => {
       act(() => tab('filters').click())
       expect(root.querySelector('.dc-sheet__how')!.textContent).toContain('tap again to remove')
-      const marks = [...root.querySelectorAll('.dc-sheet .dc-frow:not([data-kind="sort"]) .dc-frow__mark')].map((m) => m.textContent)
+      const marks = [...root.querySelectorAll('.dc-sheet .dc-frow:not([data-kind="sort"]):not(.dc-frow--more) .dc-frow__mark')].map((m) => m.textContent)
       for (const m of marks) expect(['[ ]', '[x]']).toContain(m)
       act(() => (root.querySelector('.dc-sheet__go') as HTMLButtonElement).click())
       expect(root.querySelector('.dc-sheet')).toBeNull()

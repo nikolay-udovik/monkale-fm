@@ -475,9 +475,24 @@ export type DiscoverViewId = 'search' | 'live'
 export const discoverView = signal<DiscoverViewId>('search')
 export const liveNowOn = computed(() => discoverView.value === 'live')
 
+/**
+ * Each view keeps its own map: Live flies to every Station it selects, and Search came back zoomed into the last one's town
+ * (user, 2026-12-21: "I went back to search and I am in view in Versailles"). Live opens where it was left; at first, where
+ * Search was.
+ */
+const viewOf: Partial<Record<DiscoverViewId, View>> = {}
+
 export function setDiscoverView(v: DiscoverViewId): void {
   if (v === 'live' && !settings.peek().socialEnabled) v = 'search' // Live exists only with Social mode on
-  if (discoverView.peek() === v) return
+  const was = discoverView.peek()
+  if (was === v) return
+  viewOf[was] = mapView.peek()
+  const back = viewOf[v]
+  if (back) {
+    setView(back)
+    clearTimeout(settleTimer)
+    settledView.value = mapView.peek() // the list follows at once, not 150 ms later from the other view's map
+  }
   discoverView.value = v
   setCursor('discover', 0)
   if (v === 'live') leaveSearching()

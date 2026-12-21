@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Facets } from '../core/types'
 import { GENRE_LIST } from '../search/genreList'
-import { recount, DIRECTORY_COUNTRIES, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, applyFilterRow, isMoreHead, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
+import { recount, DIRECTORY_COUNTRIES, FILTER_SECTIONS, MORE_HEAD, MORE_KINDS, TAGS_MORE, TAGS_SHOWN, allTags, applyFilterRow, isMoreHead, isSectionHead, isTagsMore, moreFilters, visibleRows, activeSort, applySort, filterRowsOf, flattenFacets } from './facetItems'
 
 const f: Facets = {
   countries: [
@@ -122,5 +122,30 @@ describe('recount: the counts say what is on screen', () => {
   it('with a search: what is not among the results stays, with no count, so it can still be added', () => {
     const out = recount(rows, cyprus, () => false, false)
     expect(out.find((r) => r.value === 'DE')).toEqual({ kind: 'countries', value: 'DE', label: 'Germany' })
+  })
+})
+
+describe('TAGS: the first genres, then "+ N more"', () => {
+  const tagRows = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: 'tags' as const, value: `g${i}`, label: `g${i}` }))
+  it('open, it lists TAGS_SHOWN genres and a row with how many more; with allTags, all of them and "fewer"', () => {
+    const rows = tagRows(13)
+    const few = visibleRows(rows, new Set(['tags']))
+    expect(few.filter((r) => r.kind === 'tags' && !isSectionHead(r) && !isTagsMore(r))).toHaveLength(TAGS_SHOWN)
+    expect(few.at(-1)).toMatchObject({ value: TAGS_MORE, label: '+ 3 more' })
+    const all = visibleRows(rows, new Set(['tags']), false, true)
+    expect(all.filter((r) => r.kind === 'tags' && !isSectionHead(r) && !isTagsMore(r))).toHaveLength(13)
+    expect(all.at(-1)).toMatchObject({ value: TAGS_MORE, label: 'fewer' })
+  })
+  it('no "more" row when they all fit, nor while TAGS is closed; picked genres raise the limit', () => {
+    expect(visibleRows(tagRows(TAGS_SHOWN), new Set(['tags'])).some(isTagsMore)).toBe(false)
+    expect(visibleRows(tagRows(13), new Set()).some(isTagsMore)).toBe(false)
+    expect(visibleRows(tagRows(13), new Set(['tags']), false, false, 12).at(-1)).toMatchObject({ label: '+ 1 more' })
+  })
+  it('a click on the row shows every genre, again goes back', () => {
+    allTags.value = false
+    applyFilterRow({ kind: 'tags', value: TAGS_MORE, label: '+ 3 more' })
+    expect(allTags.value).toBe(true)
+    applyFilterRow({ kind: 'tags', value: TAGS_MORE, label: 'fewer' })
+    expect(allTags.value).toBe(false)
   })
 })

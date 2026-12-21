@@ -143,10 +143,12 @@ export function filterRowsOf(
 }
 
 /**
- * The filter sections that are open. Sort is always open; COUNTRY, TAGS, CODEC, LANGUAGE and BITRATE start collapsed (their
- * headers say what is picked) and open with a click or tap on the header. For the session only.
+ * The filter sections that are open. TAGS starts open; SORT BY, COUNTRY, CODEC, LANGUAGE and BITRATE start collapsed (their
+ * headers say what is picked, SORT BY the order in use) and open with a click or tap on the header (user, 2026-12-21). For
+ * the session only.
  */
-export const openFilterSections = signal<ReadonlySet<FilterRow['kind']>>(new Set())
+export const DEFAULT_OPEN_SECTIONS: ReadonlySet<FilterRow['kind']> = new Set(['tags'])
+export const openFilterSections = signal<ReadonlySet<FilterRow['kind']>>(DEFAULT_OPEN_SECTIONS)
 
 export function toggleFilterSection(kind: FilterRow['kind']): void {
   const next = new Set(openFilterSections.peek())
@@ -169,32 +171,47 @@ export const isMoreHead = (r: FilterRow): boolean => r.value === MORE_HEAD
 /** "More" is open: codec, language and bitrate show. Closed by default, for the session. */
 export const moreFilters = signal(false)
 
+/** How many genres the open TAGS section lists before its "+ N more" row (the picked ones always show). */
+export const TAGS_SHOWN = 10
+/** The value of TAGS' last row: "+ N more" shows every genre, "fewer" goes back to the first ones. */
+export const TAGS_MORE = '\u0000tagsmore'
+export const isTagsMore = (r: FilterRow): boolean => r.value === TAGS_MORE
+/** Every genre shows in TAGS, not only the first TAGS_SHOWN. Off by default, for the session. */
+export const allTags = signal(false)
+
 /**
- * What the column shows, and what j/k and Enter move over: the sort rows, then for each value section that has rows its header
- * row and, while it is open, its rows. Codec, language and bitrate sit under one "More" row, shown only with `more`. Pure.
+ * What the column shows, and what j/k and Enter move over: for each section that has rows its header row and, while it is
+ * open, its rows. Codec, language and bitrate sit under one "More" row, shown only with `more`. TAGS lists its first
+ * `tagLimit` genres and a "+ N more" row, all of them with `allTags` (then a "fewer" row). Pure.
  */
-export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<FilterRow['kind']>, more = false): FilterRow[] {
+export function visibleRows(rows: readonly FilterRow[], open: ReadonlySet<FilterRow['kind']>, more = false, allTags = false, tagLimit = TAGS_SHOWN): FilterRow[] {
   const out: FilterRow[] = []
   let last: FilterRow['kind'] | null = null
   let moreShown = false
+  let tags = 0
+  const endTags = () => {
+    if (tags > tagLimit) out.push({ kind: 'tags', value: TAGS_MORE, label: allTags ? 'fewer' : `+ ${tags - tagLimit} more` })
+    tags = 0
+  }
   for (const r of rows) {
-    if (r.kind === 'sort') {
-      out.push(r)
-      continue
-    }
     if (MORE_KINDS.has(r.kind)) {
       if (!moreShown) {
+        if (last === 'tags') endTags()
         moreShown = true
         out.push({ kind: r.kind, value: MORE_HEAD, label: 'MORE' })
       }
       if (!more) continue
     }
     if (r.kind !== last) {
+      if (last === 'tags') endTags()
       last = r.kind
       out.push({ kind: r.kind, value: SECTION_HEAD, label: FILTER_SECTIONS.find((s) => s.kind === r.kind)?.title ?? r.kind })
     }
-    if (open.has(r.kind)) out.push(r)
+    if (!open.has(r.kind)) continue
+    if (r.kind === 'tags' && ++tags > tagLimit && !allTags) continue
+    out.push(r)
   }
+  if (last === 'tags') endTags()
   return out
 }
 
@@ -260,7 +277,8 @@ export function allFilterRows(): FilterRow[] {
 
 /** The rows the column shows (sort plus the open sections). */
 export function filterRows(): FilterRow[] {
-  return visibleRows(allFilterRows(), openFilterSections.value, moreFilters.value)
+  const picked = new Set(parseQuery(search.value.query).tags.map(genreKey)).size
+  return visibleRows(allFilterRows(), openFilterSections.value, moreFilters.value, allTags.value, Math.max(TAGS_SHOWN, picked))
 }
 
 /** The sort a query uses, as the column shows it: its first sort key, or votes (the default) when it names none. Pure. */
@@ -282,6 +300,7 @@ export function applySort(query: string, key: string): string {
 
 export function applyFilterRow(row: FilterRow): void {
   if (isMoreHead(row)) return void (moreFilters.value = !moreFilters.peek())
+  if (isTagsMore(row)) return void (allTags.value = !allTags.peek())
   if (isSectionHead(row)) return toggleFilterSection(row.kind)
   if (row.kind === 'sort') {
     const q = search.value.query
