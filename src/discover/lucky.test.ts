@@ -186,6 +186,16 @@ describe('feelLucky: the query', () => {
     expect(q.get('language')).toBe('german')
   })
 
+  it('with results on screen it picks one of them, coordinates and votes or not (no random directory sample)', async () => {
+    serve([raw('far')])
+    lastQuery.value = 'br>=256 lang:russian sort:random'
+    const mine = (uuid: string): Station => ({ uuid, name: `R ${uuid}`, url: `https://${uuid}.example/s`, tags: [], codec: 'AAC', bitrate: 320, votes: 0, lastcheckok: true, language: 'russian' })
+    results.value = [mine('r1'), mine('r2'), { ...mine('dead'), lastcheckok: false }]
+    const st = await feelLucky()
+    expect(['r1', 'r2']).toContain(st?.uuid) // a working one of the results
+    expect(urls.filter((u) => u.includes('/stations/search'))).toHaveLength(0)
+  })
+
   it(':lucky jazz narrows it (free words are a genre)', async () => {
     lastQuery.value = 'cc:FR'
     serve([raw('a')])

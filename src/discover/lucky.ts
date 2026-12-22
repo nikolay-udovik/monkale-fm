@@ -1,4 +1,5 @@
-// "I'm feeling lucky" in Discover: pick a random music Station with a map location and a high bitrate, play it and select it.
+// "I'm feeling lucky" in Discover: pick a random music Station with a map location and a high bitrate (with a search on screen,
+// one of its results), play it and select it.
 // The map never moves (user, 2026-12-20: a pick zoomed into Chile, and the next press was stuck there): at world view a pick
 // comes from anywhere, zoomed in from the area in view. The Listener stays on Discover. Entry points: the `[ ⚄ lucky ]` button
 // in the query bar, the `L` key, and `:lucky [query]`.
@@ -16,7 +17,7 @@ import { ensureVocab, vocab } from '../search/vocab'
 import { kbps } from '../ui/format'
 import { mobile } from '../ui/mobile'
 import type { Place } from './geobin'
-import { discoverList, discoverRegion, discoverView, inViewList, leaveSearching, listIsInView, mobilePane, placeList, selectedUuid, setDiscoverView, setRegion } from './map/state'
+import { discoverList, discoverRegion, discoverView, inViewList, leaveSearching, listIsInView, mobilePane, placeList, searchActive, selectedUuid, setDiscoverView, setRegion } from './map/state'
 
 /** Plays tried from one batch of random Stations after the first one fails (an error, or no audio). */
 export const LUCKY_RETRIES = 3
@@ -89,6 +90,23 @@ export function inViewPool(extra: string, avoid: ReadonlySet<string>): Station[]
   return good.length ? good : all
 }
 
+/** No Station to pick in the search on screen. */
+export const NO_LUCKY_IN_RESULTS = 'no lucky Station in these results · [ × reset ] looks everywhere'
+
+/**
+ * A search on screen: a press picks from its results, the Listener's own filter, not from a random sample of the whole directory
+ * (user, 2026-12-22: `br>=256 lang:russian` listed 234 Stations and lucky found none, as none of them had coordinates and 5
+ * votes). `extra` narrows them further. Working, non-HLS Stations first, high bitrates first among them. Pure but for the signals.
+ */
+export function searchPool(extra: string, avoid: ReadonlySet<string>): Station[] {
+  const keep = extra.trim() ? compileFilter(parseQuery(extra)) : () => true
+  const all = results.peek().filter((s) => !avoid.has(s.uuid) && keep(s))
+  const working = all.filter((s) => s.lastcheckok !== false && !s.hls)
+  const pool = working.length ? working : all
+  const good = pool.filter((s) => (s.bitrate ?? 0) >= LUCKY_MIN_KBPS)
+  return good.length ? good : pool
+}
+
 /**
  * Bring a pick into sight without moving the map: the filter column closes (the phone shows the Map pane), its marker is
  * selected, and its row is selected: at the top of the list when it was not there.
@@ -153,9 +171,10 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
     // LUCKY_MAX_TRIES Stations in all, until one plays. A newer press or another Station picked ends it at once.
     let tried = 0
     let reached = false
-    // Zoomed in: the Stations in view, one batch, the map stays put.
-    if (listIsInView.peek()) {
-      let pool = inViewPool(extra, avoid)
+    // Zoomed in: the Stations in view, one batch, the map stays put. A search on screen: its results.
+    const where = listIsInView.peek() ? 'in view' : searchActive.peek() && results.peek().length > 0 ? 'in results' : null
+    if (where) {
+      let pool = where === 'in view' ? inViewPool(extra, avoid) : searchPool(extra, avoid)
       while (tried < LUCKY_MAX_TRIES) {
         const st = pickLucky(pool)
         if (!st) break
@@ -164,7 +183,7 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
         remember(st.uuid)
         showLucky(st)
         setStatus(luckyLine(st))
-        log('search', `try ${tried} (in view): ${st.name} (${st.bitrate}k ${st.codec})`)
+        log('search', `try ${tried} (${where}): ${st.name} (${st.bitrate}k ${st.codec})`)
         const ok = await tryPlay(st, mine)
         if (ok === null) return null
         if (ok) {
@@ -173,7 +192,9 @@ export async function feelLucky(extra = '', opts: { stay?: boolean } = {}): Prom
         }
       }
       if (mine !== seq) return null
-      setStatus(tried === 0 ? NO_LUCKY_IN_VIEW : 'lucky: no Station in this area played · try again', tried === 0 ? 'warn' : 'error')
+      const none = where === 'in view' ? NO_LUCKY_IN_VIEW : NO_LUCKY_IN_RESULTS
+      const failed = where === 'in view' ? 'lucky: no Station in this area played · try again' : 'lucky: no Station in these results played · try again'
+      setStatus(tried === 0 ? none : failed, tried === 0 ? 'warn' : 'error')
       return null
     }
     for (let round = 0; round < LUCKY_ROUNDS && tried < LUCKY_MAX_TRIES; round++) {

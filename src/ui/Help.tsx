@@ -58,7 +58,7 @@ export const KEY_SECTIONS: { title: string; rows: KeyRow[] }[] = [
   {
     title: 'Keys · Discover',
     rows: [
-      [['L'], "I'm feeling lucky: play a random music Station with a map location and 192 kbps or more, and fly the map to it (the [ ⚄ lucky ] button, or :lucky jazz to narrow it). It follows the search on screen: tags, country, language"],
+      [['L'], "I'm feeling lucky: play a random music Station with a map location and 192 kbps or more (the [ ⚄ lucky ] button, or :lucky jazz to narrow it). With a search on screen it plays one of its results; zoomed in, one in view"],
       [['/'], 'search: focus the query. The right pane becomes the filter column (Sort, Country, Tags, Codec, Language, Bitrate). In the Library, / filters the list shown instead (Esc clears it)'],
       [['Esc'], 'leave searching: the map comes back, the results stay'],
       [['P'], 'the Station that plays, on the map: at its place, else its city or country (the [P] playing button; ▶ on a touch screen)'],
