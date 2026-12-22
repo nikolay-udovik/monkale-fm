@@ -19,6 +19,7 @@ import { dispatchKey, initKeymap } from '../ui/keymap'
 import { discoverRegion, discoverView, filtersOpen, leaveSearching, searching, setDiscoverView, setRegion } from './map/state'
 import { facetCursor } from '../ui/state'
 import { DEFAULT_OPEN_SECTIONS, allTags, moreFilters, openFilterSections } from '../ui/facetItems'
+import { canLoadMore } from '../search'
 
 const ALL_OPEN = new Set(['sort', 'countries', 'tags', 'codecs', 'languages', 'bitrates'] as const)
 import { viewport } from '../ui/mobile'
@@ -189,6 +190,15 @@ describe('Discover search mode', () => {
     expect(root.querySelectorAll('.dc-frow[data-kind="sort"]')).toHaveLength(0)
     act(() => sort.click())
     expect(root.querySelectorAll('.dc-frow[data-kind="sort"]')).toHaveLength(6)
+  })
+
+  it('with pages still to load, no counts: they would count only the loaded Stations', () => {
+    act(() => void (canLoadMore.value = true))
+    act(() => setRegion('query'))
+    const de = () => rows().find((r) => rowText(r)!.includes('Germany'))!
+    expect(rowText(de())).toBe('🇩🇪 Germany')
+    act(() => void (canLoadMore.value = false))
+    expect(rowText(de())).toBe('🇩🇪 Germany2')
   })
 
   it('TAGS lists its first 10 genres and "+ N more"; the row shows them all, "fewer" goes back', () => {

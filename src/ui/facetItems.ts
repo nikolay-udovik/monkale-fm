@@ -6,7 +6,7 @@ import { results, search } from '../core/store'
 import { inViewList, listIsInView, searchActive } from '../discover/map/state'
 import { activeFacet } from '../discover/logic'
 import type { FacetKind, Facets } from '../core/types'
-import { applyFacet, computeFacets, parseQuery, runSearch, tokenize, vocab, type VocabEntry } from '../search'
+import { applyFacet, canLoadMore, computeFacets, parseQuery, runSearch, tokenize, vocab, type VocabEntry } from '../search'
 
 export interface FacetItem {
   kind: FacetKind
@@ -250,11 +250,13 @@ let rowsCounted: unknown
 let rowsDir: unknown
 let rowsTags: unknown
 let rowsQuery = ''
+let rowsPartial = false
 let rowsCache: FilterRow[] = []
 
 /**
  * Every row (open sections or not), memoised. What the counts describe: the Stations in the map's view while the list shows
- * them (zoomed in: Cyprus counts Cyprus), else a search's results; with neither, no counts.
+ * them (zoomed in: Cyprus counts Cyprus), else a search's results; with neither, no counts. A search with pages still to load
+ * shows no counts: they would count only what loaded (user, 2026-12-22: #rock showed US 63, and picking US found 458).
  */
 export function allFilterRows(): FilterRow[] {
   const r = results.value
@@ -262,7 +264,9 @@ export function allFilterRows(): FilterRow[] {
   const dir = vocab.value.countries
   const tags = vocab.value.tags
   const q = search.value.query
-  if (r !== rowsSrc || counted !== rowsCounted || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery) {
+  const partial = !listIsInView.value && counted !== null && canLoadMore.value
+  if (r !== rowsSrc || counted !== rowsCounted || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery || partial !== rowsPartial) {
+    rowsPartial = partial
     rowsSrc = r
     rowsCounted = counted
     rowsDir = dir
@@ -270,7 +274,7 @@ export function allFilterRows(): FilterRow[] {
     rowsQuery = q
     const pq = parseQuery(q)
     const f = computeFacets(counted ?? r)
-    rowsCache = recount(filterRowsOf(f, dir, pq.countrycodes, tags, pq.tags), counted ? f : null, (row) => row.kind !== 'sort' && activeFacet(pq, row.kind, row.value), listIsInView.value)
+    rowsCache = recount(filterRowsOf(f, dir, pq.countrycodes, tags, pq.tags), counted && !partial ? f : null, (row) => row.kind !== 'sort' && activeFacet(pq, row.kind, row.value), listIsInView.value)
   }
   return rowsCache
 }
