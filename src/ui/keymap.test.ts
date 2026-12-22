@@ -148,3 +148,23 @@ describe('volume keys, and zoom on the focused map', () => {
     expect(altVolumeDelta(k('a', { alt: true }))).toBe(0)
   })
 })
+
+describe('a button clicked with the mouse gives its focus back', () => {
+  it('so the next Enter goes to the page, not to that button; keyboard activation keeps the focus', async () => {
+    const { initKeymap } = await import('./keymap')
+    const stop = initKeymap()
+    const b = document.createElement('button')
+    document.body.appendChild(b)
+    try {
+      b.focus()
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })) // a mouse click
+      expect(document.activeElement).not.toBe(b)
+      b.focus()
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })) // Enter or Space on it
+      expect(document.activeElement).toBe(b)
+    } finally {
+      b.remove()
+      stop()
+    }
+  })
+})

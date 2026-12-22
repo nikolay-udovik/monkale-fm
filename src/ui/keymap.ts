@@ -580,6 +580,18 @@ function onFocusOut(e: FocusEvent): void {
   if (isTextTarget(e.target) && mode.value === 'insert') mode.value = 'normal'
 }
 
+/**
+ * A button clicked with the mouse gives its focus back. Kept, it took the next Enter: the keymap leaves Enter on a focused
+ * button to the button, so Enter in Settings clicked the Discover tab clicked a while before and jumped there (user,
+ * 2026-12-22, seen on Macs), and it kept a focus highlight after the pointer left. Keyboard activation (detail 0) and text
+ * fields keep their focus.
+ */
+function onClick(e: MouseEvent): void {
+  if (e.detail === 0) return
+  const el = (e.target as Element | null)?.closest?.('button, a, summary')
+  if (el && el === document.activeElement && !isTextTarget(el)) (el as HTMLElement).blur()
+}
+
 let installed = false
 
 /** Install the single global key handler. Returns a disposer. */
@@ -590,11 +602,13 @@ export function initKeymap(): () => void {
   window.addEventListener('paste', onPaste)
   window.addEventListener('focusin', onFocusIn)
   window.addEventListener('focusout', onFocusOut)
+  window.addEventListener('click', onClick)
   return () => {
     installed = false
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('paste', onPaste)
     window.removeEventListener('focusin', onFocusIn)
     window.removeEventListener('focusout', onFocusOut)
+    window.removeEventListener('click', onClick)
   }
 }
