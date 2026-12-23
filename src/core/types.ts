@@ -236,6 +236,8 @@ export interface Settings {
   countPlays: boolean
   /** Discover: one mouse click on a Station plays it (no select-then-play). Mouse only; touch keeps tap-to-select. On by default. */
   clickPlays: boolean
+  /** Stations a search loads at a time (then more as the list scrolls); a search's own `limit:` wins. 500 by default. */
+  pageSize: 250 | 500 | 1000 | 2000
   /** Seconds without input, while a Station plays, before the Station page shows. 0 = off. */
   idleStation: 0 | 30 | 60 | 120
   /** Remind about a JSON backup in Library → Favorites once there are 10 or more Favorites. On by default. */

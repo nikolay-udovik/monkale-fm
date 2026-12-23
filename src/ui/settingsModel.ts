@@ -28,6 +28,7 @@ import { formatBytes, storagePersisted, storageUsage } from '../core/durability'
 import { buildLabel } from '../core/build'
 import { copyBuild } from './actions'
 import { wallpaperSettingRows } from './wallpaper'
+import { refreshSearch } from '../search'
 import { INSTALL_IOS_TEXT, INSTALL_TEXT, currentInstallMode, promptInstall } from './install'
 import { confirmClearSongLog, songLog } from '../library'
 import { confirmEraseEverything } from '../data/erase'
@@ -557,6 +558,15 @@ export function buildRows(): SettingsRow[] {
   }
   // Mouse only: the row is not shown on a touch layout, where a tap selects (user, 2026-12-19).
   if (!touchUi.value) rows.push(toggle('appearance', 'clickPlays', 'Click plays a Station', 'Discover, with a mouse: one click plays it'))
+  {
+    const sizes = [250, 500, 1000, 2000] as const
+    // The search on screen loads again at the new size.
+    const step = (d: 1 | -1) => {
+      patch({ pageSize: stepChoice(sizes, settings.peek().pageSize, d) })
+      void refreshSearch()
+    }
+    rows.push({ key: 'pageSize', section: 'appearance', label: 'Stations per page', kind: 'choice', value: String(s.pageSize), tone: 'accent', hint: 'loaded at a time; more as you scroll', adjust: step, activate: () => step(1) })
+  }
   rows.push(toggle('appearance', 'countPlays', 'Count plays at Radio Browser', 'anonymous, once a day per Station'))
   rows.push(...apiServerRows())
 

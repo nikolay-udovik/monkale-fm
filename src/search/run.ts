@@ -1,10 +1,10 @@
 // Search execution: plan, fetch, merge, filter, sort, cache. Updates the store.
 import { signal } from '@preact/signals'
 import type { Station } from '../core/types'
-import { favorites, lastQuery, results, search, setStatus } from '../core/store'
+import { favorites, lastQuery, results, search, setStatus, settings } from '../core/store'
 import { log } from '../core/log'
 import { searchStations, topVoted } from '../api'
-import { parseQuery, formatQuery, DEFAULT_RADIUS_KM, type GeoQuery } from './query'
+import { parseQuery, formatQuery, DEFAULT_LIMIT, DEFAULT_RADIUS_KM, type GeoQuery } from './query'
 import { flyMapTo, haversineKm, type LatLon } from './geo'
 import { parseLatLon, resolvePlace } from './places'
 import { filterAndSort } from './filter'
@@ -48,6 +48,13 @@ export function clearSearchCache(): void {
 }
 
 /** Normalised cache key: canonical query text with the name lower-cased. */
+/** A search's parsed query with its page size: its own `limit:`, else Settings' "Stations per page" (user, 2026-12-22). */
+export function searchQueryOf(text: string): GeoQuery {
+  const pq = parseQuery(text)
+  if (!/(?:^|\s)limit:/i.test(text)) pq.limit = settings.peek().pageSize ?? DEFAULT_LIMIT
+  return pq
+}
+
 export function cacheKey(pq: GeoQuery): string {
   return formatQuery({ ...pq, name: pq.name.toLowerCase() })
 }
@@ -170,7 +177,7 @@ async function fetchNetwork(pq: GeoQuery, signal: AbortSignal, origin?: LatLon):
 export async function loadMore(): Promise<void> {
   const s = search.value
   if (s.status !== 'done' || s.fuzzy || loadingMore.peek()) return
-  const pq = parseQuery(s.query)
+  const pq = searchQueryOf(s.query)
   const key = cacheKey(pq)
   const e = peek(key)
   if (!e || !e.truncated || pq.favOnly) return
@@ -262,7 +269,7 @@ function planList(pq: GeoQuery, origin?: LatLon): RBSearchParams[] {
 
 async function execute(input: string, bypassCache: boolean): Promise<void> {
   const query = input.trim()
-  const pq = parseQuery(query)
+  const pq = searchQueryOf(query)
   const key = cacheKey(pq)
   inflight?.abort()
   const ctrl = new AbortController()

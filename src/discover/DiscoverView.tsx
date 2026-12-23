@@ -321,10 +321,11 @@ function ListHeader() {
   const fuzzy = !inview && search.value.fuzzy
   const q = search.value.query
   const kind = !q.trim() ? 'top' : canLoadMore.value ? 'capped' : 'results'
-  const more = !inview && !fuzzy ? (loadingMore.value ? ' · loading more…' : canLoadMore.value ? ' · more as you scroll' : '') : ''
-  const text = (fuzzy ? `results · no exact match · ${n} close ${n === 1 ? 'match' : 'matches'}` : listHeader(inview, settledView.value.zoom, n, kind)) + more
+  const loading = !inview && !fuzzy && loadingMore.value ? ' · loading…' : ''
+  const text = (fuzzy ? `results · no exact match · ${n} close ${n === 1 ? 'match' : 'matches'}` : listHeader(inview, settledView.value.zoom, n, kind, canLoadMore.value)) + loading
+  const title = inview ? 'The list follows the map: zoom out or press 0 for the search results' : canLoadMore.value ? 'More Stations load as you scroll' : 'The search results'
   return (
-    <span class={inview ? 'tone-accent' : 'tone-muted'} title={inview ? 'The list follows the map: zoom out or press 0 for the search results' : 'The search results'}>
+    <span class={inview ? 'tone-accent' : 'tone-muted'} title={title}>
       {text}
     </span>
   )

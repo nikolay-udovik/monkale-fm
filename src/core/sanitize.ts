@@ -292,6 +292,7 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   },
   countPlays: bool,
   clickPlays: bool,
+  pageSize: (v) => (v === 250 || v === 500 || v === 1000 || v === 2000 ? v : undefined),
   idleStation: (v) => (v === 0 || v === 30 || v === 60 || v === 120 ? v : undefined),
   backupReminder: bool,
   trackLog: bool,

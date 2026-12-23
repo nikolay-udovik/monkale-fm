@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   relays: DEFAULT_RELAYS,
   countPlays: true,
   clickPlays: true,
+  pageSize: 500,
   idleStation: 120, // 2 minutes (user, 2026-12-19)
   backupReminder: true,
   trackLog: true,

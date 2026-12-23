@@ -109,7 +109,7 @@ export function SearchGuide() {
         <Row ex="geo">only stations with a place on the map</Row>
         <Row ex="hls / -hls">only, or no, HLS streams</Row>
         <Row ex="votes>=100">at least 100 votes (clicks&gt;=50: played at least 50 times in the last day)</Row>
-        <Row ex="limit:50">at most 50 at a time (default 500, the list loads more as you scroll)</Row>
+        <Row ex="limit:50">at most 50 at a time (default: Settings → Stations per page, 500; the list loads more as you scroll)</Row>
         <Row ex="⚄ lucky">plays a random station that fits your search</Row>
       </section>
 

@@ -54,13 +54,14 @@ export function zoomLabel(zoom: number): string {
 
 /**
  * The list header: `in view · 8× · 37 Stations` while zoomed in. Otherwise it says what the number is, since the directory holds
- * tens of thousands of Stations and a search fetches a page at a time: `top 500 by votes` (empty query), `first 500 matches`
- * (more pages exist), `results · 120 Stations`.
+ * tens of thousands of Stations and a search fetches a page at a time: `top 500+ by votes` (empty query; `+` while more pages
+ * exist), `1000+ matches` (more pages exist), `results · 120 Stations`. Short: a half-screen window has no room for more
+ * (user, 2026-12-23: "first 1000 matches · more as you scroll" was too long).
  */
-export function listHeader(zoomedIn: boolean, zoom: number, count: number, kind: 'results' | 'top' | 'capped' = 'results'): string {
+export function listHeader(zoomedIn: boolean, zoom: number, count: number, kind: 'results' | 'top' | 'capped' = 'results', more = false): string {
   const n = `${count} ${count === 1 ? 'Station' : 'Stations'}`
   if (zoomedIn) return `in view · ${zoomLabel(zoom)} · ${n}`
-  if (kind === 'top') return `top ${count} by votes`
-  if (kind === 'capped') return `first ${count} matches`
+  if (kind === 'top') return `top ${count}${more ? '+' : ''} by votes`
+  if (kind === 'capped') return `${count}+ matches`
   return `results · ${n}`
 }

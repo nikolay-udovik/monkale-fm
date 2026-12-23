@@ -346,3 +346,16 @@ describe('fuzzy fallback', () => {
     expect(results.value).toEqual([])
   })
 })
+
+describe('Stations per page (Settings)', () => {
+  it('a search without limit: uses the setting; its own limit: wins', async () => {
+    const { searchQueryOf } = await import('./run')
+    const { settings } = await import('../core/store')
+    const was = settings.peek().pageSize
+    settings.value = { ...settings.peek(), pageSize: 1000 }
+    expect(searchQueryOf('#rock').limit).toBe(1000)
+    expect(searchQueryOf('#rock limit:50').limit).toBe(50)
+    settings.value = { ...settings.peek(), pageSize: was }
+    expect(searchQueryOf('#rock').limit).toBe(500)
+  })
+})

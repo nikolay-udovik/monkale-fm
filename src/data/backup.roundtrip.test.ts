@@ -70,6 +70,7 @@ const CUSTOM_SETTINGS: { [K in keyof Settings]: Settings[K] } = {
   relays: ['wss://relay.custom.example', 'ws://127.0.0.1:7777'],
   countPlays: false,
   clickPlays: false,
+  pageSize: 1000,
   idleStation: 60,
   backupReminder: false,
   trackLog: false,
