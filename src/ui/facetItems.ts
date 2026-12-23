@@ -264,7 +264,8 @@ export function allFilterRows(): FilterRow[] {
   const dir = vocab.value.countries
   const tags = vocab.value.tags
   const q = search.value.query
-  const partial = !listIsInView.value && counted !== null && canLoadMore.value
+  // Pages left to load, or still loading: the list on screen is the old search's (or only part of this one), so no counts.
+  const partial = !listIsInView.value && counted !== null && (canLoadMore.value || search.value.status === 'loading')
   if (r !== rowsSrc || counted !== rowsCounted || dir !== rowsDir || tags !== rowsTags || q !== rowsQuery || partial !== rowsPartial) {
     rowsPartial = partial
     rowsSrc = r

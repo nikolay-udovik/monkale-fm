@@ -199,6 +199,10 @@ describe('Discover search mode', () => {
     expect(rowText(de())).toBe('🇩🇪 Germany')
     act(() => void (canLoadMore.value = false))
     expect(rowText(de())).toBe('🇩🇪 Germany2')
+    act(() => void (search.value = { query: 'jazz', status: 'loading' })) // a new search: the list is still the old one
+    expect(rowText(de())).toBe('🇩🇪 Germany')
+    act(() => void (search.value = { query: 'jazz', status: 'done' }))
+    expect(rowText(de())).toBe('🇩🇪 Germany2')
   })
 
   it('TAGS lists its first 10 genres and "+ N more"; the row shows them all, "fewer" goes back', () => {
