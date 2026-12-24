@@ -1,5 +1,5 @@
-// The Station Room input: Enter sends, `:name:` becomes an emoji, `:` plus 2 letters opens an inline suggestion list,
-// and `[☺]` or Ctrl-e opens the emoji picker. Terminal look (spec §18): flat, monospace, reverse video for the selection.
+// The Station Room input: Enter sends, `:name:` becomes an emoji, `:` plus 2 letters opens an inline suggestion list, `@` plus
+// the start of a name suggests the people in the Room, and `[☺]` or Ctrl-e opens the emoji picker. Terminal look (spec §18): flat, monospace, reverse video for the selection.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { mode } from '../core/store'
 import {
@@ -15,6 +15,7 @@ import {
   type EmojiEntry,
 } from './emoji'
 import { MAX_TEXT } from './moderation'
+import { mentionQuery, suggestNames } from './mentions'
 
 const COLS = 8
 
@@ -126,6 +127,9 @@ export function ChatInput(props: {
   placeholder: string
   send: (text: string) => Promise<boolean>
   inputRef?: (el: HTMLInputElement | null) => void
+  /** Names `@` suggests: the people in this Room. `self` (your name) is left out. */
+  names?: readonly string[]
+  self?: string
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState('')
@@ -134,11 +138,15 @@ export function ChatInput(props: {
   const [dismissed, setDismissed] = useState('')
   const [picker, setPicker] = useState(false)
 
-  const q = shortcodeQuery(value, caret)
+  // `@` plus the start of a name suggests the people in the Room; else `:` plus 2 letters suggests emoji.
+  const mq = mentionQuery(value, caret)
+  const people = mq ? suggestNames(props.names ?? [], mq.query, props.self) : []
+  const q = people.length ? null : shortcodeQuery(value, caret)
   const found: EmojiEntry[] = q ? suggest(q.query, MAX_SUGGESTIONS) : []
-  const qKey = q ? `${q.start}:${q.query}` : ''
-  const listOpen = found.length > 0 && dismissed !== qKey
-  const idx = Math.min(pickIdx, Math.max(0, found.length - 1))
+  const count = people.length || found.length
+  const qKey = people.length && mq ? `@${mq.start}:${mq.query}` : q ? `${q.start}:${q.query}` : ''
+  const listOpen = count > 0 && dismissed !== qKey
+  const idx = Math.min(pickIdx, Math.max(0, count - 1))
   const n = graphemeLength(value)
 
   useEffect(() => {
@@ -167,6 +175,17 @@ export function ChatInput(props: {
     setPickIdx(0)
     el.focus()
   }
+  /** Put `@Name ` in place of the `@` being typed. */
+  const pickName = (name: string) => {
+    const el = ref.current
+    if (!el || !mq) return
+    const c = el.selectionStart ?? el.value.length
+    const head = `${el.value.slice(0, mq.start)}@${name} `
+    put(head + el.value.slice(c).replace(/^ /, ''), head.length)
+    setPickIdx(0)
+    el.focus()
+  }
+  const choose = (i: number) => (people.length ? pickName(people[i]!) : pick(found[i]!))
   const insertFromPicker = (char: string) => {
     const el = ref.current
     if (!el) return
@@ -190,7 +209,25 @@ export function ChatInput(props: {
   return (
     <>
       {picker && <EmojiPicker onPick={insertFromPicker} onClose={closePicker} />}
-      {listOpen && (
+      {listOpen && people.length > 0 && (
+        <ul class="mr-soc__sugg" role="listbox" aria-label="People to mention">
+          {people.map((name, i) => (
+            <li
+              key={name}
+              role="option"
+              aria-selected={i === idx}
+              class={`mr-soc__sugg-row${i === idx ? ' is-sel' : ''}`}
+              onMouseDown={(ev) => {
+                ev.preventDefault()
+                pickName(name)
+              }}
+            >
+              @{name}
+            </li>
+          ))}
+        </ul>
+      )}
+      {listOpen && found.length > 0 && (
         <ul class="mr-soc__sugg" role="listbox" aria-label="Emoji suggestions">
           {found.map((e, i) => (
             <li
@@ -248,17 +285,17 @@ export function ChatInput(props: {
             if (listOpen) {
               if (e.key === 'ArrowDown') {
                 e.preventDefault()
-                setPickIdx((idx + 1) % found.length)
+                setPickIdx((idx + 1) % count)
                 return
               }
               if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) {
                 e.preventDefault()
-                setPickIdx((idx - 1 + found.length) % found.length)
+                setPickIdx((idx - 1 + count) % count)
                 return
               }
               if (e.key === 'Enter' || e.key === 'Tab') {
                 e.preventDefault()
-                pick(found[idx]!)
+                choose(idx)
                 return
               }
               if (e.key === 'Escape') {

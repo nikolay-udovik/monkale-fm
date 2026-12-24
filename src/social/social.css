@@ -15,6 +15,9 @@
 .is-mine { font-weight: 700; }
 .mr-soc__msg { padding: 0 1ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mr-soc__msg.is-sel { background: var(--fg); color: var(--bg); }
+/* A message that mentions you (@yourname): its text in the accent colour, a bar of the same colour at the left. */
+.mr-soc__msg.is-mention:not(.is-sel) .txt { color: var(--accent); }
+.mr-soc__msg.is-mention { border-left: 2px solid var(--accent); padding-left: calc(1ch - 2px); }
 .mr-soc__msg.is-sel .tone-muted, .mr-soc__msg.is-sel .tone-accent, .mr-soc__msg.is-sel .tone-accent2, .mr-soc__msg.is-sel .dim, .mr-soc__msg.is-sel .mr-ptag { color: inherit; }
 .mr-soc__hidden { color: var(--muted); padding: 0.2em 1ch 0; }
 .mr-soc__input { display: flex; gap: 1ch; border-top: 1px solid var(--border); margin-top: 0.4em; padding-top: 0.4em; }

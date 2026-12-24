@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => {
-  const state = { cb: null as null | ((a: unknown) => void) }
+  const state = { cb: null as null | ((a: unknown) => void), join: null as null | ((j: unknown) => void) }
   return { state }
 })
 
@@ -10,6 +10,10 @@ vi.mock('../social', async () => {
   return {
     onRoomArrival: (cb: (a: unknown) => void) => {
       h.state.cb = cb
+      return () => {}
+    },
+    onRoomJoin: (cb: (j: unknown) => void) => {
+      h.state.join = cb
       return () => {}
     },
     roomStation: sig<{ uuid: string; name: string } | null>(null),
@@ -22,7 +26,7 @@ vi.mock('../discover/map/state', async () => {
 vi.mock('./actions', () => ({ gotoTab: vi.fn() }))
 vi.mock('./chime', () => ({ playChime: vi.fn(() => true) }))
 
-import { DEFAULT_SETTINGS, cursors, settings, status } from '../core/store'
+import { DEFAULT_SETTINGS, account, cursors, settings, status } from '../core/store'
 import { roomStation } from '../social'
 import { liveGroups, setDiscoverView } from '../discover/map/state'
 import { gotoTab } from './actions'
@@ -87,7 +91,7 @@ beforeEach(() => {
   showNotification.mockClear()
   setWorker(null)
   notifyPermission.value = 'granted'
-  settings.value = { ...DEFAULT_SETTINGS, chatNotify: true, socialEnabled: true }
+  settings.value = { ...DEFAULT_SETTINGS, chatNotify: true, socialEnabled: true, notifyMessages: true }
   status.value = null
   initChatNotify()
   // back in the foreground: resets the counter and any waiting update from the previous test
@@ -368,3 +372,53 @@ describe('notification sound', () => {
   })
 })
 
+
+describe('what to tell: mentions, any message, joins (user, 2026-12-24)', () => {
+  const me = { pubkey: 'a'.repeat(64), label: 'Niko Ray' }
+  beforeEach(() => {
+    account.value = me as typeof account.value
+  })
+  afterEach(() => {
+    account.value = null
+  })
+
+  it('by default: mentions on, any message and joins off', () => {
+    expect(DEFAULT_SETTINGS.notifyMentions).toBe(true)
+    expect(DEFAULT_SETTINGS.notifyMessages).toBe(false)
+    expect(DEFAULT_SETTINGS.notifyJoins).toBe(false)
+  })
+
+  it('any message off: a plain message tells nothing, one that mentions you does, with its words', async () => {
+    settings.value = { ...settings.peek(), notifyMessages: false, notifyMentions: true }
+    send(arrival('hello all'))
+    await flush()
+    expect(FakeNotification.made).toHaveLength(0)
+    expect(document.title).toBe('monkale-fm')
+    send(arrival('@niko ray do you hear this?'))
+    await flush()
+    expect(FakeNotification.made).toHaveLength(1)
+    expect(FakeNotification.made[0]!.title).toBe('Jazz FM · you were mentioned')
+    expect(FakeNotification.made[0]!.options.body).toBe('GlitchRonin: @niko ray do you hear this?')
+  })
+
+  it('mentions off: a mention is just a message', async () => {
+    settings.value = { ...settings.peek(), notifyMessages: false, notifyMentions: false }
+    send(arrival('@Niko Ray hi'))
+    await flush()
+    expect(FakeNotification.made).toHaveLength(0)
+  })
+
+  it('joins: told only with notifyJoins on', async () => {
+    const join = { pubkey: 'b'.repeat(64), label: 'NeonFox', station: { uuid: UUID, name: 'Jazz FM' } }
+    settings.value = { ...settings.peek(), notifyJoins: false }
+    h.state.join!(join)
+    await flush()
+    expect(FakeNotification.made).toHaveLength(0)
+    settings.value = { ...settings.peek(), notifyJoins: true }
+    h.state.join!(join)
+    await flush()
+    expect(FakeNotification.made).toHaveLength(1)
+    expect(FakeNotification.made[0]!.title).toBe('Jazz FM · Station Room')
+    expect(FakeNotification.made[0]!.options.body).toBe('NeonFox joined')
+  })
+})

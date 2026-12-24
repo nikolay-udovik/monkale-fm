@@ -284,6 +284,9 @@ const SETTING_RULES: { [K in keyof Settings]: (v: unknown) => Settings[K] | unde
   socialEnabled: bool,
   chatNotify: bool,
   chatSound: bool,
+  notifyMessages: bool,
+  notifyMentions: bool,
+  notifyJoins: bool,
   relays: (v) => {
     if (!Array.isArray(v)) return undefined
     const out: string[] = []

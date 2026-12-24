@@ -116,6 +116,26 @@ describe('Social mode lifecycle', () => {
     expect(h.fake.subscribeRoom).toHaveBeenCalledWith(UUID, roomUrl(UUID), expect.any(Function))
   })
 
+  it('someone who starts playing your Station after you came: one "joined" line; already there, again, or you: none', async () => {
+    const OTHER3 = '7'.repeat(64)
+    const joins = () => roomMessages.value.filter((m) => m.system === 'join').map((m) => m.pubkey)
+    const before = joins().length
+    h.fake.presenceCb!(presence(OTHER3, { id: 'j1', label: 'NeonFox', at: nowS() + 1 }))
+    await vi.advanceTimersByTimeAsync(200)
+    expect(joins().filter((k) => k === OTHER3)).toHaveLength(1)
+    expect(roomMessages.value.find((m) => m.system === 'join' && m.pubkey === OTHER3)!.label).toBe('NeonFox')
+    // Its next heartbeat is not a new join.
+    h.fake.presenceCb!(presence(OTHER3, { id: 'j2', label: 'NeonFox', at: nowS() + 2 }))
+    // Your own Presence, and an old one from before the Room opened, are not joins either.
+    h.fake.presenceCb!(presence(account.value!.pubkey, { id: 'j3', at: nowS() + 3 }))
+    h.fake.presenceCb!(presence('9'.repeat(64), { id: 'j4', at: nowS() - 600 }))
+    await vi.advanceTimersByTimeAsync(200)
+    expect(joins().length).toBe(before + 1)
+    // Leave, so the next tests see only their own Listeners.
+    for (const [k, id] of [[OTHER3, 'l1'], [account.value!.pubkey, 'l2'], ['9'.repeat(64), 'l3']] as const) h.fake.presenceCb!(presence(k, { id, at: nowS() + 4, left: true }))
+    await vi.advanceTimersByTimeAsync(200)
+  })
+
   it('keeps one entry per Listener and drops expired ones', async () => {
     h.fake.presenceCb!(presence(OTHER, { id: 'a', at: nowS() - 10, stationName: 'Old' }))
     h.fake.presenceCb!(presence(OTHER, { id: 'b', at: nowS() }))
@@ -133,8 +153,9 @@ describe('Social mode lifecycle', () => {
     h.fake.roomCb!(message(OTHER, 'hello from another Listener'))
     h.fake.roomCb!(message(me, 'my own message', { mine: true, pow: 16 }))
     await vi.advanceTimersByTimeAsync(200)
-    expect(roomMessages.value.map((m) => m.text)).toEqual(expect.arrayContaining(['hello from another Listener', 'my own message']))
-    expect(roomMessages.value).toHaveLength(2)
+    const sent = roomMessages.value.filter((m) => !m.system) // the "→ Name joined" lines are ours, not messages
+    expect(sent.map((m) => m.text)).toEqual(expect.arrayContaining(['hello from another Listener', 'my own message']))
+    expect(sent).toHaveLength(2)
     expect(roomMessages.value.every((m) => !('kind' in m) && !('address' in m))).toBe(true)
     expect(listeners.value.every((l) => !('kind' in l))).toBe(true)
     expect(roomStats.value).toEqual({ muted: 0, dropped: 0 })

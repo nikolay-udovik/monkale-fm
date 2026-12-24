@@ -231,6 +231,12 @@ export interface Settings {
   chatNotify: boolean
   /** A short chime with each chat notification (only while `chatNotify` is on). */
   chatSound: boolean
+  /** With `chatNotify`: every new message in your Station Room. Off by default (user, 2026-12-24). */
+  notifyMessages: boolean
+  /** With `chatNotify`: a message that mentions you (`@yourname`). On by default. */
+  notifyMentions: boolean
+  /** With `chatNotify`: someone starts playing your Station. Off by default. */
+  notifyJoins: boolean
   relays: string[]
   /** Tell Radio Browser, anonymously, which Station you play (once per Station per day). On by default. */
   countPlays: boolean
@@ -391,4 +397,6 @@ export interface RoomMessage {
   /** Proof-of-work bits the event carried. */
   pow: number
   mine: boolean
+  /** A line the app adds, not a message anyone sent: `join` is "→ Name joined" (they started playing this Station). */
+  system?: 'join'
 }

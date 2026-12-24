@@ -32,7 +32,7 @@ import { isFramed, onSharedGateway } from '../core/origin'
 import { createNostrTransport } from './nostr'
 import { ACTIVE_RELAYS } from './relays'
 import { labConfig } from '../core/lab'
-import { LISTENING_STATES, applyPresence, livePresence, pruneExpired } from './presence'
+import { LISTENING_STATES, applyPresence, isLive, livePresence, pruneExpired } from './presence'
 
 export const CONSENT_KEY = 'mr:v1:social-consent'
 const MAX_MESSAGES = 300
@@ -84,7 +84,7 @@ const chatReadAt = signal<Record<string, number>>({})
 /** Messages from others newer than `readAt`. Pure. */
 export function unreadCount(msgs: readonly RoomMessage[], readAt: number): number {
   let n = 0
-  for (const m of msgs) if (!m.mine && m.at > readAt) n++
+  for (const m of msgs) if (!m.mine && !m.system && m.at > readAt) n++
   return n
 }
 
@@ -219,8 +219,56 @@ function onPresence(p: ListenerPresence): void {
   if (!current) return
   presenceSyncedAt.value = Date.now()
   const e = p as PresenceEvent
+  const prev = rawPresence.get(e.pubkey)
   if (!applyPresence(rawPresence, e)) return
+  if (isJoin(e, prev, nowS())) addJoin(e)
   scheduleFlush()
+}
+
+/** Someone joined (started playing) a Station: for "→ Name joined" and the join notification. */
+export interface RoomJoin {
+  pubkey: string
+  label: string
+  station: { uuid: string; name: string }
+}
+const joinListeners = new Set<(j: RoomJoin) => void>()
+
+/** Subscribe to joins of the playing Station's Room (for notifications). Nothing arrives while Social mode is off. */
+export function onRoomJoin(cb: (j: RoomJoin) => void): () => void {
+  joinListeners.add(cb)
+  return () => void joinListeners.delete(cb)
+}
+
+/**
+ * A fresh Presence on the playing Station from someone who was not there: not you, not muted, announced after the Room opened
+ * (the ones already there when you came are not news), and before it not live on this Station.
+ */
+function isJoin(e: PresenceEvent, prev: PresenceEvent | undefined, now: number): boolean {
+  if (!play.uuid || e.stationUuid !== play.uuid || e.left || !isLive(e, now) || e.at < play.since) return false
+  if (e.pubkey === account.peek()?.pubkey || isHidden(e.pubkey, viewContext())) return false
+  return !prev || prev.left || prev.stationUuid !== e.stationUuid || !isLive(prev, now)
+}
+
+/** Put "→ Name joined" in the playing Room's log and tell the join listeners. */
+function addJoin(e: PresenceEvent): void {
+  const id = `join:${e.id}`
+  if (play.ids.has(id)) return
+  play.ids.add(id)
+  const at = Math.min(e.at, nowS())
+  const entry: Arrived = { id, stationUuid: play.uuid, pubkey: e.pubkey, label: e.label, text: '', at, pow: 0, mine: false, cc: e.cc, system: 'join', seq: ++arrivalSeq }
+  let i = play.msgs.length
+  while (i > 0 && play.msgs[i - 1].at > entry.at) i--
+  play.msgs.splice(i, 0, entry)
+  if (play.msgs.length > MAX_MESSAGES) for (const g of play.msgs.splice(0, play.msgs.length - MAX_MESSAGES)) play.ids.delete(g.id)
+  const station = roomStation.peek()
+  const join: RoomJoin = { pubkey: e.pubkey, label: e.label, station: { uuid: play.uuid, name: station?.name ?? e.stationName ?? '' } }
+  for (const cb of [...joinListeners]) {
+    try {
+      cb(join)
+    } catch (err) {
+      log('social', `join listener failed: ${String(err)}`, 'warn')
+    }
+  }
 }
 
 /** A new message from someone else in an open Room (playing or peeked), after the receive filter, mutes and the backlog check. */

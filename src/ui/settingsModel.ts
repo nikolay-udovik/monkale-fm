@@ -417,7 +417,13 @@ function socialRows(s: Settings, acc: typeof account.value): SettingsRow[] {
     toggle(section, 'countryLookup', 'Country from IP', 'asks wtfismyip.com, which sees your IP'),
     chatNotifyRow(section),
   )
-  if (s.chatNotify) rows.push(toggle(section, 'chatSound', 'Notification sound'))
+  // What to be told about, once notifications are allowed (user, 2026-12-24): mentions on, every message and joins off.
+  if (s.chatNotify) {
+    rows.push(toggle(section, 'notifyMentions', 'Notify: you are mentioned', '@yourname in your Station Room'))
+    rows.push(toggle(section, 'notifyMessages', 'Notify: any message', 'every new message in your Station Room'))
+    rows.push(toggle(section, 'notifyJoins', 'Notify: someone joins', 'someone starts playing your Station'))
+    rows.push(toggle(section, 'chatSound', 'Notification sound'))
+  }
   for (const pk of mutes.value) {
     rows.push({
       key: `mute:${pk}`,

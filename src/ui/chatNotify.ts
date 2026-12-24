@@ -1,5 +1,7 @@
 // Opt-in chat notifications (setting `chatNotify`, off by default): a desktop or phone notification and an unread count
-// in the tab title for new messages in your current Station Room while this tab is in the background.
+// in the tab title while this tab is in the background. What is told (user, 2026-12-24): a message that mentions you
+// (`notifyMentions`, on), any new message in an open Station Room (`notifyMessages`, off), someone starting to play your
+// Station (`notifyJoins`, off).
 // The engine decides what is a fresh message from someone else (no own, muted or backlog messages); this module decides
 // whether anyone should be told: setting on, Social mode on, permission granted, tab hidden or unfocused.
 import { shell } from '../core/shell'
@@ -7,8 +9,10 @@ import { effect, signal, untracked } from '@preact/signals'
 import { playChime } from './chime'
 import { log } from '../core/log'
 import { clip, cleanText } from '../core/sanitize'
-import { setCursor, setStatus, settings } from '../core/store'
-import { onRoomArrival, roomStation, type RoomArrival } from '../social'
+import { account, setCursor, setStatus, settings } from '../core/store'
+import type { Settings } from '../core/types'
+import { mentions } from '../social/mentions'
+import { onRoomArrival, onRoomJoin, roomStation, type RoomArrival, type RoomJoin } from '../social'
 import { liveGroups, setDiscoverView } from '../discover/map/state'
 import { gotoTab } from './actions'
 
@@ -125,12 +129,12 @@ interface RoomData {
   name: string
 }
 
-async function deliver(title: string, body: string, data: RoomData): Promise<void> {
+async function deliver(title: string, body: string, data: RoomData, tag = `room:${data.uuid}`): Promise<void> {
   const sound = settings.peek().chatSound
   const options: NotificationOptions & { renotify: boolean } = {
     body,
     silent: sound, // our own chime replaces the system sound, so there is one sound, not two
-    tag: `room:${data.uuid}`,
+    tag,
     renotify: false,
     icon: iconUrl(),
     badge: iconUrl(),
@@ -173,10 +177,24 @@ function show(r: RoomNote, first: boolean): void {
   r.count = r.shown = first ? 1 : 0
 }
 
+/** Is a fresh message worth telling? A mention of you (`notifyMentions`), else any message (`notifyMessages`). Pure. */
+export function arrivalKind(text: string, s: Pick<Settings, 'notifyMentions' | 'notifyMessages'>, me: string): 'mention' | 'message' | null {
+  if (s.notifyMentions && mentions(text, me)) return 'mention'
+  return s.notifyMessages ? 'message' : null
+}
+
 function onArrival(a: RoomArrival): void {
   if (!counting()) return
+  const kind = arrivalKind(a.message.text, settings.peek(), account.peek()?.label ?? '')
+  if (!kind) return
   setUnread(unread + 1)
   if (readPermission() !== 'granted') return
+  if (kind === 'mention') {
+    // A mention is never folded into "N new messages": its own notification, with the words.
+    const name = cleanText(a.station.name) || 'Station'
+    void deliver(`${name} · you were mentioned`, notificationBody(a.message.label, a.message.text), { uuid: a.station.uuid, name }, `mention:${a.message.id}`)
+    return
+  }
   const key = a.station.uuid
   let r = rooms.get(key)
   if (!r) rooms.set(key, (r = { lastAt: -Infinity, count: 0, shown: 0, last: null, timer: undefined }))
@@ -191,6 +209,13 @@ function onArrival(a: RoomArrival): void {
     note.timer = undefined
     if (counting() && readPermission() === 'granted' && note.count > note.shown) show(note, false)
   }, note.lastAt + BUNDLE_MS - now)
+}
+
+/** Someone started playing your Station (`notifyJoins`). Joins of one Room replace each other (one tag). */
+function onJoin(j: RoomJoin): void {
+  if (!counting() || !settings.peek().notifyJoins || readPermission() !== 'granted') return
+  const name = cleanText(j.station.name) || 'Station'
+  void deliver(`${name} · Station Room`, `${cleanText(j.label)} joined`, { uuid: j.station.uuid, name }, `join:${j.station.uuid}`)
 }
 
 // ---------- click ----------
@@ -223,6 +248,7 @@ export function initChatNotify(): void {
   if (started) return
   started = true
   onRoomArrival(onArrival)
+  onRoomJoin(onJoin)
   const back = () => {
     notifyPermission.value = readPermission()
     if (!inBackground()) clearPending()

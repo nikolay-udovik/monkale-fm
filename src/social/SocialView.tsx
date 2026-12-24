@@ -14,6 +14,7 @@ import { Who } from './PersonaAvatar'
 import { myCountry } from './country'
 import { LISTENING_STATES } from './presence'
 import { PRESENCE_TTL_S } from './nostr-events'
+import { mentions } from './mentions'
 import './social.css'
 
 /** Selected message id in the Room, or null to follow the newest. */
@@ -191,6 +192,9 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
   const joined = !!room && np.station?.uuid === room.uuid && LISTENING_STATES.has(np.state)
   const connTone = st.conn === 'online' ? 'tone-accent2' : st.conn === 'error' ? 'tone-error' : 'tone-warn'
   const ref = useRef<HTMLDivElement>(null)
+  const me = account.value?.label ?? ''
+  // `@` suggests the people here: who plays the Station, then who wrote lately (newest first).
+  const names = [...listenersOn(listeners.value, room?.uuid).map((p) => p.label), ...msgs.filter((m) => !m.system).map((m) => m.label).reverse()]
   // An explicit Station's chat is on screen here: what it holds counts as read.
   useEffect(() => {
     if (explicit && room && chatUnread(room.uuid) > 0) markChatRead(room.uuid)
@@ -216,8 +220,21 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
         ) : msgs.length === 0 ? (
           <Empty>{joined ? 'No messages yet. Say something below.' : 'No messages yet.'}</Empty>
         ) : (
-          msgs.map((m, i) => (
-            <div key={m.id} class={`mr-soc__msg${i === sel && selMsg.value !== null ? ' is-sel' : ''}`} title={`${m.pubkey.slice(0, 12)}… · ${m.pow} bit PoW`} onClick={() => (selMsg.value = m.id)}>
+          msgs.map((m, i) =>
+            m.system === 'join' ? (
+              // "→ Name joined": they started playing this Station (a line of ours, not a message).
+              <div key={m.id} class={`mr-soc__msg mr-soc__sys${i === sel && selMsg.value !== null ? ' is-sel' : ''}`} onClick={() => (selMsg.value = m.id)}>
+                <span class="t dim">{hm(m.at)}</span> <span class="dim">→ </span>
+                <Who pubkey={m.pubkey} label={m.label} size={18} cc={m.cc} />
+                <span class="dim"> joined</span>
+              </div>
+            ) : (
+            <div
+              key={m.id}
+              class={`mr-soc__msg${i === sel && selMsg.value !== null ? ' is-sel' : ''}${!m.mine && mentions(m.text, me) ? ' is-mention' : ''}`}
+              title={`${m.pubkey.slice(0, 12)}… · ${m.pow} bit PoW`}
+              onClick={() => (selMsg.value = m.id)}
+            >
               <span class="t dim">{hm(m.at)}</span> <span class={`who${m.mine ? ' is-mine' : ''}`}>
                 <Who pubkey={m.pubkey} label={m.label} size={18} cc={m.cc} />
               </span>
@@ -226,7 +243,8 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
                 <EmojiText text={m.text} />
               </span>
             </div>
-          ))
+            ),
+          )
         )}
       </div>
       <HiddenLine st={stats} />
@@ -243,6 +261,8 @@ export function StationRoomPanel(props: { station?: RoomRef }) {
           enabled={!!room}
           placeholder={room ? 'say something' : 'play a Station first'}
           send={(t) => sendRoomMessage(t, room?.uuid)}
+          names={names}
+          self={me}
           inputRef={(el) => {
             chatInput = el
           }}
