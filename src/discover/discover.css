@@ -114,9 +114,11 @@ html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--mute
 .dc-live:hover { background: var(--surface); }
 .dc-live.is-sel, .dc-live.is-sel:hover { background: var(--fg); color: var(--bg); }
 .dc-live.is-sel .c-name, .dc-live.is-sel .c-play, .dc-live.is-sel .tone-muted, .dc-live.is-sel .tone-warn, .dc-live.is-sel .tone-accent, .dc-live.is-sel .tone-accent2, .dc-live.is-sel .mr-ptag { color: inherit; }
-.dc-live__head { display: flex; align-items: center; gap: 1.5ch; min-width: 0; }
+/* The name keeps room for itself: in a narrow column (half a screen) the codec, the count and Join wrap under it instead of
+   squeezing the name to nothing and running past the box (user, 2026-12-24). */
+.dc-live__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1em 1.5ch; min-width: 0; }
 .dc-live__head .c-play { width: 2ch; flex: none; }
-.dc-live__head .c-namecell { flex: 1; min-width: 0; }
+.dc-live__head .c-namecell { flex: 1 1 14ch; min-width: min(14ch, 100%); }
 /* chat and Join side by side at the row's end. */
 .dc-live__acts { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .dc-live.is-playing .c-name { color: var(--accent2); font-weight: 700; }
@@ -177,7 +179,12 @@ html.is-touch .dc-off { padding: 16px 12px; }
 .dc-live__alone { padding-left: 3.5ch; }
 .dc-live__alone .mr-act { font: inherit; }
 .dc-live__note { padding: 0.2em 1ch; }
-.dc-livestat { display: inline-flex; gap: 2ch; align-items: baseline; white-space: nowrap; }
+/* In a narrow column the status ("updated 9 s ago · relays 4/4") shortens with … and [r] refresh stays whole, inside the box. */
+.dc-list .mr-box__title { flex: none; }
+.dc-list .mr-box__right { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dc-livestat { display: inline-flex; gap: 2ch; align-items: baseline; white-space: nowrap; min-width: 0; max-width: 100%; }
+.dc-livestat__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dc-livestat__b { flex: none; }
 .dc-livestat__b { font: inherit; background: transparent; border: 0; padding: 0; color: var(--fg); cursor: pointer; }
 html.is-touch .dc-livestat { padding: 2px 0; }
 .dc-live.is-sel .dc-live__alone .mr-act { color: inherit; text-decoration: underline; }
