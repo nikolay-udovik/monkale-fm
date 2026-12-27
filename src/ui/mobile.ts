@@ -2,8 +2,12 @@
 // Pure helpers (isMobileLayout, keyboardIsOpen) are tested; initMobile wires them to the DOM.
 import { computed, effect, signal } from '@preact/signals'
 
-/** Touch screens narrower than this (CSS px) get the phone layout: a Fold cover screen (360-412) is a phone. */
-export const PHONE_MAX_W = 600
+/**
+ * Touch screens narrower than this (CSS px) get the phone layout: a Fold cover screen (360-412) is a phone, and so is a tablet
+ * in split screen (about 620-690: two 300 px columns of 44 px buttons were cramped, user 2026-12-27). An unfolded Fold (760+)
+ * stays a tablet.
+ */
+export const PHONE_MAX_W = 700
 /** Pointer-driven windows (a resized desktop browser) keep the phone layout up to this width, as they always did. */
 export const NARROW_WINDOW_MAX_W = 760
 /** Touch screens from PHONE_MAX_W up to (not including) this width get the tablet layout: an unfolded Fold, a tablet. Wider: desktop. */
@@ -44,17 +48,25 @@ interface Viewport {
   w: number
   h: number
   coarse: boolean
+  /**
+   * The screen's short side (css px): what tells a phone held sideways from a tablet. Not the window height, which the
+   * on-screen keyboard shrinks (`resizes-content`, Android's adjustResize): a landscape tablet with the keyboard up is no
+   * phone (user, 2026-12-27: on a Galaxy Tab the layout flipped to the phone one, the search box was rebuilt and the keyboard
+   * closed at once). Absent: the window height.
+   */
+  sh?: number
 }
 
 function readViewport(): Viewport {
   if (typeof window === 'undefined') return { w: 1280, h: 800, coarse: false }
   const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-  return { w: window.innerWidth, h: window.innerHeight, coarse }
+  const sc = typeof screen !== 'undefined' && screen.width > 0 && screen.height > 0 ? Math.min(screen.width, screen.height) : undefined
+  return { w: window.innerWidth, h: window.innerHeight, coarse, ...(sc ? { sh: sc } : {}) }
 }
 
 export const viewport = signal<Viewport>(readViewport())
 /** The layout in use: phone, tablet or desktop. Follows the window live (fold, unfold, rotate, resize). */
-export const layout = computed<LayoutMode>(() => layoutFor(viewport.value.w, viewport.value.h, viewport.value.coarse))
+export const layout = computed<LayoutMode>(() => layoutFor(viewport.value.w, viewport.value.sh ?? viewport.value.h, viewport.value.coarse))
 /** True when the phone layout is active. */
 export const mobile = computed(() => layout.value === 'phone')
 /** True when the tablet layout is active (a wide touch screen). */

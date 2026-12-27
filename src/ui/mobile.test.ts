@@ -11,6 +11,7 @@ const VIEWPORTS: Array<{ name: string; w: number; h: number; touch: LayoutMode; 
   { name: 'Fold inner, landscape', w: 840, h: 760, touch: 'tablet', mouse: 'desktop' },
   { name: 'Fold inner, landscape, wide', w: 1000, h: 884, touch: 'tablet', mouse: 'desktop' },
   { name: 'phone, portrait', w: 390, h: 844, touch: 'phone', mouse: 'phone' },
+  { name: 'tablet, split screen', w: 622, h: 779, touch: 'phone', mouse: 'phone' },
   { name: 'phone, landscape', w: 844, h: 390, touch: 'phone', mouse: 'desktop' },
   { name: 'tablet, portrait', w: 820, h: 1180, touch: 'tablet', mouse: 'desktop' },
   { name: 'tablet, landscape', w: 1180, h: 820, touch: 'tablet', mouse: 'desktop' },
@@ -29,7 +30,7 @@ describe('layoutFor', () => {
     expect(layoutFor(840, 760, true)).toBe('tablet') // an unfolded Fold
     expect(layoutFor(840, 760, false)).toBe('desktop') // a desktop window
   })
-  it('the thresholds: 600 px for touch phones, 760 px for narrow desktop windows, 1280 px for touch desktops', () => {
+  it('the thresholds: 700 px for touch phones, 760 px for narrow desktop windows, 1280 px for touch desktops', () => {
     expect(layoutFor(PHONE_MAX_W - 1, 900, true)).toBe('phone')
     expect(layoutFor(PHONE_MAX_W, 900, true)).toBe('tablet')
     expect(layoutFor(NARROW_WINDOW_MAX_W, 900, false)).toBe('phone')
@@ -66,5 +67,16 @@ describe('touchHint', () => {
   })
   it('leaves other hints alone', () => {
     expect(touchHint('reads ICY titles over a second connection')).toBe('reads ICY titles over a second connection')
+  })
+})
+
+describe('the on-screen keyboard does not change the layout', () => {
+  it('a landscape tablet with the keyboard up (window 420 px tall) stays a tablet; a phone held sideways stays a phone', async () => {
+    const { viewport, layout } = await import('./mobile')
+    viewport.value = { w: 1244, h: 420, coarse: true, sh: 779 }
+    expect(layout.value).toBe('tablet')
+    viewport.value = { w: 844, h: 390, coarse: true, sh: 390 }
+    expect(layout.value).toBe('phone')
+    viewport.value = { w: 1280, h: 800, coarse: false }
   })
 })
