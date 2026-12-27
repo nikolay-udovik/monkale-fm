@@ -1,7 +1,7 @@
 // The Discover page: the sub-tabs (Search | Live), then either the query bar and Station list, or the Live list of what
 // other Listeners play now. The right pane is the map, or the filter column while searching. Spec §16, §20, §27.
 import { Fragment } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { getCursor, nowPlaying, results, search, setCursor, settings, socialState } from '../core/store'
 import type { Station } from '../core/types'
 import { flagEmoji } from '../core/flags'
@@ -15,7 +15,7 @@ import { openSearchGuide, focusMap } from '../ui/actions'
 import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
-import { chatPanelsOn, PersonaAvatar, StationRoomPanel, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
+import { chatPanelsOn, StationRoomPanel, Who, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, roomMessagesFor, setSocialEnabled } from '../social'
 import { openShare } from '../share'
 import { MapCanvas } from './map/MapCanvas'
 import { SearchBar } from './SearchBar'
@@ -54,7 +54,7 @@ import {
 import { activeFacet } from './logic'
 import { clearSearch, listEpoch } from './searches'
 import { Note, hintClosed } from '../ui/Note'
-import { ALONE_NOTE, liveSelfNote, updatedText, type LiveGroup } from './live'
+import { ALONE_NOTE, byActivity, liveSelfNote, updatedText, type LiveGroup } from './live'
 import './discover.css'
 
 /** Keep a button from taking DOM focus, so the keyboard stays with the page's own focus cycle. */
@@ -350,21 +350,57 @@ function LiveOff() {
   )
 }
 
+/** Names a wide row lays out before it measures (more never fit on one line). */
+const LINE_MAX = 40
+
+/**
+ * Fit a row's listeners on one line: the names that do not fit are hidden and the last element (empty in the markup) says
+ * "and N others", N counting those beyond `listed` too. Measured after layout and on every resize.
+ */
+function useFitLine(listed: number, total: number) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const fit = () => {
+      const kids = [...box.querySelectorAll<HTMLElement>('.dc-live__p')]
+      const label = box.querySelector<HTMLElement>('.dc-live__others')!
+      for (const k of kids) k.style.display = ''
+      label.textContent = ''
+      if (box.clientWidth === 0) return // hidden (half a screen): nothing to fit
+      label.textContent = ` and ${total} others`
+      const left = box.getBoundingClientRect().left
+      const room = box.clientWidth - label.offsetWidth
+      let shown = 0
+      for (const k of kids) {
+        if (k.getBoundingClientRect().right - left > room) break
+        shown++
+      }
+      for (let i = shown; i < kids.length; i++) kids[i]!.style.display = 'none'
+      const rest = total - shown
+      label.textContent = rest > 0 ? (shown > 0 ? `and ${rest} ${rest === 1 ? 'other' : 'others'}` : `${rest} listening`) : ''
+    }
+    fit()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    ro?.observe(box)
+    return () => ro?.disconnect()
+  }, [listed, total])
+  return ref
+}
+
 function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) {
   const { g, st } = props
   const self = liveSelf.value?.pubkey
   const playing = nowPlaying.value.station?.uuid === g.stationUuid
   const flag = flagEmoji(st.countrycode)
-  // Faces, not names (user, 2026-12-27: "why list every user with a full nickname; what if a Station has 100"): a row shows
-  // at most this many avatars, the selected one more, then "+N"; the names are in the Room's "who's here".
-  const max = props.sel ? 16 : 8
+  // A wide list names the listeners on one line, most active first, and the ones without room become "and N others"; half a
+  // screen shows none, only the count (user, 2026-12-27: a narrow row was bloated, and a Station may have 100 listeners).
   // Phone: only what the row needs (user, 2026-12-19): the ▶ and the bold name already say you play it, so no "playing",
   // no "(you)" (your name is in the header), no "only you here" note and share.
   const phone = mobile.value
-  const people = phone ? g.listeners.filter((l) => l.pubkey !== self) : g.listeners
-  // We are always shown (first in our group), the rest collapse to the first few.
-  const shown = people.slice(0, max)
-  const more = people.length - shown.length
+  const people = byActivity(phone ? g.listeners.filter((l) => l.pubkey !== self) : g.listeners, roomMessagesFor(g.stationUuid), self)
+  const shown = people.slice(0, LINE_MAX)
+  const lineRef = useFitLine(shown.length, people.length)
   const meta = [st.codec ? st.codec.toUpperCase() : '', st.bitrate ? kbps(st.bitrate) : ''].filter(Boolean).join(' · ')
   return (
     <div
@@ -410,14 +446,20 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
           )}
         </span>
       </span>
-      {(shown.length > 0 || more > 0) && (
-      <span class="dc-live__who">
-        {shown.map((l) => (
-          <span class={`dc-live__face${l.pubkey === self ? ' is-you' : ''}`} key={l.pubkey} title={l.pubkey === self ? `${l.label} (you)` : l.label} aria-label={l.pubkey === self ? `${l.label} (you)` : l.label}>
-            <PersonaAvatar pubkey={l.pubkey} size={16} />
-          </span>
-        ))}
-        {more > 0 && <span class="tone-muted">+{more}</span>}
+      {shown.length > 0 && (
+      <span class="dc-live__who" ref={lineRef}>
+        {shown.map((l) =>
+          l.pubkey === self ? (
+            <span class="dc-live__p dc-live__you tone-accent" key={l.pubkey}>
+              <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} /> (you)
+            </span>
+          ) : (
+            <span class="dc-live__p" key={l.pubkey}>
+              <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} />
+            </span>
+          ),
+        )}
+        <span class="dc-live__others tone-muted" />
       </span>
       )}
       {!phone && g.mine && g.listeners.length === 1 && (

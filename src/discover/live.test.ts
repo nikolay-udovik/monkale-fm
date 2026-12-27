@@ -201,3 +201,13 @@ describe('updatedText', () => {
     expect(updatedText(1, 1 + 7_300_000, 1, 1)).toBe('updated 2 h ago · relays 1/1')
   })
 })
+
+describe('byActivity', () => {
+  const p = (pubkey: string, at: number) => ({ pubkey, label: pubkey, stationUuid: 's', stationName: 'S', stationUrl: '', at, expiresAt: at + 900 })
+  it('you first, then who wrote most in the Room, then the most recently announced', async () => {
+    const { byActivity } = await import('./live')
+    const list = [p('quiet-old', 1), p('talker', 2), p('me', 3), p('quiet-new', 9), p('chatty', 4)]
+    const msgs = [{ pubkey: 'chatty' }, { pubkey: 'chatty' }, { pubkey: 'talker' }, { pubkey: 'quiet-old', system: 'join' }]
+    expect(byActivity(list, msgs, 'me').map((l) => l.pubkey)).toEqual(['me', 'chatty', 'talker', 'quiet-new', 'quiet-old'])
+  })
+})

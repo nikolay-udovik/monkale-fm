@@ -222,11 +222,16 @@ function playOrToggle(tab: TabId, list: Station[], i: number): void {
   else void playStation(st, { source: queueSourceFor(tab), list, index: i })
 }
 
-/** A click that plays at once: the setting is on, the layout is not touch, and the click came from a mouse. Pure but for the signals. */
+/**
+ * A click or tap that plays at once: the setting is on (Settings: "Click plays a Station", on by default). A tap on a phone
+ * plays too (user, 2026-12-27: "one tap play on phone does not work"); it used to select only, a second tap played. Pure but
+ * for the signals.
+ */
 export function clickPlays(e: MouseEvent): boolean {
-  if (!settings.value.clickPlays || touchUi.peek()) return false
+  if (!settings.value.clickPlays) return false
+  // A mouse, a finger or a pen; not a keyboard's click on a focused row (Enter plays through the keymap already).
   const kind = (e as PointerEvent).pointerType
-  return kind === 'mouse' || kind === undefined
+  return kind === 'mouse' || kind === 'touch' || kind === 'pen' || kind === undefined
 }
 
 export function StationList(props: {
@@ -263,11 +268,12 @@ export function StationList(props: {
         onRows={(r) => (viewRows.value = r)}
         onNearEnd={props.onNearEnd}
         onRowClick={(i, e) => {
-          // Selecting a row expands it, with a play button. On touch a second tap on the selected row plays it too.
+          // Selecting a row expands it, with a play button. On touch (with one-tap play off) a second tap on the selected row
+          // plays it too.
           if (touch && i === cur && stations[i]?.uuid !== playingId) return playOrToggle(tab, stations, i)
           setCursor(tab, i)
-          // Discover with a mouse (Settings → Appearance → Click plays a Station, on by default): the click plays it too. The
-          // Station already playing is left playing.
+          // Discover (Settings → Appearance → Click plays a Station, on by default): one click or tap plays it too. The Station
+          // already playing is left playing.
           if (tab === 'discover' && clickPlays(e) && stations[i]?.uuid !== playingId) play(i)
         }}
         onRowDblClick={

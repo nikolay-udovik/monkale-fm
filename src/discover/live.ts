@@ -99,3 +99,17 @@ export function updatedText(syncedAt: number, nowMs: number, connected: number, 
   const ago = syncedAt <= 0 ? 'not yet' : s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`
   return `updated ${ago} · relays ${connected}/${total}`
 }
+
+/**
+ * A Station's listeners, most active first (user, 2026-12-27: a wide row names them "by the most active user online"): you,
+ * then whoever wrote most among the Room's recent messages (`msgs`, the ones loaded), then the most recently announced. Pure.
+ */
+export function byActivity(listeners: readonly ListenerPresence[], msgs: readonly { pubkey: string; system?: string }[], self?: string): ListenerPresence[] {
+  const said = new Map<string, number>()
+  for (const m of msgs) if (!m.system) said.set(m.pubkey, (said.get(m.pubkey) ?? 0) + 1)
+  return [...listeners].sort((a, b) => {
+    if (a.pubkey === self) return -1
+    if (b.pubkey === self) return 1
+    return (said.get(b.pubkey) ?? 0) - (said.get(a.pubkey) ?? 0) || b.at - a.at
+  })
+}

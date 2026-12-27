@@ -63,12 +63,19 @@ describe('Discover: a mouse click plays the Station', () => {
     expect(getCursor('discover')).toBe(1)
     expect(played).toEqual([])
   })
-  it('not from a mouse (a keyboard click, a pen, a finger) and not in the Library: only selects', () => {
+  it('a keyboard click on a focused row, and anything in the Library: only selects', () => {
     const el = mount()
     click(el, 1, '')
-    click(el, 2, 'touch')
     expect(played).toEqual([])
     click(mount('library'), 1)
     expect(played).toEqual([])
+  })
+
+  it('a finger plays with one tap too (user, 2026-12-27), on a phone as on a desktop', () => {
+    viewport.value = { w: 390, h: 844, coarse: true }
+    const el = mount()
+    click(el, 2, 'touch')
+    expect(played.length).toBe(1)
+    viewport.value = { w: 1280, h: 800, coarse: false }
   })
 })

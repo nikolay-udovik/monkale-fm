@@ -124,10 +124,12 @@ html.is-touch .dc-fcol__toggle.is-sel { background: var(--bg); color: var(--mute
 .dc-live.is-playing .c-name { color: var(--accent2); font-weight: 700; }
 .dc-live.is-sel.is-playing .c-name { color: inherit; }
 .dc-live__meta, .dc-live__count { white-space: nowrap; }
-.dc-live__who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.6ch; padding-left: 3.5ch; min-width: 0; }
-/* One avatar per listener (names on hover and in the Room's "who's here"); yours is underlined in the accent colour. */
-.dc-live__face { display: inline-flex; line-height: 0; border-bottom: 2px solid transparent; }
-.dc-live__face.is-you { border-bottom-color: var(--accent); }
+/* The listeners on one line, most active first; those without room become "and N others" (useFitLine). Half a screen: none,
+   the count says it (user, 2026-12-27). */
+.dc-live__who { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 2ch; padding-left: 3.5ch; min-width: 0; overflow: hidden; white-space: nowrap; }
+.dc-live__others { flex: none; }
+.dc-livelist { container: livelist / inline-size; }
+@container livelist (max-width: 460px) { .dc-live__who, .dc-live__alone { display: none; } }
 .dc-live__p { display: inline-flex; align-items: center; white-space: nowrap; }
 .dc-live__p .mr-flag { margin-left: 0.4ch; }
 

@@ -81,10 +81,10 @@ describe('Discover Live: you are in it', () => {
     vi.useRealTimers()
   })
   const rows = () => [...root.querySelectorAll('.dc-live')] as HTMLElement[]
-  const faces = (row: Element) => [...row.querySelectorAll('.dc-live__face')].map((f) => f.getAttribute('aria-label') ?? '')
+  const names = (row: Element) => [...row.querySelectorAll('.dc-live__p .mr-who__name')].map((n) => n.textContent ?? '')
   const open = () => act(() => setDiscoverView('live'))
 
-  it('we are first in our own group, our face marked (you), with `playing` instead of Join', () => {
+  it('we are first in our own group, marked (you), with `playing` instead of Join', () => {
     results.value = [st(U1, { name: 'Jazz FM' })]
     listeners.value = [pres('aa', U2, 5), pres('bb', U2, 6), pres('cc', U1, 4)]
     play(st(U1, { name: 'Jazz FM' }))
@@ -92,8 +92,9 @@ describe('Discover Live: you are in it', () => {
     expect(rows().length).toBe(2)
     const mine = rows()[0]!
     expect(mine.textContent).toContain('Jazz FM')
-    expect(faces(mine)[0]).toBe('GlitchRonin (you)')
-    expect(mine.querySelector('.dc-live__face')!.className).toContain('is-you')
+    expect(mine.querySelector('.dc-live__p')!.className).toContain('dc-live__you')
+    expect(mine.querySelector('.dc-live__you')!.textContent).toContain('GlitchRonin')
+    expect(mine.querySelector('.dc-live__you')!.textContent).toContain('(you)')
     expect(mine.textContent).toContain('◆ 2 listening') // us and Namecc
     expect(mine.textContent).toContain('playing')
     expect(mine.querySelector('button.mr-act.is-primary')).toBeNull() // no Join for our own group
@@ -123,8 +124,8 @@ describe('Discover Live: you are in it', () => {
     expect(row.querySelector('.dc-live__who')).toBeNull()
     expect(row.querySelector('.dc-live__alone')).toBeNull()
     act(() => void (listeners.value = [pres('b'.repeat(64), U1, 5)]))
-    expect(faces(rows()[0]!)).toEqual(['Name' + 'b'.repeat(64)])
-    expect(rows()[0]!.querySelector('.dc-live__face.is-you')).toBeNull()
+    expect(names(rows()[0]!)).toEqual(['Name' + 'b'.repeat(64)])
+    expect(rows()[0]!.textContent).not.toContain('(you)')
   })
 
   it('alone: its chat is the Station Room, so we can chat', () => {
@@ -180,8 +181,8 @@ describe('Discover Live: you are in it', () => {
     mutes.value = ['aa']
     open()
     expect(rows()[0]!.textContent).toContain('◆ 2 listening')
-    expect(faces(rows()[0]!)).not.toContain('Nameaa')
-    expect(faces(rows()[0]!)).toContain('Namebb')
+    expect(names(rows()[0]!)).not.toContain('Nameaa')
+    expect(names(rows()[0]!)).toContain('Namebb')
   })
 
   it('our group is selected by default; the map legend says `you`', () => {

@@ -65,9 +65,9 @@ describe('Discover Live view', () => {
   })
 
   const rows = () => [...root.querySelectorAll('.dc-live')]
-  const faces = (row: Element) => [...row.querySelectorAll('.dc-live__face')].map((f) => f.getAttribute('aria-label'))
+  const names = (row: Element) => [...row.querySelectorAll('.dc-live__p .mr-who__name')].map((n) => n.textContent)
 
-  it('rows: flag and name, codec and bitrate, listener count, and a face per listener (the name in its label)', () => {
+  it('rows: flag and name, codec and bitrate, listener count, and the listeners by name with their country flags', () => {
     listeners.value = [pres('aa', 'jazz', 5, { cc: 'DE' }), pres('bb', 'jazz', 4, { cc: 'FR' }), pres('cc', 'rock', 3)]
     act(() => setDiscoverView('live'))
     expect(rows().length).toBe(2)
@@ -77,21 +77,20 @@ describe('Discover Live view', () => {
     expect(t).toContain('MP3 · 128')
     expect(t).toContain('◆ 2 listening')
     expect(rows()[0]!.querySelectorAll('.mr-pa').length).toBe(2)
-    expect(faces(rows()[0]!)).toEqual(['Nameaa', 'Namebb'])
-    expect(rows()[0]!.textContent).not.toContain('Nameaa') // faces, not names: the names are in the Room's "who's here"
+    expect(names(rows()[0]!)).toEqual(['Nameaa', 'Namebb'])
+    expect([...rows()[0]!.querySelectorAll('.mr-flag')].map((f) => f.textContent)).toEqual(['🇩🇪', '🇫🇷'])
     expect(rows()[1]!.textContent).toContain('◆ 1 listening')
+    // a Listener without a cc shows the pirate flag
+    expect([...rows()[1]!.querySelectorAll('.mr-flag')].map((f) => f.textContent)).toEqual(['🏴‍☠️'])
     expect(root.textContent).not.toContain('GUEST')
   })
 
-  it('a crowded Station stays one row high: 16 faces when selected, 8 otherwise, then +N', () => {
-    listeners.value = Array.from({ length: 20 }, (_, i) => pres(`p${i}`, 'jazz', 30 - i))
+  it('a crowded Station names at most 40 on its one line (the ones without room become "and N others" once laid out)', () => {
+    listeners.value = Array.from({ length: 100 }, (_, i) => pres(`p${i}`, 'jazz', 200 - i))
     act(() => setDiscoverView('live'))
-    expect(rows()[0]!.querySelectorAll('.dc-live__face').length).toBe(16) // selected (cursor 0)
-    expect(rows()[0]!.textContent).toContain('+4')
-    act(() => void (listeners.value = [...listeners.value, pres('x', 'rock', 1)]))
-    act(() => (rows()[1] as HTMLElement).click())
-    expect(rows()[0]!.querySelectorAll('.dc-live__face').length).toBe(8)
-    expect(rows()[0]!.textContent).toContain('+12')
+    expect(rows()[0]!.querySelectorAll('.dc-live__p').length).toBe(40)
+    expect(rows()[0]!.querySelector('.dc-live__who .dc-live__others')).not.toBeNull()
+    expect(rows()[0]!.textContent).toContain('◆ 100 listening')
   })
 
   it('Enter in the list Joins the selected Station; the button Joins too; a and d do nothing', () => {

@@ -562,8 +562,7 @@ export function buildRows(): SettingsRow[] {
       activate: () => step(1),
     })
   }
-  // Mouse only: the row is not shown on a touch layout, where a tap selects (user, 2026-12-19).
-  if (!touchUi.value) rows.push(toggle('appearance', 'clickPlays', 'Click plays a Station', 'Discover, with a mouse: one click plays it'))
+  rows.push(toggle('appearance', 'clickPlays', touchUi.value ? 'Tap plays a Station' : 'Click plays a Station', touchUi.value ? 'Discover: one tap plays it' : 'Discover: one click plays it'))
   {
     const sizes = [250, 500, 1000, 2000] as const
     // The search on screen loads again at the new size.

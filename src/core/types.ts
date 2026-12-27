@@ -240,7 +240,7 @@ export interface Settings {
   relays: string[]
   /** Tell Radio Browser, anonymously, which Station you play (once per Station per day). On by default. */
   countPlays: boolean
-  /** Discover: one mouse click on a Station plays it (no select-then-play). Mouse only; touch keeps tap-to-select. On by default. */
+  /** Discover: one click or tap on a Station plays it (no select-then-play). On by default. */
   clickPlays: boolean
   /** Stations a search loads at a time (then more as the list scrolls); a search's own `limit:` wins. 500 by default. */
   pageSize: 250 | 500 | 1000 | 2000
