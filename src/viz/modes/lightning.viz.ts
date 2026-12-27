@@ -92,6 +92,10 @@ interface State {
   /** This frame's colour index per dot, and the colours (css) by index. */
   buf: Uint8Array
   colours: string[]
+  /** Scratch for drawing: the dots sorted by colour (a counting sort), each colour's start, and far-lit columns. */
+  order: Int32Array
+  starts: Int32Array
+  farLit: Uint8Array
   /** Rain: positions in dots. */
   rx: Float32Array
   ry: Float32Array
@@ -246,6 +250,8 @@ function buildScene(s: State, dc: number, dr: number, rng: { next(): number }): 
   s.nearBottom = new Int16Array(dc)
   s.ground = new Int16Array(dc)
   s.buf = new Uint8Array(dc * dr)
+  s.order = new Int32Array(dc * dr)
+  s.farLit = new Uint8Array(dc)
   // Billow layers: base line (share of the height), billow size (dots), spacing.
   const layers = [
     { base: 0.13, size: 0.11, step: 0.55 },
@@ -314,6 +320,9 @@ export default defineViz<State>({
     ground: new Int16Array(0),
     buf: new Uint8Array(0),
     colours: [],
+    order: new Int32Array(0),
+    starts: new Int32Array(COLOURS + 1),
+    farLit: new Uint8Array(0),
     rx: new Float32Array(MAX_RAIN),
     ry: new Float32Array(MAX_RAIN),
     px: new Int16Array(SLOTS * MAX_PTS),
@@ -470,6 +479,14 @@ export default defineViz<State>({
     // The light spreads round the point where the bolt leaves the cloud (dots are square, so the distance is plain).
     const litY = litCol >= 0 ? s.nearBottom[(litCol + Math.floor(s.drift[2])) % dc]! : 0
 
+    // Columns a lit far bolt glows in (marked once, not checked per dot).
+    s.farLit.fill(0)
+    for (let i = NEAR; i < SLOTS; i++) {
+      if (s.age[i] < 0 || s.age[i] >= FLICKER[0]) continue
+      const w = Math.ceil(dc * 0.06)
+      for (let x = Math.max(0, s.col[i] - w); x <= Math.min(dc - 1, s.col[i] + w); x++) s.farLit[x] = 1
+    }
+
     // Clouds, far to near, each drifting at its own speed (faster with the music).
     for (let L = 0; L < 3; L++) {
       s.drift[L] = (s.drift[L] + dt * LAYER_SPEED[L] * (0.4 + frame.energy)) % dc
@@ -485,8 +502,7 @@ export default defineViz<State>({
           const d = reach > 0 ? Math.sqrt((x - litCol) * (x - litCol) + (y - litY) * (y - litY)) : Infinity
           if (L === 0) {
             // The distant layer: a far bolt glows round its column; a near strike lights it faintly.
-            for (let i = NEAR; i < SLOTS; i++) if (s.age[i] >= 0 && s.age[i] < FLICKER[0] && Math.abs(x - s.col[i]) < dc * 0.06) c = t === 3 ? C_FAR_LIT : C_FAR_L
-            if (d < reach * 1.2) c = t === 3 ? C_FAR_LIT : C_FAR_L
+            if (s.farLit[x] === 1 || d < reach * 1.2) c = t === 3 ? C_FAR_LIT : C_FAR_L
           } else if (d < reach) {
             if (d < reach * 0.3 && t >= 2) c = C_LIT_CORE
             else if (d < reach * 0.6 && t >= 2) c = C_LIT
@@ -548,18 +564,26 @@ export default defineViz<State>({
       }
     }
 
-    // Draw: one path and one fill per colour.
+    // Draw: one path and one fill per colour, the dots grouped by colour with a counting sort (two passes, not one per colour).
     const n = dc * dr
+    const starts = s.starts
+    const order = s.order
+    starts.fill(0)
+    for (let j = 0; j < n; j++) starts[buf[j] + 1]++
+    for (let c = 1; c <= COLOURS; c++) starts[c] += starts[c - 1]
+    for (let j = 0; j < n; j++) order[starts[buf[j]]++] = j
+    // `starts[c]` now ends colour c; colour c began where colour c - 1 ended.
     for (let c = 1; c < COLOURS; c++) {
+      const from = starts[c - 1]
+      const to = starts[c]
+      if (to <= from) continue
       g.fillStyle = s.colours[c]!
       g.beginPath()
-      let any = false
-      for (let j = 0; j < n; j++) {
-        if (buf[j] !== c) continue
-        any = true
+      for (let k = from; k < to; k++) {
+        const j = order[k]
         dot(g, ox, oy, dw, dh, gap, j % dc, (j / dc) | 0)
       }
-      if (any) g.fill()
+      g.fill()
     }
   },
 })
