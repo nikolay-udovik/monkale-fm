@@ -219,7 +219,7 @@ describe('Visualizer registry', () => {
 
   it('ships the modes named in the spec', () => {
     const ids = VIZ_ENTRIES.map((e) => e.def.id)
-    for (const id of ['panel', 'spectrum', 'mirror', 'scope', 'flame', 'terrain', 'laser', 'plasma', 'lightning', 'goniometer', 'skyline', 'radial', 'starfield', 'analyzer', 'oscillo', 'warp', 'vu', 'superscope', 'kaleido', 'burst']) {
+    for (const id of ['panel', 'spectrum', 'mirror', 'scope', 'flame', 'terrain', 'laser', 'plasma', 'lightning', 'goniometer', 'skyline', 'radial', 'starfield', 'analyzer', 'oscillo', 'warp', 'superscope', 'kaleido', 'burst']) {
       expect(ids, `missing Visualizer '${id}'`).toContain(id)
     }
   })

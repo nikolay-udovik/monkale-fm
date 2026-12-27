@@ -7,11 +7,12 @@
 // onset, 200 to 1500 ms apart): the bass onsets of the last 6 s are autocorrelated to find the tempo, a beat grid runs on it
 // (pulled into phase by the detected beats), and bolts strike on the grid. No clear tempo (talk, ambient): a rare strike only.
 // The scene (user, 2026-12-27: "a boring cloud; make it beautiful, like a real scene"): an overcast ceiling over three layers of
-// billowing storm cloud, lit from above and dark beneath, drifting at different speeds; slanted rain; rolling hills along the
-// bottom. A near strike lights the billows round it (white at the bolt, fading out) and the hill ridge below it; a far bolt
+// billowing storm cloud, lit from above and dark beneath, drifting at different speeds; slanted rain; a sea drawn as water in
+// pixel art (rows tighter toward the horizon, light glinting off a swell that rolls left to right), spray on the beat. A near strike lights the billows round it (white at the bolt, fading out) and the hill ridge below it; a far bolt
 // glows only in the distant layer. Each frame is painted into one colour index per dot, then drawn one fill per colour.
 import { dotDims } from '../cells'
-import { mixRgb, rgbCss } from '../color'
+import { mixRgb, packAbgr, type Rgb } from '../color'
+import { CellImage } from '../draw-kit'
 import { defineViz } from './types'
 
 /**
@@ -58,16 +59,19 @@ const C_NEAR_L = 9
 const C_LIT = 10
 const C_LIT_CORE = 11
 const C_RAIN = 12
-const C_GROUND = 13
-const C_RIDGE = 14
-const C_RIDGE_LIT = 15
+const C_SEA_FAR = 13
+const C_SEA_MID = 14
+const C_SEA_NEAR = 15
 const C_FBOLT = 16
 const C_FBOLT_DIM = 17
 const C_SPARK = 18
 const C_SPARK_DIM = 19
 const C_TRUNK = 20
 const C_TRUNK_DIM = 21
-const COLOURS = 22
+const C_FOAM = 22
+const C_FOAM_LIT = 23
+const C_SEA_TOP = 24
+const COLOURS = 25
 /** Cloud layers, far to near: their tones (dark, mid, light) and drift speeds (dots per second at full loudness). */
 const LAYER_TONES = [
   [C_FAR_D, C_FAR_D, C_FAR_L],
@@ -77,6 +81,10 @@ const LAYER_TONES = [
 const LAYER_SPEED = [0.6, 1.4, 2.6] as const
 /** Rain drops (a cap; fewer on a small canvas). */
 const MAX_RAIN = 260
+/** The horizon: where the sea begins, as a share of the height. */
+const HORIZON = 0.64
+/** Spray drops alive at once. */
+const MAX_SPRAY = 160
 
 interface State {
   gen: number
@@ -85,17 +93,44 @@ interface State {
   /** Cloud tone per dot for each of the 3 layers (0 none, 1 dark, 2 mid, 3 light), the near layer's lowest dot per column. */
   clouds: Uint8Array
   nearBottom: Int16Array
+  /** Each layer's rows that hold cloud (0 up to this): the loops stop there. */
+  cloudRows: Int16Array
   /** How far each layer has drifted (dots). */
   drift: Float32Array
-  /** The hill line: its top dot row per column. */
+  /** Where the water starts per column (the far waves' line): bolts and rain stop there. */
   ground: Int16Array
-  /** This frame's colour index per dot, and the colours (css) by index. */
+  /** The sea's clock, and the spray (position, speed, the row it falls back into, alive). */
+  seaT: number
+  /** The swell rows (as the Storm Theme's sea draws them): line, height, frequency, phase, whitecap speed, whitecap level. */
+  wy: Float32Array
+  wamp: Float32Array
+  wf: Float32Array
+  wph: Float32Array
+  wv: Float32Array
+  wcap: Float32Array
+  wn: number
+  /** The music's loudness smoothed over seconds: how rough the sea is (never jumps with a beat). */
+  seaEnergy: number
+  sFloor: Float32Array
+  sx: Float32Array
+  sy: Float32Array
+  svx: Float32Array
+  svy: Float32Array
+  sOn: Uint8Array
+  /** This frame's colour index per dot, the colours (packed pixels) by index (0 is see-through), and the image they fill. */
   buf: Uint8Array
-  colours: string[]
-  /** Scratch for drawing: the dots sorted by colour (a counting sort), each colour's start, and far-lit columns. */
-  order: Int32Array
-  starts: Int32Array
+  colours: Uint32Array
+  img: CellImage
+  /** Columns a lit far bolt glows in. */
   farLit: Uint8Array
+  /** This frame's top of the water per column: the horizon, bumped up by the far swell. */
+  edge: Int16Array
+  /** The clouds as last composed (rows from the top), and the layers' offsets they were composed at (-1: lit, not reusable). */
+  cloudCache: Uint8Array
+  cloudKey: number
+  /** The gaps between dots as one image (opaque where a gap is), cut out of each frame with a single draw. */
+  gaps: HTMLCanvasElement | null
+  gapsKey: string
   /** Rain: positions in dots. */
   rx: Float32Array
   ry: Float32Array
@@ -180,10 +215,6 @@ function push(s: State, base: number, n: number, x: number, y: number, core: num
   return n + 1
 }
 
-/** One dot of the 2x4 dot grid into the current path. */
-function dot(g: CanvasRenderingContext2D, ox: number, oy: number, dw: number, dh: number, gap: number, x: number, y: number): void {
-  g.rect(Math.round(ox + x * dw), Math.round(oy + y * dh), Math.max(1, Math.round(dw) - gap), Math.max(1, Math.round(dh) - gap))
-}
 
 function build(s: State, slot: number, strength: number, rng: { next(): number }): void {
   const { dc, dr } = s
@@ -200,7 +231,7 @@ function build(s: State, slot: number, strength: number, rng: { next(): number }
   x = Math.max(1, Math.min(dc - 2, x))
   s.col[slot] = x
   // From under the near cloud where it hangs now (it drifts), down to the hills (a far bolt may stop above them).
-  let y = s.nearBottom[(x + Math.floor(s.drift[2])) % dc] ?? 0
+  let y = s.nearBottom[(x - Math.floor(s.drift[2]) + dc) % dc] ?? 0
   // Near: loud beats reach the ground, soft ones stop part way. Far: a short to middling length, never the same twice.
   const reach = far ? 0.2 + rng.next() * 0.5 * (0.5 + strength) : 0.45 + 0.55 * strength
   const floor = s.ground[x] ?? dr - 1
@@ -241,6 +272,130 @@ function build(s: State, slot: number, strength: number, rng: { next(): number }
   s.strength[slot] = strength
 }
 
+/** A sine table (1024 steps, built once): the sea needs four sines per dot per frame, a lookup is far cheaper than Math.sin. */
+const SIN = new Float32Array(1024)
+for (let i = 0; i < 1024; i++) SIN[i] = Math.sin((i / 1024) * Math.PI * 2)
+const fsin = (a: number): number => SIN[(a * 162.97466) & 1023]!
+
+/** The swell at dot (x, y) and water-time t, about -1 (trough) to 1 (crest): a broad wave travelling right (longer close by). */
+function swellAt(x: number, y: number, z: number, t: number): number {
+  return fsin(x * (0.06 / (0.4 + z)) - t * 0.9 + y * 0.35) * 0.7 + fsin(x * 0.11 - t * 1.7 + y * 0.9) * 0.3
+}
+
+/** The row a rain drop lands in: its own, between the horizon and the bottom, fixed per drop. */
+function landRow(i: number, seaTop: number, dr: number): number {
+  return seaTop + 1 + Math.floor((hash3(i, 7, 3) / 256) * Math.max(1, dr - seaTop - 2))
+}
+
+/**
+ * The sea into this frame's buffer, as water is drawn in pixel art, made part of the storm: rows from the horizon down, tight
+ * and hazy far off, wide and dark close by, under a band of mist. A big swell rolls left to right, dark in its troughs and
+ * lighter on its crests; light glints off the water in short strokes that gather on the crests (whitecaps on the highest) and
+ * vanish in the troughs. A strike flickers light across the water round it and drops a shimmering column of reflection under
+ * the bolt. The water flows at one steady speed, never stopping (user, 2026-12-27: "the waves bounce with the rhythm and
+ * briefly stop; they must flow"): the music's loudness, smoothed over seconds, only makes the sea calmer or rougher, and the
+ * beat shows as spray, not as the waves jumping.
+ */
+function seaRows(s: State, dc: number, dr: number, swell: number, litCol: number, reach: number, tick: number): void {
+  const buf = s.buf
+  const horizon = s.ground[0]!
+  const depth = Math.max(1, dr - horizon)
+  const t = s.seaT // one steady clock
+  const lit = reach > 0
+  // The horizon is no ruler: the far swell bumps it up a dot or two, rolling left to right, higher in a rough sea (user,
+  // 2026-12-27: "the horizon is perfectly flat"). Above that edge, mist fades the sea into the sky.
+  const bump = 1.5 + Math.min(1.5, swell * 0.8)
+  for (let x = 0; x < dc; x++) {
+    const v = fsin(x * 0.19 - t * 0.6) * 0.6 + fsin(x * 0.43 - t * 1.1 + 1) * 0.4
+    const edge = horizon - Math.max(0, Math.round(v * bump))
+    s.edge[x] = edge
+    for (let y = Math.max(0, edge - 3); y < edge; y++) {
+      const k = edge - y // 3, 2, 1
+      if (buf[y * dc + x] === 0 && hash3(x, y, 1) < 200 - k * 55) buf[y * dc + x] = C_SEA_FAR
+    }
+    for (let y = edge; y < horizon; y++) buf[y * dc + x] = C_SEA_FAR // the far swell standing above the line
+  }
+  // The water: darker from the hazy horizon to the deep near sea, its shade drifting slowly with the swell.
+  for (let y = horizon; y < dr; y++) {
+    const z = (y - horizon + 1) / depth // 0 far, 1 near
+    const row = y * dc
+    const rw = 1 + z * reach * 0.18
+    for (let x = 0; x < dc; x++) {
+      const shade = z * 0.9 + swellAt(x, y, z, t) * 0.1
+      let c = shade < 0.22 ? C_SEA_FAR : shade < 0.58 ? C_SEA_MID : C_SEA_NEAR
+      if (lit) {
+        const d = Math.abs(x - litCol)
+        // The strike's reflection: broken, flickering strokes in a column under the bolt.
+        if (d < rw && hash3(x >> 1, y, tick) < 150) c = C_FOAM_LIT
+        // Its light flickering across the water round it, thinning with the distance.
+        else if (d < reach * 1.5 && hash3(x, y, tick) < 70 * (1 - d / (reach * 1.5))) c = C_SEA_TOP
+      }
+      buf[row + x] = c
+    }
+  }
+  for (let x = 0; x < dc; x++) buf[s.edge[x]! * dc + x] = C_SEA_TOP // the bright edge of the far water
+  // The swell, as the Storm Theme's sea draws it, made to flow: each row is a crest line with a dark trough under it, rolling
+  // left to right without pause. Depth reads from every cue at once: far rows small, slow, thin, their crests only a dim line;
+  // near rows big, fast, with deep troughs and bright whitecaps running along their crests. A rough sea (loud music) raises
+  // the swell and breaks more crests white; a calm one (quiet music) lays it down, at the same speed.
+  for (let k = 0; k < s.wn; k++) {
+    const p = (k + 1) / (s.wn + 0.5) // 0 far, 1 near
+    const roll = t * (0.12 + p * 0.9) // parallax: the near swell passes much faster
+    const amp = s.wamp[k]! * (0.55 + swell * 0.55)
+    const f = s.wf[k]!
+    const ph = s.wph[k]! - roll
+    const shift = t * s.wv[k]! * (0.4 + p * 1.4) // whitecaps run along the crests, smoothly
+    const cap = s.wcap[k]! + 0.12 - Math.min(0.3, swell * 0.18)
+    const base = s.wy[k]!
+    const trough = 1 + Math.round(p * 2) // deeper close by
+    const foamy = p > 0.3 // far crests are a dim line, not foam
+    for (let x = 0; x < dc; x++) {
+      const y = Math.round(base + amp * fsin(x * f + ph))
+      if (y <= horizon || y + 1 >= dr) continue
+      for (let d = 1; d <= trough && y + d < dr; d++) if (d < trough || hash3(x, y, 5) < 140) buf[(y + d) * dc + x] = C_SEA_FAR
+      const w = fsin(x * f + ph - shift)
+      if (w >= cap && foamy) {
+        const top = y - (w > 0.93 && p > 0.6 ? 1 : 0)
+        buf[top * dc + x] = w > 0.9 ? (lit && Math.abs(x - litCol) < reach ? C_FOAM_LIT : C_FOAM) : C_SEA_TOP
+      } else if (w > cap - 0.22) buf[y * dc + x] = C_SEA_TOP // the light on the crest
+    }
+  }
+}
+
+/** A small hash of three integers, 0..255, for flicker that does not crawl. */
+function hash3(a: number, b: number, c: number): number {
+  let v = (a * 374761393 + b * 668265263 + c * 2147483647) | 0
+  v = (v ^ (v >>> 13)) * 1274126177
+  return ((v ^ (v >>> 16)) >>> 0) & 255
+}
+
+/**
+ * Throw `n` spray drops from the water: at column `at` on the horizon (where a bolt hits), or at random spots of the nearer
+ * sea when `at` is -1. Each falls back into the row it rose from.
+ */
+function spray(s: State, rng: { next(): number }, at: number, n: number, dc: number, dr: number): void {
+  const horizon = s.ground[0]!
+  for (let i = 0, made = 0; i < MAX_SPRAY && made < n; i++) {
+    if (s.sOn[i]) continue
+    let x = at >= 0 ? at + (rng.next() - 0.5) * 6 : rng.next() * dc
+    let y = at >= 0 ? horizon + 1 : horizon + (dr - horizon) * (0.35 + rng.next() * 0.6)
+    // Leap from a crest: try a few spots and keep the first on the swell's high part.
+    for (let tries = 0; at < 0 && tries < 4; tries++) {
+      const z = (y - horizon + 1) / Math.max(1, dr - horizon)
+      if (swellAt(x, Math.round(y), z, s.seaT) > 0.3) break
+      x = rng.next() * dc
+      y = horizon + (dr - horizon) * (0.35 + rng.next() * 0.6)
+    }
+    s.sx[i] = x
+    s.sy[i] = y - 1
+    s.sFloor[i] = y
+    s.svx[i] = (rng.next() - 0.5) * 14
+    s.svy[i] = -(18 + rng.next() * 24)
+    s.sOn[i] = 1
+    made++
+  }
+}
+
 /**
  * The still parts of the scene for a dc x dr dot grid: three cloud layers of overlapping billows (each lit from above: a light
  * rim on top, a mid body, a dark belly), an overcast ceiling above them, and the hill line. Runs on a resize or Theme change.
@@ -250,8 +405,9 @@ function buildScene(s: State, dc: number, dr: number, rng: { next(): number }): 
   s.nearBottom = new Int16Array(dc)
   s.ground = new Int16Array(dc)
   s.buf = new Uint8Array(dc * dr)
-  s.order = new Int32Array(dc * dr)
   s.farLit = new Uint8Array(dc)
+  s.edge = new Int16Array(dc)
+  s.img.ensure(dc, dr)
   // Billow layers: base line (share of the height), billow size (dots), spacing.
   const layers = [
     { base: 0.13, size: 0.11, step: 0.55 },
@@ -284,6 +440,11 @@ function buildScene(s: State, dc: number, dr: number, rng: { next(): number }): 
       }
     }
   }
+  for (let L = 0; L < 3; L++) {
+    let last = 0
+    for (let i = 0; i < dc * dr; i++) if (s.clouds[L * dc * dr + i] !== 0) last = Math.floor(i / dc)
+    s.cloudRows[L] = last + 1
+  }
   // The near layer's lowest cloud dot per column: where a bolt leaves the cloud.
   const near = 2 * dc * dr
   for (let x = 0; x < dc; x++) {
@@ -291,13 +452,23 @@ function buildScene(s: State, dc: number, dr: number, rng: { next(): number }): 
     for (let y = 0; y < dr; y++) if (s.clouds[near + y * dc + x] !== 0) b = y
     s.nearBottom[x] = Math.min(dr - 2, b + 1)
   }
-  // Rolling hills: two slow waves and a little roughness, about the lowest eighth.
-  const a1 = rng.next() * 6
-  const a2 = rng.next() * 6
-  for (let x = 0; x < dc; x++) {
-    const h = dr * (0.07 + 0.035 * Math.sin(x / dc * 5.2 + a1) + 0.02 * Math.sin(x / dc * 13 + a2)) + (rng.next() < 0.15 ? 1 : 0)
-    s.ground[x] = Math.max(1, Math.min(dr - 1, Math.round(dr - 1 - h)))
+  // The water starts at the far waves' still line; bolts strike there, rain ends there.
+  for (let x = 0; x < dc; x++) s.ground[x] = Math.max(1, Math.min(dr - 1, Math.round(dr * HORIZON)))
+  // Swell rows, closer together near the horizon, each a dark trough under a crest (the Storm Theme's sea, scene stormSea).
+  const hY = s.ground[0]!
+  const u = Math.max(0.5, dr / 120)
+  const nRows = Math.min(64, Math.max(3, Math.round((dr - hY) / (5 * u))))
+  for (let k = 1; k <= nRows; k++) {
+    const p = k / (nRows + 0.5)
+    s.wy[k - 1] = hY + (dr - hY) * Math.pow(p, 1.55)
+    s.wamp[k - 1] = 0.6 + p * 3.2 * u
+    s.wf[k - 1] = (0.09 + rng.next() * 0.05) / (0.6 + p * 1.6) / u
+    s.wph[k - 1] = rng.next() * Math.PI * 2
+    s.wv[k - 1] = 0.5 + rng.next() * 0.5
+    s.wcap[k - 1] = 0.72 - p * 0.2
   }
+  s.wn = nRows
+  s.sOn.fill(0)
   for (let i = 0; i < MAX_RAIN; i++) {
     s.rx[i] = rng.next() * dc
     s.ry[i] = rng.next() * dr
@@ -307,7 +478,7 @@ function buildScene(s: State, dc: number, dr: number, rng: { next(): number }): 
 export default defineViz<State>({
   id: 'lightning',
   label: 'lightning',
-  description: 'A pixel thunderstorm: billowing clouds, rain and hills; bolts strike on the beat and light the sky round them.',
+  description: 'A pixel thunderstorm at sea: billowing clouds, rain, rolling waves; bolts strike on the beat, spray leaps with the rhythm.',
   needs: 'mono',
   order: 90,
   init: () => ({
@@ -316,13 +487,33 @@ export default defineViz<State>({
     dr: 0,
     clouds: new Uint8Array(0),
     nearBottom: new Int16Array(0),
+    cloudRows: new Int16Array(3),
     drift: new Float32Array(3),
     ground: new Int16Array(0),
+    seaT: 0,
+    wy: new Float32Array(64),
+    wamp: new Float32Array(64),
+    wf: new Float32Array(64),
+    wph: new Float32Array(64),
+    wv: new Float32Array(64),
+    wcap: new Float32Array(64),
+    wn: 0,
+    seaEnergy: 0,
+    sFloor: new Float32Array(MAX_SPRAY),
+    sx: new Float32Array(MAX_SPRAY),
+    sy: new Float32Array(MAX_SPRAY),
+    svx: new Float32Array(MAX_SPRAY),
+    svy: new Float32Array(MAX_SPRAY),
+    sOn: new Uint8Array(MAX_SPRAY),
     buf: new Uint8Array(0),
-    colours: [],
-    order: new Int32Array(0),
-    starts: new Int32Array(COLOURS + 1),
+    colours: new Uint32Array(COLOURS),
+    img: new CellImage(),
     farLit: new Uint8Array(0),
+    edge: new Int16Array(0),
+    cloudCache: new Uint8Array(0),
+    cloudKey: -1,
+    gaps: null,
+    gapsKey: '',
     rx: new Float32Array(MAX_RAIN),
     ry: new Float32Array(MAX_RAIN),
     px: new Int16Array(SLOTS * MAX_PTS),
@@ -362,28 +553,32 @@ export default defineViz<State>({
       ctx.rng.seed(23)
       buildScene(s, dotCols, dotRows, ctx.rng)
       const r = frame.pal.rgb
-      const c: string[] = []
-      c[C_FAR_D] = rgbCss(mixRgb(r.bg, r.muted, 0.14))
-      c[C_FAR_L] = rgbCss(mixRgb(r.bg, r.muted, 0.26))
-      c[C_FAR_LIT] = rgbCss(mixRgb(r.bg, r.fg, 0.4))
-      c[C_MID_D] = rgbCss(mixRgb(r.bg, r.muted, 0.24))
-      c[C_MID_M] = rgbCss(mixRgb(r.bg, r.muted, 0.4))
-      c[C_MID_L] = rgbCss(mixRgb(r.bg, r.muted, 0.52))
-      c[C_NEAR_D] = rgbCss(mixRgb(r.bg, r.muted, 0.32))
-      c[C_NEAR_M] = rgbCss(mixRgb(r.bg, r.muted, 0.55))
-      c[C_NEAR_L] = rgbCss(mixRgb(r.bg, r.muted, 0.78))
-      c[C_LIT] = rgbCss(mixRgb(r.muted, r.fg, 0.7))
-      c[C_LIT_CORE] = frame.pal.fg
-      c[C_RAIN] = rgbCss(mixRgb(r.bg, r.muted, 0.5))
-      c[C_GROUND] = rgbCss(mixRgb(r.bg, [0, 0, 0], 0.35))
-      c[C_RIDGE] = rgbCss(mixRgb(r.bg, r.muted, 0.3))
-      c[C_RIDGE_LIT] = frame.pal.accent2
-      c[C_FBOLT] = rgbCss(mixRgb(r.muted, r.fg, 0.3))
-      c[C_FBOLT_DIM] = rgbCss(mixRgb(r.bg, r.muted, 0.55))
-      c[C_SPARK] = frame.pal.accent2
-      c[C_SPARK_DIM] = frame.pal.muted
-      c[C_TRUNK] = frame.pal.fg
-      c[C_TRUNK_DIM] = frame.pal.accent
+      const c = new Uint32Array(COLOURS)
+      const set = (i: number, rgb: Rgb) => (c[i] = packAbgr(rgb))
+      set(C_FAR_D, mixRgb(r.bg, r.muted, 0.14))
+      set(C_FAR_L, mixRgb(r.bg, r.muted, 0.26))
+      set(C_FAR_LIT, mixRgb(r.bg, r.fg, 0.4))
+      set(C_MID_D, mixRgb(r.bg, r.muted, 0.24))
+      set(C_MID_M, mixRgb(r.bg, r.muted, 0.4))
+      set(C_MID_L, mixRgb(r.bg, r.muted, 0.52))
+      set(C_NEAR_D, mixRgb(r.bg, r.muted, 0.32))
+      set(C_NEAR_M, mixRgb(r.bg, r.muted, 0.55))
+      set(C_NEAR_L, mixRgb(r.bg, r.muted, 0.78))
+      set(C_LIT, mixRgb(r.muted, r.fg, 0.7))
+      set(C_LIT_CORE, r.fg)
+      set(C_RAIN, mixRgb(r.bg, r.muted, 0.5))
+      set(C_SEA_FAR, mixRgb(r.bg, r.accent2, 0.12))
+      set(C_SEA_MID, mixRgb(r.bg, r.accent2, 0.2))
+      set(C_SEA_NEAR, mixRgb(r.bg, r.accent2, 0.3))
+      set(C_FBOLT, mixRgb(r.muted, r.fg, 0.3))
+      set(C_FBOLT_DIM, mixRgb(r.bg, r.muted, 0.55))
+      set(C_SPARK, r.accent2)
+      set(C_SPARK_DIM, r.muted)
+      set(C_TRUNK, r.fg)
+      set(C_TRUNK_DIM, r.accent)
+      set(C_FOAM, mixRgb(r.muted, r.fg, 0.4))
+      set(C_FOAM_LIT, r.accent2)
+      set(C_SEA_TOP, mixRgb(r.bg, r.accent2, 0.45))
       s.colours = c
       s.age.fill(-1)
     }
@@ -477,7 +672,7 @@ export default defineViz<State>({
     }
     const reach = litCol >= 0 ? dc * (0.1 + litTone * 0.16) : -1
     // The light spreads round the point where the bolt leaves the cloud (dots are square, so the distance is plain).
-    const litY = litCol >= 0 ? s.nearBottom[(litCol + Math.floor(s.drift[2])) % dc]! : 0
+    const litY = litCol >= 0 ? s.nearBottom[(litCol - Math.floor(s.drift[2]) + dc) % dc]! : 0
 
     // Columns a lit far bolt glows in (marked once, not checked per dot).
     s.farLit.fill(0)
@@ -487,41 +682,70 @@ export default defineViz<State>({
       for (let x = Math.max(0, s.col[i] - w); x <= Math.min(dc - 1, s.col[i] + w); x++) s.farLit[x] = 1
     }
 
-    // Clouds, far to near, each drifting at its own speed (faster with the music).
+    // Clouds, far to near, each drifting at its own speed (faster with the music). They move a dot at a time, a few times a
+    // second: unless a layer moved a whole dot or a strike lights them, last frame's clouds are copied in one block.
+    let farLitAny = 0
+    for (let x = 0; x < dc; x++) farLitAny |= s.farLit[x]!
+    let offKey = 0
     for (let L = 0; L < 3; L++) {
       s.drift[L] = (s.drift[L] + dt * LAYER_SPEED[L] * (0.4 + frame.energy)) % dc
+      offKey = offKey * 4096 + Math.floor(s.drift[L])
+    }
+    const cloudEnd = Math.max(s.cloudRows[0]!, s.cloudRows[1]!, s.cloudRows[2]!) * dc
+    const reuse = reach <= 0 && farLitAny === 0 && s.cloudKey === offKey && s.cloudCache.length === cloudEnd
+    if (reuse) buf.set(s.cloudCache)
+    for (let L = 0; L < 3 && !reuse; L++) {
       const off = Math.floor(s.drift[L])
       const tones = LAYER_TONES[L]
       const layer = L * dc * dr
-      for (let y = 0; y < dr; y++) {
+      // Squared distances: no square root per dot.
+      const r2 = reach > 0 ? reach * reach : -1
+      const far2 = r2 * 1.44
+      const mid2 = r2 * 0.36
+      const core2 = r2 * 0.09
+      for (let y = 0; y < s.cloudRows[L]; y++) {
         const row = y * dc
-        for (let x = 0; x < dc; x++) {
-          const t = s.clouds[layer + row + ((x + off) % dc)]
+        const src = layer + row
+        const dy2 = (y - litY) * (y - litY)
+        // Left to right: the picture at column x is the cloud from `off` columns to its left (wrapped without a division).
+        let sx = off === 0 ? 0 : dc - off
+        for (let x = 0; x < dc; x++, sx++) {
+          if (sx >= dc) sx -= dc
+          const t = s.clouds[src + sx]
           if (t === 0) continue
           let c: number = tones[t - 1]
-          const d = reach > 0 ? Math.sqrt((x - litCol) * (x - litCol) + (y - litY) * (y - litY)) : Infinity
+          const d2 = r2 > 0 ? (x - litCol) * (x - litCol) + dy2 : Infinity
           if (L === 0) {
             // The distant layer: a far bolt glows round its column; a near strike lights it faintly.
-            if (s.farLit[x] === 1 || d < reach * 1.2) c = t === 3 ? C_FAR_LIT : C_FAR_L
-          } else if (d < reach) {
-            if (d < reach * 0.3 && t >= 2) c = C_LIT_CORE
-            else if (d < reach * 0.6 && t >= 2) c = C_LIT
+            if (s.farLit[x] === 1 || d2 < far2) c = t === 3 ? C_FAR_LIT : C_FAR_L
+          } else if (d2 < r2) {
+            if (d2 < core2 && t >= 2) c = C_LIT_CORE
+            else if (d2 < mid2 && t >= 2) c = C_LIT
             else c = t === 1 ? (L === 1 ? C_MID_L : C_NEAR_M) : C_LIT
           }
           buf[row + x] = c
         }
       }
     }
+    if (!reuse) {
+      // Keep this frame's clouds for the next ones, unless they were lit (that changes every frame of a strike).
+      if (s.cloudCache.length !== cloudEnd) s.cloudCache = new Uint8Array(cloudEnd)
+      const cache = s.cloudCache
+      for (let j = 0; j < cloudEnd; j++) cache[j] = buf[j]!
+      s.cloudKey = reach <= 0 && farLitAny === 0 ? offKey : -1
+    }
 
-    // Rain: slanted streaks of two dots, from the clouds to the hills, heavier with the music.
+    // Rain: slanted streaks, heavier with the music, each falling into the sea at its own depth (near or far) and splashing
+    // there (the splash is drawn over the sea, further down).
     const drops = Math.min(MAX_RAIN, Math.round((dc * dr) / 150))
     const fall = dt * (34 + frame.energy * 30)
     const shown = sound ? drops : drops >> 2
+    const seaTop = s.ground[0]!
     for (let i = 0; i < drops; i++) {
       s.ry[i] += fall
       s.rx[i] += fall * 0.3
-      if (s.ry[i] >= dr) {
-        s.ry[i] -= dr
+      if (s.ry[i] >= landRow(i, seaTop, dr) + 3) {
+        s.ry[i] = -ctx.rng.next() * dr * 0.3
         s.rx[i] = ctx.rng.next() * dc
       }
       if (i >= shown) continue
@@ -544,12 +768,27 @@ export default defineViz<State>({
       for (let k = 0; k < s.n[i]; k++) buf[s.py[base + k] * dc + s.px[base + k]] = c
     }
 
-    // The hills: a dark mass with a ridge line, lit near the strike.
-    for (let x = 0; x < dc; x++) {
-      const top = s.ground[x]!
-      const lit = reach > 0 && Math.abs(x - litCol) < reach * 0.8
-      buf[top * dc + x] = lit ? C_RIDGE_LIT : C_RIDGE
-      for (let y = top + 1; y < dr; y++) buf[y * dc + x] = C_GROUND
+    // The sea (behind the near bolts, which strike its horizon), its swell lifted by the bass.
+    s.seaT += dt
+    const beatNow = sound && (gridBeat || (!locked && frame.beat && s.bassAvg > MUSIC_BASS))
+    // How rough the sea is: the loudness smoothed over about 3 s, so it eases up and down and never jumps with a beat.
+    s.seaEnergy += (frame.energy - s.seaEnergy) * Math.min(1, dt / 3)
+    const swell = Math.min(1.6, 0.35 + s.seaEnergy * 1.8)
+    seaRows(s, dc, dr, swell, litCol, reach, Math.floor(frame.now / 70))
+    // Rain splashing into the sea: a drop that reached its row shows a small splash there for a moment.
+    for (let i = 0; i < shown; i++) {
+      const land = landRow(i, seaTop, dr)
+      if (s.ry[i] < land) continue
+      const x = Math.floor(s.rx[i]) % dc
+      if (x < 1 || x >= dc - 1) continue
+      const j = land * dc + x
+      buf[j] = C_SEA_TOP
+      // Near the viewer the splash is wider: a crown of three dots.
+      if (land > seaTop + (dr - seaTop) * 0.5 && s.ry[i] < land + 1.5) {
+        buf[j - 1] = C_SEA_TOP
+        buf[j + 1] = C_SEA_TOP
+        if (land > 0) buf[j - dc] = C_FOAM
+      }
     }
 
     // Near bolts, in front: sparks and branches, then the trunk; dimmer once the strike fades.
@@ -564,26 +803,54 @@ export default defineViz<State>({
       }
     }
 
-    // Draw: one path and one fill per colour, the dots grouped by colour with a counting sort (two passes, not one per colour).
-    const n = dc * dr
-    const starts = s.starts
-    const order = s.order
-    starts.fill(0)
-    for (let j = 0; j < n; j++) starts[buf[j] + 1]++
-    for (let c = 1; c <= COLOURS; c++) starts[c] += starts[c - 1]
-    for (let j = 0; j < n; j++) order[starts[buf[j]]++] = j
-    // `starts[c]` now ends colour c; colour c began where colour c - 1 ended.
-    for (let c = 1; c < COLOURS; c++) {
-      const from = starts[c - 1]
-      const to = starts[c]
-      if (to <= from) continue
-      g.fillStyle = s.colours[c]!
-      g.beginPath()
-      for (let k = from; k < to; k++) {
-        const j = order[k]
-        dot(g, ox, oy, dw, dh, gap, j % dc, (j / dc) | 0)
+    // Spray: on every grid beat drops leap from the water and fall back; a near bolt throws some where it hits.
+    if (beatNow) spray(s, ctx.rng, -1, 6 + Math.round(frame.energy * 16), dc, dr)
+    if (strikeNow) spray(s, ctx.rng, Math.round(s.col[(s.next + NEAR - 1) % NEAR]!), 10, dc, dr)
+    for (let i = 0; i < MAX_SPRAY; i++) {
+      if (!s.sOn[i]) continue
+      s.svy[i] += 70 * dt // gravity, dots per second squared
+      s.sx[i] += s.svx[i] * dt
+      s.sy[i] += s.svy[i] * dt
+      const x = Math.round(s.sx[i])
+      const y = Math.round(s.sy[i])
+      if (x < 0 || x >= dc || y >= dr || (s.svy[i] > 0 && s.sy[i] >= s.sFloor[i]!)) {
+        s.sOn[i] = 0
+        continue
       }
-      g.fill()
+      if (y >= 0) buf[y * dc + x] = C_FOAM
+    }
+
+    // Draw: the colour indices become one image (a pixel per dot, the background see-through), scaled onto the grid in one
+    // call; then the gap between dots is cut out, one clear per column and per row, so it still reads as a dot grid.
+    const px = s.img.px32
+    const table = s.colours
+    const n = dc * dr
+    for (let j = 0; j < n; j++) px[j] = table[buf[j]]
+    s.img.blit(g, ox, oy, dc * dw, dr * dh)
+    if (gap > 0) {
+      // The gaps between dots, cut out in one draw: a mask made once per size (one clear per line would be hundreds of calls).
+      const W = Math.ceil(dc * dw)
+      const H = Math.ceil(dr * dh)
+      const key = `${dc}x${dr}:${dw}:${dh}:${gap}`
+      if (s.gapsKey !== key) {
+        s.gapsKey = key
+        const m = s.gaps ?? document.createElement('canvas')
+        m.width = Math.max(1, W)
+        m.height = Math.max(1, H)
+        const mg = m.getContext('2d')
+        if (mg) {
+          mg.clearRect(0, 0, W, H)
+          mg.fillStyle = '#000'
+          for (let x = 1; x <= dc; x++) mg.fillRect(Math.round(x * dw) - gap, 0, gap, H)
+          for (let y = 1; y <= dr; y++) mg.fillRect(0, Math.round(y * dh) - gap, W, gap)
+        }
+        s.gaps = m
+      }
+      if (s.gaps) {
+        g.globalCompositeOperation = 'destination-out'
+        g.drawImage(s.gaps, ox, oy)
+        g.globalCompositeOperation = 'source-over'
+      }
     }
   },
 })

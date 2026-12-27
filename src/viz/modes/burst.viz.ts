@@ -5,16 +5,19 @@
 // from hot to cool on the Theme ramp as it ages: error, warn, accent2, then dim accent2. Between beats a faint idle sparkle
 // keeps a few cool particles drifting.
 //
-// Cost: the pool and one Float32Array trail buffer, one value per cell (blocks of 2 x 2 or more on very large canvases, and
-// whenever `lite` is set, which also thins the bursts). prefers-reduced-motion keeps the bursts but makes them smaller, slower,
-// without trails and without the idle sparkle.
-import { cssLut, mixRgb, type Rgb } from '../color'
-import { ParticlePool, beatStrength, bucketCells, fillBuckets, reducedMotionQuery, stampCell, warpBlock } from '../classic'
+// Cost: the pool and one Float32Array trail buffer at 3 x 6 samples per cell (user, 2026-12-27: whole-cell sparks were "too
+// pixel, the eyes ache"; 2 x 4 on very large canvases and when `lite` is set, which also thins the bursts), coloured into one
+// small image drawn over the grid. prefers-reduced-motion keeps the bursts but makes them smaller, slower, without trails and
+// without the idle sparkle.
+import { gradientLut, mixRgb, type Rgb } from '../color'
+import { ParticlePool, beatStrength, rampBucket, reducedMotionQuery } from '../classic'
+import { CellImage } from '../draw-kit'
 import { defineViz } from './types'
 
 /** Pool size: about two or three full bursts at once. */
 const POOL = 400
-const MAX_CELLS = 14_000
+/** Most trail samples: past this the samples per cell drop from 3 x 6 to 2 x 4. */
+const MAX_SAMPLES = 140_000
 const LEVELS = 12
 const FLOOR = 0.07
 const BASS_BANDS = 28
@@ -34,20 +37,34 @@ interface State {
   lite: boolean
   cols: number
   rows: number
-  block: number
+  /** Trail samples per cell, across and down, and the trail buffer's size. */
+  sx: number
+  sy: number
   bc: number
   br: number
   pool: ParticlePool
   trail: Float32Array
-  bucket: Uint8Array
-  start: Uint32Array
-  fill: Uint32Array
-  order: Uint32Array
-  css: string[]
+  img: CellImage
+  /** Colours by ramp step; step 0 is see-through. */
+  lut: Uint32Array
   bassAvg: number
   sparkAcc: number
   beats: number
   reduced: MediaQueryList | null
+}
+
+/** A soft spark at (x, y) in samples: the level at its centre, a little less on its four sides. Off-buffer parts are skipped. */
+function spark(buf: Float32Array, bc: number, br: number, x: number, y: number, level: number): void {
+  const u = Math.round(x)
+  const v = Math.round(y)
+  if (u < 1 || v < 1 || u >= bc - 1 || v >= br - 1) return
+  const i = v * bc + u
+  if (buf[i] < level) buf[i] = level
+  const side = level * 0.6
+  if (buf[i - 1] < side) buf[i - 1] = side
+  if (buf[i + 1] < side) buf[i + 1] = side
+  if (buf[i - bc] < side) buf[i - bc] = side
+  if (buf[i + bc] < side) buf[i + bc] = side
 }
 
 export default defineViz<State>({
@@ -61,16 +78,14 @@ export default defineViz<State>({
     lite: false,
     cols: 0,
     rows: 0,
-    block: 1,
+    sx: 3,
+    sy: 6,
     bc: 0,
     br: 0,
     pool: new ParticlePool(POOL),
     trail: new Float32Array(0),
-    bucket: new Uint8Array(0),
-    start: new Uint32Array(LEVELS + 1),
-    fill: new Uint32Array(LEVELS),
-    order: new Uint32Array(0),
-    css: [],
+    img: new CellImage(),
+    lut: new Uint32Array(LEVELS),
     bassAvg: 0,
     sparkAcc: 0,
     beats: 0,
@@ -84,28 +99,31 @@ export default defineViz<State>({
     const dt = frame.dt
 
     if (s.gen !== ctx.gen || s.cols !== cols || s.rows !== rows || s.lite !== lite) {
-      const block = Math.max(lite ? 2 : 1, warpBlock(cols, rows, MAX_CELLS))
+      const fine = !lite && cols * 3 * rows * 6 <= MAX_SAMPLES
+      const sx = fine ? 3 : 2
+      const sy = fine ? 6 : 4
       s.gen = ctx.gen
       s.lite = lite
-      const bc = Math.ceil(cols / block)
-      const br = Math.ceil(rows / block)
+      const bc = cols * sx
+      const br = rows * sy
       if (bc !== s.bc || br !== s.br || cols !== s.cols || rows !== s.rows) {
         s.trail = new Float32Array(bc * br)
-        s.bucket = new Uint8Array(bc * br)
-        s.order = new Uint32Array(bc * br)
+        s.img.ensure(bc, br)
         s.pool.clear() // positions are in canvas units: keep them only for the size they were made for
       }
       s.cols = cols
       s.rows = rows
-      s.block = block
+      s.sx = sx
+      s.sy = sy
       s.bc = bc
       s.br = br
       const r = pal.rgb
       const stops: Rgb[] = [mixRgb(r.bg, r.accent2, 0.3), r.accent2, r.warn, r.error]
-      s.css = cssLut(stops, LEVELS)
+      s.lut = gradientLut(stops, LEVELS)
+      s.lut[0] = 0 // the background stays see-through
     }
 
-    const { bc, br, block, pool } = s
+    const { bc, br, pool } = s
     const aspect = ch / cw
     const reduced = s.reduced !== null && s.reduced.matches
     // The world is measured in cell widths: `cols` wide, `rows * aspect` tall, y down.
@@ -159,8 +177,8 @@ export default defineViz<State>({
     const cells = bc * br
     for (let i = 0; i < cells; i++) trail[i] *= k
     pool.step(dt, GRAVITY * worldH, DRAG)
-    const bx = 1 / block // world x to buffer column
-    const by = 1 / (block * aspect) // world y to buffer row
+    const bx = s.sx // world x (cell widths) to buffer column
+    const by = s.sy / aspect // world y to buffer row
     for (let i = 0; i < pool.cap; i++) {
       const life = pool.life[i]
       if (life <= 0) continue
@@ -170,14 +188,17 @@ export default defineViz<State>({
       const y = pool.y[i]
       const dx = pool.vx[i] * dt
       const dy = pool.vy[i] * dt
-      const steps = reduced ? 1 : Math.min(6, Math.max(1, Math.ceil(Math.max(Math.abs(dx) * bx, Math.abs(dy) * by))))
+      const steps = reduced ? 1 : Math.min(12, Math.max(1, Math.ceil(Math.max(Math.abs(dx) * bx, Math.abs(dy) * by))))
       for (let q = 0; q < steps; q++) {
         const f = steps === 1 ? 0 : q / steps
-        stampCell(trail, bc, br, (x - dx * f) * bx - 0.5, (y - dy * f) * by - 0.5, level)
+        spark(trail, bc, br, (x - dx * f) * bx - 0.5, (y - dy * f) * by - 0.5, level)
       }
     }
 
-    bucketCells(trail, cells, LEVELS, FLOOR, false, s.bucket, s.start, s.fill, s.order)
-    fillBuckets(g, ox, oy, cw, ch, cols, rows, block, bc, LEVELS, s.start, s.order, s.css)
+    // Colour the trail into the image (step 0 see-through) and draw it over the grid, without smoothing.
+    const px = s.img.px32
+    const lut = s.lut
+    for (let i = 0; i < cells; i++) px[i] = lut[rampBucket(trail[i], LEVELS, FLOOR)]
+    s.img.blit(g, ox, oy, cols * cw, rows * ch)
   },
 })

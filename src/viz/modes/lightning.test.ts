@@ -1,6 +1,6 @@
 // Lightning keeps the song's time: it finds the tempo in the bass onsets and strikes on that grid; talk gets a rare strike only
 // (user, 2026-12-27: news set it off non-stop, and on real music the strikes looked random).
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import recordings from './__fixtures__/lightning-real.json'
 import { layoutGrid } from '../cells'
 import { Rng } from '../draw-kit'
@@ -10,8 +10,14 @@ import type { VizCtx, VizFrame } from './types'
 const RGB = { bg: [10, 10, 20], fg: [230, 230, 240], muted: [120, 130, 140], accent: [240, 180, 60], accent2: [130, 200, 190], warn: [230, 200, 100], error: [240, 80, 80], border: [60, 60, 70] }
 const PAL = { bg: '#0a0a14', fg: '#e6e6f0', muted: '#78828c', accent: '#f0b43c', accent2: '#82c8be', warn: '#e6c864', error: '#f05050', border: '#3c3c46', rgb: RGB }
 
+// The scene is drawn through a small offscreen image: give the test DOM's canvas a 2D context that makes image data.
+beforeAll(() => {
+  const g2 = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }), putImageData() {}, clearRect() {}, fillRect() {}, fillStyle: '' }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => g2) as never)
+})
+
 function makeCtx() {
-  const g = { rect() {}, beginPath() {}, fill() {}, fillStyle: '' } as unknown as CanvasRenderingContext2D
+  const g = { rect() {}, beginPath() {}, fill() {}, clearRect() {}, drawImage() {}, fillStyle: '', imageSmoothingEnabled: false } as unknown as CanvasRenderingContext2D
   const ctx = { g, W: 640, H: 360, px: 1, grid: layoutGrid(640, 360, 8, 16), gap: 1, font: '16px monospace', gen: 1, mini: false, lite: false, rng: new Rng(), state: undefined } as unknown as VizCtx<any>
   ctx.state = def.init!(ctx)
   return ctx

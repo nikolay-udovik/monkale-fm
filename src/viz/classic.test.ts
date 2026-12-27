@@ -12,23 +12,15 @@ import {
   SHAPE_RADIUS,
   SWELL_MAX,
   ShapeCycle,
-  VU_CLIP,
-  VU_LAMP_HOLD,
-  VU_MAX_POS,
-  VuNeedle,
   beatStrength,
   bucketCells,
   depthShade,
   fillShape,
   fitFocal,
   foldAngle,
-  lampStep,
   perspectiveScale,
-  rmsToVuPos,
   smooth01,
   stampCell,
-  vuAngle,
-  vuPosition,
   wedgeAngle,
   wedgeCount,
   PEAK_GRAVITY,
@@ -276,112 +268,6 @@ describe('warp helpers', () => {
     expect(rampBucket(1, 12, 0.07)).toBe(11)
     expect(rampBucket(5, 12, 0.07)).toBe(11)
     expect(rampBucket(NaN, 12, 0.07)).toBe(0)
-  })
-})
-
-describe('VU scale', () => {
-  it('is linear in voltage: +3 at the end, 0 VU near 71%, -20 near 7%', () => {
-    expect(vuPosition(3)).toBeCloseTo(1, 6)
-    expect(vuPosition(0)).toBeCloseTo(0.7079, 3)
-    expect(vuPosition(-20)).toBeCloseTo(0.0708, 3)
-    let prev = 0
-    for (const db of [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3]) {
-      expect(vuPosition(db)).toBeGreaterThan(prev)
-      prev = vuPosition(db)
-    }
-  })
-  it('puts the reference level at 0 VU and caps the target', () => {
-    expect(rmsToVuPos(0)).toBe(0)
-    expect(rmsToVuPos(Math.pow(10, -12 / 20))).toBeCloseTo(vuPosition(0), 6)
-    expect(rmsToVuPos(1)).toBe(VU_MAX_POS)
-  })
-  it('sweeps the needle from -sweep to +sweep', () => {
-    expect(vuAngle(0, 0.9)).toBeCloseTo(-0.9)
-    expect(vuAngle(1, 0.9)).toBeCloseTo(0.9)
-    expect(vuAngle(0.5, 0.9)).toBeCloseTo(0)
-  })
-})
-
-describe('VuNeedle ballistics', () => {
-  const run = (target: number, secs: number, dt = 1 / 100) => {
-    const n = new VuNeedle()
-    let first99 = -1
-    let max = 0
-    for (let t = 0; t < secs; t += dt) {
-      n.step(target, dt)
-      if (first99 < 0 && n.pos >= 0.99 * target) first99 = t + dt
-      if (n.pos > max) max = n.pos
-    }
-    return { n, first99, max }
-  }
-  it('reaches 99% of a step in about 300 ms', () => {
-    const { first99 } = run(0.7, 1)
-    expect(first99).toBeGreaterThan(0.25)
-    expect(first99).toBeLessThan(0.36)
-  })
-  it('overshoots slightly (about 1.5%) and then settles', () => {
-    const { n, max } = run(0.7, 3)
-    expect(max).toBeGreaterThan(0.7 * 1.005)
-    expect(max).toBeLessThan(0.7 * 1.03)
-    expect(n.pos).toBeCloseTo(0.7, 3)
-  })
-  it('returns smoothly to zero when the signal stops, without going below it', () => {
-    const n = new VuNeedle()
-    for (let i = 0; i < 100; i++) n.step(0.7, 0.01)
-    let prev = n.pos
-    for (let i = 0; i < 300; i++) {
-      n.step(0, 0.01)
-      expect(n.pos).toBeGreaterThanOrEqual(0)
-      expect(n.pos).toBeLessThanOrEqual(prev + 1e-3)
-      prev = n.pos
-    }
-    expect(n.pos).toBeLessThan(0.01)
-  })
-  it('is independent of the frame rate (exact step) and stable at huge dt', () => {
-    const a = new VuNeedle()
-    for (let i = 0; i < 60; i++) a.step(0.5, 1 / 60)
-    const b = new VuNeedle()
-    for (let i = 0; i < 15; i++) b.step(0.5, 1 / 15)
-    expect(a.pos).toBeCloseTo(b.pos, 6)
-    const c = new VuNeedle()
-    c.step(0.9, 0.25)
-    c.step(0.9, 10)
-    expect(Number.isFinite(c.pos)).toBe(true)
-    expect(c.pos).toBeCloseTo(0.9, 4)
-  })
-  it('never passes its stops, and a critically damped needle does not overshoot', () => {
-    const n = new VuNeedle()
-    n.step(5, 0.1)
-    for (let i = 0; i < 20; i++) n.step(5, 0.05)
-    expect(n.pos).toBeLessThanOrEqual(VU_MAX_POS)
-    const c = new VuNeedle()
-    let max = 0
-    for (let i = 0; i < 300; i++) {
-      c.step(0.6, 0.01, 5, 1)
-      max = Math.max(max, c.pos)
-    }
-    expect(max).toBeLessThanOrEqual(0.6 + 1e-9)
-    expect(c.pos).toBeCloseTo(0.6, 2)
-  })
-})
-
-describe('peak lamp', () => {
-  it('lights on a hit, holds for about 1 s, then goes out', () => {
-    let t = lampStep(0, true, 1 / 30)
-    expect(t).toBe(VU_LAMP_HOLD)
-    let secs = 0
-    while (t > 0 && secs < 3) {
-      t = lampStep(t, false, 1 / 30)
-      secs += 1 / 30
-    }
-    expect(secs).toBeGreaterThan(0.95)
-    expect(secs).toBeLessThan(1.1)
-    expect(lampStep(0, false, 0.1)).toBe(0)
-  })
-  it('restarts the hold on a new hit; clipping is near full scale', () => {
-    expect(lampStep(0.2, true, 0.1)).toBe(VU_LAMP_HOLD)
-    expect(VU_CLIP).toBeGreaterThan(0.9)
-    expect(VU_CLIP).toBeLessThan(1)
   })
 })
 

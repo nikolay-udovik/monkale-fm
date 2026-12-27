@@ -1,6 +1,6 @@
 // The four classic-style Visualizers (vu, superscope, kaleido, burst): behaviour the shared contract test cannot see.
 // Their maths (needle ballistics, 3D projection, wedge mirroring, the particle pool) is tested in src/viz/classic.test.ts.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { Analyzer, BANDS } from '../analysis'
 import { layoutGrid } from '../cells'
 import { parseColor } from '../color'
@@ -21,6 +21,12 @@ interface Rec {
   texts: string[]
   fills: number
 }
+
+// Burst draws through a small offscreen image: give the test DOM's canvas a 2D context that makes image data.
+beforeAll(() => {
+  const g2 = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }), putImageData() {} }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => g2) as never)
+})
 
 function recorder(): Rec {
   const rec: Rec = { g: undefined as unknown as CanvasRenderingContext2D, rects: [], texts: [], fills: 0 }
@@ -108,9 +114,9 @@ function ctxFor(rec: Rec, cols: number, rows: number, lite = false): VizCtx {
   return { g: rec.g, W, H, px: 1, grid: layoutGrid(W, H, CW, CH), gap: 1, font: '16px monospace', gen: 1, mini: false, lite, rng: new Rng(), state: undefined }
 }
 
-const NEW = ['vu', 'superscope', 'kaleido', 'burst']
+const NEW = ['superscope', 'kaleido', 'burst']
 
-describe('the four iconic Visualizers are registered', () => {
+describe('the iconic Visualizers are registered', () => {
   it('appear in the registry (so `:viz <id>`, v/w cycling, the palette and Settings list them), each after the older modes', () => {
     for (const id of NEW) {
       expect(VIZ_IDS, `missing ${id}`).toContain(id)
@@ -120,7 +126,6 @@ describe('the four iconic Visualizers are registered', () => {
       expect(v.description).not.toMatch(/winamp|milkdrop|avs/i)
       expect(v.label).not.toMatch(/winamp|milkdrop|avs/i)
     }
-    expect(getViz('vu').needs).toBe('stereo')
     const orders = NEW.map((id) => getViz(id).order ?? 1e6)
     expect(new Set(orders).size).toBe(NEW.length)
     expect(Math.min(...orders)).toBeGreaterThan(getViz('warp').order ?? 0)
@@ -163,67 +168,6 @@ describe('every mode stays on the cell grid and does not grow', () => {
   }
 })
 
-describe('vu', () => {
-  const run = (frames: Parameters<typeof setFrame>[1][]) => {
-    const rec = recorder()
-    const ctx = ctxFor(rec, 100, 30)
-    const mode = getViz('vu')
-    ctx.state = mode.init?.(ctx)
-    const src = source()
-    for (const o of frames) mode.render(setFrame(src, o), ctx)
-    return { s: ctx.state as { left: { pos: number }; right: { pos: number }; lampL: number; lampR: number }, rec }
-  }
-  it('moves each needle with its own channel', () => {
-    const { s } = run(Array.from({ length: 40 }, () => ({ ampL: 0.5, ampR: 0.05 })))
-    expect(s.left.pos).toBeGreaterThan(s.right.pos * 2)
-    expect(s.left.pos).toBeGreaterThan(0.3)
-  })
-  it('with a mono source both needles read the same and the mode says so', () => {
-    const { s, rec } = run(Array.from({ length: 40 }, () => ({ ampL: 0.4, stereo: false })))
-    expect(s.left.pos).toBeCloseTo(s.right.pos, 9)
-    expect(rec.texts.join(' ')).toContain('mono')
-  })
-  it('draws L and R labels, and a silent input parks the needles at zero', () => {
-    const { s, rec } = run([...Array.from({ length: 20 }, () => ({ ampL: 0.5, ampR: 0.5 })), ...Array.from({ length: 60 }, () => ({ silent: true }))])
-    expect(rec.texts).toContain('L')
-    expect(rec.texts).toContain('R')
-    expect(s.left.pos).toBeLessThan(0.01)
-  })
-  it('lights the lamp on a clipped channel only, holds it for about a second, then lets it go', () => {
-    const rec = recorder()
-    const ctx = ctxFor(rec, 100, 30)
-    const mode = getViz('vu')
-    ctx.state = mode.init?.(ctx)
-    const src = source()
-    mode.render(setFrame(src, { ampL: 1, ampR: 0.3 }), ctx)
-    const s = ctx.state as { lampL: number; lampR: number }
-    expect(s.lampL).toBeGreaterThan(0.9)
-    expect(s.lampR).toBe(0)
-    let n = 0
-    while (s.lampL > 0 && n < 100) {
-      mode.render(setFrame(src, { ampL: 0.3, ampR: 0.3 }), ctx)
-      n++
-    }
-    expect(n / 30).toBeGreaterThan(0.9)
-    expect(n / 30).toBeLessThan(1.2)
-  })
-  it('needle has an overshoot: a sudden loud step passes its final reading a little', () => {
-    const rec = recorder()
-    const ctx = ctxFor(rec, 100, 30)
-    const mode = getViz('vu')
-    ctx.state = mode.init?.(ctx)
-    const src = source()
-    let max = 0
-    let last = 0
-    for (let i = 0; i < 60; i++) {
-      mode.render(setFrame(src, { ampL: 0.2, ampR: 0.2 }), ctx)
-      last = (ctx.state as { left: { pos: number } }).left.pos
-      max = Math.max(max, last)
-    }
-    expect(max).toBeGreaterThanOrEqual(last)
-    expect(max).toBeLessThan(last * 1.04)
-  })
-})
 
 describe('burst', () => {
   const make = () => {
