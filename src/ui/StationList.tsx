@@ -272,9 +272,10 @@ export function StationList(props: {
           // plays it too.
           if (touch && i === cur && stations[i]?.uuid !== playingId) return playOrToggle(tab, stations, i)
           setCursor(tab, i)
-          // Discover (Settings → Appearance → Click plays a Station, on by default): one click or tap plays it too. The Station
-          // already playing is left playing.
-          if (tab === 'discover' && clickPlays(e) && stations[i]?.uuid !== playingId) play(i)
+          // Discover and the Library's Favorites and Recent (Settings → Appearance → Click plays a Station, on by default): one
+          // click or tap plays it too (user, 2026-12-27: "one tap works only in Discover"). The Station already playing is left
+          // playing.
+          if ((tab === 'discover' || tab === 'library') && clickPlays(e) && stations[i]?.uuid !== playingId) play(i)
         }}
         onRowDblClick={
           touch

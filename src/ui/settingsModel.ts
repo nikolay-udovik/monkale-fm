@@ -562,7 +562,7 @@ export function buildRows(): SettingsRow[] {
       activate: () => step(1),
     })
   }
-  rows.push(toggle('appearance', 'clickPlays', touchUi.value ? 'Tap plays a Station' : 'Click plays a Station', touchUi.value ? 'Discover: one tap plays it' : 'Discover: one click plays it'))
+  rows.push(toggle('appearance', 'clickPlays', touchUi.value ? 'Tap plays a Station' : 'Click plays a Station', touchUi.value ? 'one tap plays it, in Discover and Library' : 'one click plays it, in Discover and Library'))
   {
     const sizes = [250, 500, 1000, 2000] as const
     // The search on screen loads again at the new size.
