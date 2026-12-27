@@ -168,3 +168,34 @@ describe('a button clicked with the mouse gives its focus back', () => {
     }
   })
 })
+
+describe('shortcuts on a Russian or Hebrew layout (user, 2026-12-27)', () => {
+  it('a non-Latin character falls back to the physical key, read as on a US layout', async () => {
+    const { shortcutKey } = await import('./keymap')
+    expect(shortcutKey('о', 'KeyJ', false)).toBe('j') // Russian J key
+    expect(shortcutKey('О', 'KeyJ', true)).toBe('J')
+    expect(shortcutKey('ח', 'KeyJ', false)).toBe('j') // Hebrew J key
+    expect(shortcutKey('.', 'Slash', false)).toBe('.') // a Latin character is left as typed
+    expect(shortcutKey(',', 'Slash', true)).toBe(',')
+    expect(shortcutKey('ץ', 'Period', false)).toBe('.') // Hebrew final tsadi on the . key
+    expect(shortcutKey('№', 'Digit3', true)).toBe('#')
+    expect(shortcutKey('х', 'BracketLeft', false)).toBe('[')
+    expect(shortcutKey('Ж', 'Semicolon', true)).toBe(':')
+    expect(shortcutKey('Enter', 'Enter', false)).toBe('Enter') // named keys untouched
+    expect(shortcutKey('j', 'KeyJ', false)).toBe('j')
+  })
+  it('j moves the list on a Russian layout, through the real key handler', async () => {
+    const { initKeymap } = await import('./keymap')
+    const store = await import('../core/store')
+    const stop = initKeymap()
+    try {
+      store.activeTab.value = 'library'
+      store.favorites.value = [1, 2, 3].map((i) => ({ station: { uuid: `u${i}`, name: `S${i}`, url: 'https://x/s', tags: [] }, addedAt: i }))
+      store.cursors.value = {}
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'о', code: 'KeyJ', bubbles: true }))
+      expect(store.cursors.value['library']).toBe(1)
+    } finally {
+      stop()
+    }
+  })
+})

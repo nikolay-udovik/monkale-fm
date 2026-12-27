@@ -410,7 +410,8 @@ function completeStep(back: boolean): void {
 }
 
 function onPromptKey(e: KeyboardEvent): void {
-  const ev = evOf(e)
+  // The prompt takes typed text as typed (any layout); only the named keys and Ctrl-v matter here.
+  const ev: KeyEv = { key: e.key, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey }
   if ((ev.ctrl || ev.meta) && ev.key === 'v') return // let the paste event fire
   e.preventDefault()
   switch (ev.key) {
@@ -444,8 +445,37 @@ function onPromptKey(e: KeyboardEvent): void {
 
 // ---------- DOM wiring ----------
 
+/** US-layout characters of the punctuation keys, unshifted and shifted, by physical key (`KeyboardEvent.code`). */
+const CODE_CHARS: Readonly<Record<string, readonly [string, string]>> = {
+  Slash: ['/', '?'],
+  Semicolon: [';', ':'],
+  BracketLeft: ['[', '{'],
+  BracketRight: [']', '}'],
+  Comma: [',', '<'],
+  Period: ['.', '>'],
+  Quote: ["'", '"'],
+  Backquote: ['`', '~'],
+  Minus: ['-', '_'],
+  Equal: ['=', '+'],
+  Backslash: ['\\', '|'],
+}
+const SHIFTED_DIGITS = ')!@#$%^&*('
+
+/**
+ * The key a shortcut means. Usually `key`, the character typed; but a non-Latin layout (Russian, Hebrew) types "о" or "ח" on
+ * the J key, which no shortcut knows (user, 2026-12-27). Then the physical key is read as on a US layout: J is `j` (Shift: `J`),
+ * the `/` key is `/` (Shift: `?`). Latin characters and named keys (Enter, Escape, arrows) are left as they are. Pure.
+ */
+export function shortcutKey(key: string, code: string, shift: boolean): string {
+  if (key.length !== 1 || key.charCodeAt(0) < 128) return key
+  if (/^Key[A-Z]$/.test(code)) return shift ? code[3]! : code[3]!.toLowerCase()
+  if (/^Digit[0-9]$/.test(code)) return shift ? SHIFTED_DIGITS[Number(code[5])]! : code[5]!
+  const pair = CODE_CHARS[code]
+  return pair ? pair[shift ? 1 : 0] : key
+}
+
 function evOf(e: KeyboardEvent): KeyEv {
-  return { key: e.key, ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey }
+  return { key: shortcutKey(e.key, e.code ?? '', e.shiftKey), ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey }
 }
 
 const NON_TEXT_INPUT = new Set(['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'file', 'image', 'color'])
