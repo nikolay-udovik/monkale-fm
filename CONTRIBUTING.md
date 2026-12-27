@@ -78,7 +78,7 @@ export default defineViz<State>({
 - Colours come from `frame.pal`. Flat fills. No glow, `shadowBlur`, `filter`, blur or additive blending (docs/design.md). Peak caps are plain cells.
 - Allocate nothing per frame: no `new`, no array literals, no closures in `render`. Reuse typed arrays held in `state`. Use `ctx.rng` instead of `Math.random()`.
 - Keep per-canvas buffers in `state`. Two canvases can show your mode at the same time.
-- Stay cheap: the Station page runs at 30 fps and the budget is about 8% of one core (docs/design.md §3). When `ctx.lite` is true, draw less. Cap loops (see `rain.viz.ts` for a hard glyph cap).
+- Stay cheap: the Station page runs at 30 fps and the budget is about 8% of one core (docs/design.md §3). When `ctx.lite` is true, draw less. Cap loops (see `lightning.viz.ts` for a hard cap on the dots a bolt may hold).
 - Beat flashes are on or off. Fades are limited to data shading.
 
 ### What the Visualizer tests enforce

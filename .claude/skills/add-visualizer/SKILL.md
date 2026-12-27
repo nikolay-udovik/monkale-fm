@@ -10,7 +10,7 @@ A Visualizer is one file, `src/viz/modes/<id>.viz.ts`, with a default export fro
 1. Pick the id: lowercase letters, digits and `-`. The file name is `<id>.viz.ts`.
 2. Copy `src/viz/modes/_template.viz.ts.txt` to that path.
 3. Read the contract in `src/viz/modes/types.ts`: `VizModeDef`, `VizFrame` (the audio analysis) and `VizCtx` (canvas and cell grid). Pick `needs`: `'mono'` for most modes, `'stereo'` for L/R displays, `'none'` for audio-free ones.
-4. Study the closest existing mode: `waterfall.viz.ts` (image per cell), `radial.viz.ts` (dot grid), `rain.viz.ts` (capped text), `goniometer.viz.ts` (stereo).
+4. Study the closest existing mode: `waterfall.viz.ts` (image per cell), `radial.viz.ts` (dot grid), `lightning.viz.ts` (capped dots, on the beat), `goniometer.viz.ts` (stereo).
 5. Write `render` to these rules (`docs/design.md`, `CONTRIBUTING.md`):
    - Draw on `ctx.grid` cells or the 2x4 dot grid (`src/viz/cells.ts`).
    - Take colours from `frame.pal`; every fill is flat.
