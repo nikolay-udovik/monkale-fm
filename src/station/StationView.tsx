@@ -7,7 +7,7 @@ import { flagEmoji } from '../core/flags'
 import { vote } from '../api'
 import { EqView, HTTP_ONLY_TEXT, eqLabel, eqOnKey, eqSheetOpen, next, plainAudio, playStation, prev, retryLabel, togglePause, toggleRecording } from '../audio'
 import { CoverArt, CoverView } from '../extras'
-import { openShare } from '../share'
+import { copyStationLink, openShare } from '../share'
 import { StationRoomPanel, WhoIsHerePanel, chatPanelsOn, roomOnKey } from '../social'
 import { Badge, Box, WinKey } from '../ui/kit'
 import { mobile } from '../ui/mobile'
@@ -52,10 +52,12 @@ export function favoriteShown(addOnly = false): boolean {
   return true
 }
 
-export function shareShown(): boolean {
+/** `y`: copy the shown Station's link at once and say so in the status line (user, 2026-12-27: no QR sheet for a yank; the
+ *  share buttons still open it). */
+export function yankShown(): boolean {
   const { station } = shownStation()
   if (!station) return false
-  openShare(station)
+  void copyStationLink(station)
   return true
 }
 
@@ -103,7 +105,7 @@ export function stationOnKey(k: KeyInput): boolean {
     case 'A':
       return favoriteShown(true)
     case 'y':
-      return shareShown()
+      return yankShown()
     case 'o':
       return openHomepageShown()
     case 'm': {

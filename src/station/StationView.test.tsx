@@ -459,6 +459,17 @@ describe('Station page', () => {
     expect(settings.value.vizMode).toBe('panel')
   })
 
+  it('y copies the link to the shown Station at once (a status line), without opening the share sheet', async () => {
+    const { shareTarget } = await import('../share')
+    nowPlaying.value = { ...IDLE_NOW_PLAYING, station: ST, state: 'playing', access: 'cors' }
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(async () => {}) } })
+    shareTarget.value = null
+    expect(stationOnKey(key('y'))).toBe(true)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(shareTarget.value).toBeNull()
+    expect(status.value?.text).toContain('link copied')
+  })
+
   it('keys do nothing for the page when nothing is shown', () => {
     expect(stationOnKey(key('a'))).toBe(false)
     expect(stationOnKey(key('y'))).toBe(false)
