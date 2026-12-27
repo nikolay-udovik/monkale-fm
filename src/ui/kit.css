@@ -59,8 +59,6 @@ html.is-touch .mr-wk { display: none; }
 /* On a selected control the badge border follows the accent. */
 .keys-on [data-key]:hover::before, .keys-on [data-key]:focus-visible::before, .keys-on .is-sel[data-key]::before, .keys-on .is-sel [data-key]::before { border-color: var(--accent); }
 html.is-touch [data-key]::before { content: none; } html.is-touch [data-key]:empty { display: none; }
-/* The ★ of `set as default` has no key on touch: it is a glyph in front of the label. */
-html.is-touch .viz-default-btn::before { content: '★ '; }
 .mr-meter { letter-spacing: -0.1em; } /* block glyphs must touch: the one letter-spacing left */ .mr-meter__rest { color: var(--border); }
 .mr-btn { font: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
 .mr-btn:disabled { color: var(--muted); cursor: default; }

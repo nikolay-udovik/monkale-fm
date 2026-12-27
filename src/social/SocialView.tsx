@@ -98,9 +98,19 @@ export function roomOnKey(k: KeyInput, station?: RoomRef): boolean {
   }
 }
 
-const hm = (sec: number): string => {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * A message's time: `12:19` today, `Dec 20 12:19` on an earlier day (user, 2026-12-27: an old message read like one from today),
+ * with the year when it is not this year. Pure but for the clock (`now`).
+ */
+export function hm(sec: number, now = Date.now()): string {
   const d = new Date(sec * 1000)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  const n = new Date(now)
+  if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return t
+  const day = `${MONTHS[d.getMonth()]} ${d.getDate()}`
+  return d.getFullYear() === n.getFullYear() ? `${day} ${t}` : `${day} ${d.getFullYear()} ${t}`
 }
 
 /** Listeners whose Presence is on `stationUuid`. Pure. */

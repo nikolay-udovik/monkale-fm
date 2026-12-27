@@ -15,7 +15,7 @@ import { openSearchGuide, focusMap } from '../ui/actions'
 import { mobile, touch } from '../ui/mobile'
 import { kbps } from '../ui/format'
 import { clampIndex } from '../ui/virtual'
-import { chatPanelsOn, StationRoomPanel, Who, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
+import { chatPanelsOn, PersonaAvatar, StationRoomPanel, WhoIsHerePanel, chatUnread, joinStation, peekRoom, presenceSyncedAt, setSocialEnabled } from '../social'
 import { openShare } from '../share'
 import { MapCanvas } from './map/MapCanvas'
 import { SearchBar } from './SearchBar'
@@ -355,13 +355,15 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
   const self = liveSelf.value?.pubkey
   const playing = nowPlaying.value.station?.uuid === g.stationUuid
   const flag = flagEmoji(st.countrycode)
-  const max = 5
+  // Faces, not names (user, 2026-12-27: "why list every user with a full nickname; what if a Station has 100"): a row shows
+  // at most this many avatars, the selected one more, then "+N"; the names are in the Room's "who's here".
+  const max = props.sel ? 16 : 8
   // Phone: only what the row needs (user, 2026-12-19): the ▶ and the bold name already say you play it, so no "playing",
   // no "(you)" (your name is in the header), no "only you here" note and share.
   const phone = mobile.value
   const people = phone ? g.listeners.filter((l) => l.pubkey !== self) : g.listeners
   // We are always shown (first in our group), the rest collapse to the first few.
-  const shown = props.sel ? people : people.slice(0, max)
+  const shown = people.slice(0, max)
   const more = people.length - shown.length
   const meta = [st.codec ? st.codec.toUpperCase() : '', st.bitrate ? kbps(st.bitrate) : ''].filter(Boolean).join(' · ')
   return (
@@ -410,18 +412,12 @@ function LiveRow(props: { g: LiveGroup; st: Station; sel: boolean; i: number }) 
       </span>
       {(shown.length > 0 || more > 0) && (
       <span class="dc-live__who">
-        {shown.map((l) =>
-          l.pubkey === self ? (
-            <span class="dc-live__p dc-live__you tone-accent" key={l.pubkey}>
-              <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} /> (you)
-            </span>
-          ) : (
-            <span class="dc-live__p" key={l.pubkey}>
-              <Who pubkey={l.pubkey} label={l.label} size={16} cc={l.cc} />
-            </span>
-          ),
-        )}
-        {more > 0 && <span class="tone-muted">+{more} more</span>}
+        {shown.map((l) => (
+          <span class={`dc-live__face${l.pubkey === self ? ' is-you' : ''}`} key={l.pubkey} title={l.pubkey === self ? `${l.label} (you)` : l.label} aria-label={l.pubkey === self ? `${l.label} (you)` : l.label}>
+            <PersonaAvatar pubkey={l.pubkey} size={16} />
+          </span>
+        ))}
+        {more > 0 && <span class="tone-muted">+{more}</span>}
       </span>
       )}
       {!phone && g.mine && g.listeners.length === 1 && (

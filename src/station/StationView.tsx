@@ -314,7 +314,11 @@ function EqBox() {
       }
       right={
         <span>
-          {eqLabel()} {s.enabled ? <Badge tone="accent2">ON</Badge> : <Badge tone="muted">OFF</Badge>}
+          {eqLabel()} {s.enabled ? <Badge tone="accent2">ON</Badge> : <Badge tone="muted">OFF</Badge>}{' '}
+          {/* Its own close, next to the title: the box's corner holds Now playing's (user, 2026-12-27: no way out of the EQ). */}
+          <button class="st-link st-eqbox__x" onClick={toggleEqDrawer} title="close the EQ (Esc)">
+            [ ✕ close EQ ]
+          </button>
         </span>
       }
     >

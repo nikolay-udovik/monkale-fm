@@ -201,8 +201,8 @@ html.is-touch .mr-soc__bar .dim { display: none; }
 .mr-soc__pane { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 8px; }
 .mr-soc__room-title { color: var(--accent); padding: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.is-touch .mr-soc__row { grid-template-columns: 2ch minmax(0, 1fr) auto auto; align-items: center; column-gap: 8px; min-height: 48px; padding: 0 4px; }
-.mr-soc__btn { min-height: 36px; padding: 0 12px; background: none; border: 1px solid var(--accent); color: var(--accent); font: inherit; cursor: pointer; }
-.mr-soc__btn--wide { min-height: 48px; padding: 0 20px; margin-bottom: 8px; }
+html.is-touch .mr-soc__btn { min-height: 36px; padding: 0 12px; background: none; border: 1px solid var(--accent); color: var(--accent); font: inherit; cursor: pointer; }
+html.is-touch .mr-soc__btn--wide { min-height: 48px; padding: 0 20px; margin-bottom: 8px; }
 html.is-touch .mr-soc__row.is-sel { background: var(--fg); color: var(--bg); }
 html.is-touch .mr-soc__msg { padding: 6px 4px; }
 html.is-touch .mr-soc__input { gap: 8px; align-items: center; padding: 6px 0 8px; }

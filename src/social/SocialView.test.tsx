@@ -267,3 +267,14 @@ describe('the chat panels', () => {
     expect(chatPanelsOn.value).toBe(true)
   })
 })
+
+describe('message times', () => {
+  it('today: the time; an earlier day: the date too; another year: the year too', async () => {
+    const { hm } = await import('./SocialView')
+    const now = new Date(2026, 11, 27, 15, 0).getTime()
+    const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m, d, h, min).getTime() / 1000
+    expect(hm(at(2026, 11, 27, 12, 19), now)).toBe('12:19')
+    expect(hm(at(2026, 11, 20, 12, 19), now)).toBe('Dec 20 12:19')
+    expect(hm(at(2025, 0, 3, 9, 5), now)).toBe('Jan 3 2025 09:05')
+  })
+})

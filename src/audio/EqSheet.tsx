@@ -31,7 +31,7 @@ export function EqSheet() {
           {eq.value.enabled ? 'on' : 'off'} · {eqLabel()}
         </span>
         <button class="mr-btn mr-eqsheet__x" aria-label="Close the equalizer" onClick={close}>
-          ✕
+          ✕ close EQ
         </button>
       </div>
       <div class="mr-eqsheet__body">

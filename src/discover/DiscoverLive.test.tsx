@@ -65,8 +65,9 @@ describe('Discover Live view', () => {
   })
 
   const rows = () => [...root.querySelectorAll('.dc-live')]
+  const faces = (row: Element) => [...row.querySelectorAll('.dc-live__face')].map((f) => f.getAttribute('aria-label'))
 
-  it('rows: flag and name, codec and bitrate, listener count, avatars with country flags (pirate flag without a cc)', () => {
+  it('rows: flag and name, codec and bitrate, listener count, and a face per listener (the name in its label)', () => {
     listeners.value = [pres('aa', 'jazz', 5, { cc: 'DE' }), pres('bb', 'jazz', 4, { cc: 'FR' }), pres('cc', 'rock', 3)]
     act(() => setDiscoverView('live'))
     expect(rows().length).toBe(2)
@@ -76,23 +77,21 @@ describe('Discover Live view', () => {
     expect(t).toContain('MP3 · 128')
     expect(t).toContain('◆ 2 listening')
     expect(rows()[0]!.querySelectorAll('.mr-pa').length).toBe(2)
-    expect([...rows()[0]!.querySelectorAll('.mr-flag')].map((f) => f.textContent)).toEqual(['🇩🇪', '🇫🇷'])
+    expect(faces(rows()[0]!)).toEqual(['Nameaa', 'Namebb'])
+    expect(rows()[0]!.textContent).not.toContain('Nameaa') // faces, not names: the names are in the Room's "who's here"
     expect(rows()[1]!.textContent).toContain('◆ 1 listening')
-    // a Listener without a cc shows the pirate flag
-    expect([...rows()[1]!.querySelectorAll('.mr-flag')].map((f) => f.textContent)).toEqual(['🏴‍☠️'])
     expect(root.textContent).not.toContain('GUEST')
   })
 
-  it('shows up to 5 avatars, the selected row shows all listeners', () => {
-    listeners.value = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((p, i) => pres(p, 'jazz', 10 - i))
+  it('a crowded Station stays one row high: 16 faces when selected, 8 otherwise, then +N', () => {
+    listeners.value = Array.from({ length: 20 }, (_, i) => pres(`p${i}`, 'jazz', 30 - i))
     act(() => setDiscoverView('live'))
-    expect(rows()[0]!.querySelectorAll('.mr-pa').length).toBe(7) // selected (cursor 0): everyone
-    expect(rows()[0]!.querySelectorAll('.mr-who').length).toBe(7)
-    act(() => void (listeners.value = [...listeners.value, ...['x', 'y', 'z'].map((p) => pres(p, 'rock', 1))]))
-    // move the cursor to the second row: the first collapses to 5 and a "+2 more"
+    expect(rows()[0]!.querySelectorAll('.dc-live__face').length).toBe(16) // selected (cursor 0)
+    expect(rows()[0]!.textContent).toContain('+4')
+    act(() => void (listeners.value = [...listeners.value, pres('x', 'rock', 1)]))
     act(() => (rows()[1] as HTMLElement).click())
-    expect(rows()[0]!.querySelectorAll('.mr-pa').length).toBe(5)
-    expect(rows()[0]!.textContent).toContain('+2 more')
+    expect(rows()[0]!.querySelectorAll('.dc-live__face').length).toBe(8)
+    expect(rows()[0]!.textContent).toContain('+12')
   })
 
   it('Enter in the list Joins the selected Station; the button Joins too; a and d do nothing', () => {
