@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetApiState, stationsNear } from './client'
+import { resetApiState, stationsInRegion, stationsNear } from './client'
 
 beforeEach(() => {
   resetApiState()
@@ -24,5 +24,18 @@ describe('stationsNear', () => {
     expect(url.searchParams.get('geo_distance')).toBe('150000')
     expect(url.searchParams.get('has_geo_info')).toBe('true')
     expect(url.searchParams.get('limit')).toBe('300')
+  })
+})
+
+describe('stationsInRegion (user, 2026-12-28)', () => {
+  it('asks for the exact state in the country, Stations without coordinates only', async () => {
+    await stationsInRegion('JP', 'Tokyo', 600)
+    const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]))
+    const url = new URL(calls.find((u) => u.includes('stations/search'))!)
+    expect(url.searchParams.get('countrycode')).toBe('JP')
+    expect(url.searchParams.get('state')).toBe('Tokyo')
+    expect(url.searchParams.get('stateExact')).toBe('true')
+    expect(url.searchParams.get('has_geo_info')).toBe('false')
+    expect(url.searchParams.get('limit')).toBe('600')
   })
 })

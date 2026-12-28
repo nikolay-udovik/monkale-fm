@@ -21,3 +21,4 @@ dist
 
 # Generated at release (task density): the map's Station counts
 /public/data/density.bin
+/public/data/regions.json

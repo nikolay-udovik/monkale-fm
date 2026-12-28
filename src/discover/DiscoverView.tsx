@@ -25,6 +25,7 @@ import {
   showOnMap,
   backToList,
   discoverList,
+  countryOnlyRows,
   discoverRegion,
   discoverView,
   type DiscoverViewId,
@@ -149,6 +150,29 @@ function DiscoverHints() {
 }
 
 /** The zoomed-in list is empty: say where, and how to look everywhere instead. */
+/**
+ * Zoomed in: the Stations of the countries in view that have no location the map knows (no coordinates, no known city),
+ * "+67 in Japan without a location". A click runs that country's search (user, 2026-12-28: [116] near Tokyo, 3 in the list).
+ */
+function NoLocationLine() {
+  const rows = countryOnlyRows.value
+  if (!rows.length || searchActive.value) return null
+  const shown = rows.slice(0, 3)
+  return (
+    <div class="dc-noloc tone-muted">
+      {shown.map((r, i) => (
+        <Fragment key={r.cc}>
+          {i > 0 && ', '}
+          <button class="dc-guidelink" onMouseDown={noFocus} onClick={() => void runSearch(`cc:${r.cc}`)} title={`Search all Stations in ${r.country}`}>
+            +{r.n} in {r.country}
+          </button>
+        </Fragment>
+      ))}
+      {rows.length > shown.length && `, +${rows.length - shown.length} more countries`} without a location
+    </div>
+  )
+}
+
 function NothingInView() {
   const where = viewPlace.value
   return (
@@ -675,6 +699,7 @@ function MobileDiscover() {
             onMap={showOnMap}
           />
         )}
+        {!live && inview && pane === 'list' && !filtersOpen.value && <NoLocationLine />}
       </div>
     </div>
   )
@@ -766,6 +791,7 @@ export function DiscoverView() {
                 onNearEnd={inview ? undefined : nextPage}
               />
             )}
+            {!live && inview && <NoLocationLine />}
           </div>
         </Box>
         {three ? (

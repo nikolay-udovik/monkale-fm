@@ -25,6 +25,11 @@ export interface RBSearchParams {
   bitrateMax?: number
   is_https?: boolean
   has_geo_info?: boolean
+  /** Only Stations without coordinates (`has_geo_info=false`). */
+  noGeo?: boolean
+  /** Radio Browser's `state` (often the city), matched exactly with `stateExact`. */
+  state?: string
+  stateExact?: boolean
   /** Radius search: the three go together (geo_distance alone is an HTTP 500). geo_distance is in metres. */
   geo_lat?: number
   geo_long?: number
@@ -247,6 +252,11 @@ function buildSearchQuery(p: RBSearchParams): string {
   if (p.bitrateMax != null) u.set('bitrateMax', String(p.bitrateMax))
   if (p.is_https) u.set('is_https', 'true')
   if (p.has_geo_info) u.set('has_geo_info', 'true')
+  else if (p.noGeo) u.set('has_geo_info', 'false')
+  if (p.state) {
+    u.set('state', p.state)
+    if (p.stateExact) u.set('stateExact', 'true')
+  }
   if (p.geo_lat != null && p.geo_long != null) {
     u.set('geo_lat', p.geo_lat.toFixed(5))
     u.set('geo_long', p.geo_long.toFixed(5))
@@ -282,6 +292,14 @@ export async function stationsNear(
     { has_geo_info: true, geo_lat: lat, geo_long: lon, geo_distance: radiusM, order: 'votes', reverse: true, limit },
     signal,
   )
+}
+
+/**
+ * The Stations without coordinates whose `state` is exactly `state` in country `cc`, most voted first: the ones the map puts
+ * at that city (src/discover/map/regions.ts). The near search cannot find them: it asks for coordinates.
+ */
+export async function stationsInRegion(cc: string, state: string, limit: number, signal?: AbortSignal): Promise<Station[]> {
+  return searchStations({ countrycode: cc, state, stateExact: true, noGeo: true, order: 'votes', reverse: true, limit }, signal)
 }
 
 export async function topVoted(limit: number, signal?: AbortSignal): Promise<Station[]> {

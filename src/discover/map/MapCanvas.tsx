@@ -51,6 +51,9 @@ import {
   setRegion,
   showPlayingOnMap,
   densityCells,
+  regionApprox,
+  regionMatching,
+  regionStations,
   nearMatching,
   searchActive,
   admin1,
@@ -66,13 +69,19 @@ const MINUTE_MS = 60_000
  * The density counts to draw (data/density.bin), less the Stations drawn as markers. Only without a search (a search shows
  * its own results) and outside Live. Kept while the inputs are the same objects (layers rebuild on every view change).
  */
-let densityMemo: { cells: readonly DensityCell[]; res: readonly Station[]; near: readonly Station[]; points: DensityPoint[] } | null = null
-function densityLayer(res: readonly Station[], near: readonly Station[]): DensityPoint[] | undefined {
+let densityMemo: { cells: readonly DensityCell[]; res: readonly Station[]; near: readonly Station[]; region: readonly Station[]; points: DensityPoint[] } | null = null
+function densityLayer(res: readonly Station[], near: readonly Station[], region: readonly Station[]): DensityPoint[] | undefined {
   const cells = densityCells.value
   if (!cells || liveNowOn.value || searchActive.value) return undefined
-  if (densityMemo?.cells !== cells || densityMemo.res !== res || densityMemo.near !== near) {
+  if (densityMemo?.cells !== cells || densityMemo.res !== res || densityMemo.near !== near || densityMemo.region !== region) {
     const loaded = [...res, ...near].flatMap((s) => (s.geo ? [s.geo] : []))
-    densityMemo = { cells, res, near, points: densityPoints(cells, loaded) }
+    // The region Stations (no coordinates, at their city) are drawn as markers too: off their cell's count.
+    const at = regionApprox.peek()
+    for (const s of region) {
+      const p = at.get(s.uuid)
+      if (p) loaded.push(p)
+    }
+    densityMemo = { cells, res, near, region, points: densityPoints(cells, loaded) }
   }
   return densityMemo.points
 }
@@ -85,6 +94,8 @@ function buildLayers(): Layers {
   const near: Station[] = []
   // With a search, only the Stations around the view that match it.
   for (const s of nearMatching.value) if (s.geo && !inRes.has(s.uuid)) near.push(s)
+  // Stations without coordinates fetched for the regions in view, at their city (approx. markers).
+  for (const s of regionMatching.value) if (approx0.has(s.uuid) && !inRes.has(s.uuid)) near.push(s)
   const hoverId = hoverUuid.value
   const approx = approx0
   const np = nowPlaying.value.station
@@ -107,7 +118,7 @@ function buildLayers(): Layers {
     }
   }
   return {
-    density: densityLayer(results.value, nearStations.value),
+    density: densityLayer(results.value, nearStations.value, regionStations.value),
     results: res,
     near,
     favorites: favorites.value.map((f) => f.station).filter((s) => s.geo),

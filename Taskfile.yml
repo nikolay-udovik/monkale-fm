@@ -177,7 +177,7 @@ tasks:
       - bun run typecheck
 
   density:
-    desc: Count every Radio Browser Station per 0.5° map cell into public/data/density.bin (the map's clusters; downloads the whole directory once). task release runs it
+    desc: Count every Radio Browser Station per 0.5° map cell into public/data/density.bin (the map clusters) and the Stations without coordinates into public/data/regions.json (downloads the whole directory once). task release runs it
     cmds:
       - bun scripts/gen-density.ts
 

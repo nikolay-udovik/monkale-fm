@@ -1,4 +1,5 @@
-// Generates public/data/density.bin: how many Radio Browser Stations sit in each 0.5° cell of the world (src/discover/map/density.ts).
+// Generates public/data/density.bin: how many Radio Browser Stations sit in each 0.5° cell of the world (src/discover/map/density.ts),
+// and public/data/regions.json: the Stations without coordinates, by city or by country (src/discover/map/regions.ts).
 // `task density` runs it, and `task release` before every build, so each release maps the directory as it was that day.
 // The whole directory comes down once (tens of MB of JSON); only the counts go into the file (tens of KB).
 // Run: bun scripts/gen-density.ts
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { decodePlaces } from '../src/discover/geobin'
 import { buildCountryAnchors } from '../src/discover/map/approx'
 import { binStations, encodeDensity } from '../src/discover/map/density'
+import { buildRegions } from '../src/discover/map/regions'
 import { buildPlaceIndex } from '../src/search/placeIndex'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..')
@@ -51,7 +53,15 @@ const stations: Placed[] = raw.map((r) => {
   return { geo, state: text(o.state), country: text(o.country), countrycode: text(o.countrycode) }
 })
 const places = decodePlaces(new Uint8Array(readFileSync(join(ROOT, 'public/data/places.bin'))))
-const cells = binStations(stations, buildCountryAnchors(places), buildPlaceIndex(places).byName)
+const anchors = buildCountryAnchors(places)
+const byName = buildPlaceIndex(places).byName
+const cells = binStations(stations, anchors, byName)
+const regions = buildRegions(stations, anchors, byName)
+const regionsJson = JSON.stringify(regions)
+writeFileSync(join(ROOT, 'public/data/regions.json'), regionsJson)
+const byCity = regions.filter((r) => r[1]).reduce((n, r) => n + r[4], 0)
+const byCountry = regions.filter((r) => !r[1]).reduce((n, r) => n + r[4], 0)
+console.log(`regions: ${regions.length} groups, ${byCity} Stations without coordinates at a known city, ${byCountry} by country only; ${regionsJson.length} bytes`)
 const bin = encodeDensity(cells)
 writeFileSync(join(ROOT, 'public/data/density.bin'), bin)
 const exact = cells.reduce((n, c) => n + c.exact, 0)

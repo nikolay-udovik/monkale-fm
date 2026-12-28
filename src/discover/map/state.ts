@@ -2,7 +2,7 @@
 // the list source, and the list <-> map selection sync. Module-level, so the view survives tab switches.
 import { computed, effect, signal } from '@preact/signals'
 import { playStation } from '../../audio'
-import { stationsByUuid, stationsNear } from '../../api'
+import { stationsByUuid, stationsInRegion, stationsNear } from '../../api'
 import { account, cursors, favorites, history, lastQuery, listeners, mutes, nowPlaying, results, setCursor, setStatus, settings } from '../../core/store'
 import type { Station } from '../../core/types'
 import { type LiveSelf, knownStations, liveGroups as buildLiveGroups, liveStation, missingUuids } from '../live'
@@ -21,7 +21,8 @@ import { refreshPresence } from '../../social/engine'
 import type { Place } from '../geobin'
 import { type Admin1, type GeoData, type GeoPaths, buildGeoPaths, loadAdmin1, loadGeoData } from './geodata'
 import { type ApproxPoint, buildCountryAnchors, stationPoint } from './approx'
-import { createNearFetcher } from './near'
+import { NEAR_MIN_ZOOM, NEAR_TTL_MS, createNearFetcher } from './near'
+import { REGION_LIMIT, type RegionEntry, countryOnlyInView, regionKey, regionsInView } from './regions'
 import { type DensityCell, decodeDensity } from './density'
 import { fetchWithTimeout } from '../../core/util'
 import {
@@ -305,6 +306,7 @@ export function ensureMapData(): void {
     () => undefined,
   )
   void loadDensity()
+  void loadRegions()
 }
 
 export { ADMIN1_NAMES_ZOOM, ADMIN1_ZOOM } from './zoomLevels'
@@ -336,6 +338,85 @@ async function loadDensity(): Promise<void> {
     log('map', `density.bin not loaded (${e instanceof Error ? e.message : String(e)}): the map shows only what it fetched`, 'debug')
   }
 }
+
+// ---------- Stations without coordinates, by region (src/discover/map/regions.ts) ----------
+
+/** Where the Stations without coordinates are (data/regions.json, made at release). Null until loaded, or in a dev build. */
+export const regionEntries = signal<RegionEntry[] | null>(null)
+export const REGIONS_URL = './data/regions.json'
+
+async function loadRegions(): Promise<void> {
+  try {
+    const res = await fetchWithTimeout(REGIONS_URL, { timeoutMs: 15000 })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = (await res.json()) as unknown
+    if (!Array.isArray(data)) throw new Error('not a list')
+    regionEntries.value = data.filter((e): e is RegionEntry => Array.isArray(e) && e.length === 6 && typeof e[0] === 'string' && typeof e[1] === 'string' && typeof e[2] === 'number' && typeof e[3] === 'number' && typeof e[4] === 'number')
+    log('map', `regions: ${regionEntries.value.length} groups of Stations without coordinates`)
+  } catch (e) {
+    log('map', `regions.json not loaded (${e instanceof Error ? e.message : String(e)}): Stations without coordinates are not fetched for a zoomed-in view`, 'debug')
+  }
+}
+
+/** The Stations without coordinates fetched for the regions in zoomed-in views (all fetched this session, deduped). */
+export const regionStations = signal<Station[]>([])
+const regionCache = new Map<string, { stations: Station[]; at: number }>()
+const regionAsked = new Set<string>()
+
+function publishRegions(): void {
+  const seen = new Map<string, Station>()
+  for (const e of regionCache.values()) for (const s of e.stations) if (!s.geo && !seen.has(s.uuid)) seen.set(s.uuid, s)
+  regionStations.value = [...seen.values()]
+}
+
+/** Fetch the regions in the settled view that are not cached yet, one at a time (a few per view, biggest first). */
+async function fetchRegions(list: RegionEntry[]): Promise<void> {
+  for (const e of list) {
+    const k = regionKey(e)
+    const hit = regionCache.get(k)
+    if ((hit && Date.now() - hit.at < NEAR_TTL_MS) || regionAsked.has(k)) continue
+    regionAsked.add(k)
+    try {
+      const stations = await stationsInRegion(e[0], e[1], REGION_LIMIT)
+      regionCache.set(k, { stations, at: Date.now() })
+      publishRegions()
+    } catch (err) {
+      log('map', `region ${k}: ${err instanceof Error ? err.message : String(err)}`, 'debug')
+    } finally {
+      regionAsked.delete(k)
+    }
+  }
+}
+
+/** The countries in the zoomed-in view whose Stations have no location the map knows (the list's "+N in Japan" rows). */
+export const countryOnlyRows = computed(() => {
+  const entries = regionEntries.value
+  const v = settledView.value
+  const { w, h } = mapSize.value
+  if (!entries || !isZoomedIn(v) || !w || !h) return []
+  return countryOnlyInView(entries, v, w, h)
+})
+
+/** The region Stations that match the search (all of them without one). */
+export const regionMatching = computed<Station[]>(() => {
+  const st = regionStations.value
+  if (!searchActive.value) return st
+  const keep = compileFilter(mapQuery.value)
+  return st.filter(keep)
+})
+
+/** The region Stations at their city (the point regions.json grouped them by). */
+export const regionApprox = computed(() => {
+  const out = new Map<string, ApproxPoint>()
+  const anchors = countryAnchors.value
+  if (!anchors) return out
+  const cities = cityIndex.value
+  for (const st of regionStations.value) {
+    const at = stationPoint(anchors, st, cities)
+    if (at) out.set(st.uuid, { lat: at.lat, lon: at.lon, country: at.country ?? '', ...(at.place ? { place: at.place } : {}) })
+  }
+  return out
+})
 
 // ---------- near-view Stations ----------
 
@@ -445,7 +526,7 @@ export const nearMatching = computed<Station[]>(() => {
 
 /** What the map plots and the in-view list draws from: the results and the Stations near the view (those that match, with a search). */
 function mapSources(): Station[][] {
-  return [results.value, nearMatching.value]
+  return [results.value, nearMatching.value, regionMatching.value]
 }
 
 /** A search's results without coordinates, at their city or country, so they are on the map too. */
@@ -462,10 +543,19 @@ export const resultApprox = computed(() => {
   return out
 })
 
+/** Approximate points the in-view list places Stations without coordinates at: a search's results, then the region Stations. */
+const listApprox = computed(() => {
+  const r = regionApprox.value
+  if (!r.size) return resultApprox.value
+  const out = new Map<string, ApproxPoint>(r)
+  for (const [k, p] of resultApprox.value) out.set(k, p)
+  return out
+})
+
 /** The Stations in view, nearest the centre first, or in the order the Listener picked (sort:clicks and so on). */
 export const inViewList = computed<Station[]>(() => {
   const { w, h } = mapSize.value
-  const list = stationsInView(mapSources(), settledView.value, w, h, undefined, resultApprox.value)
+  const list = stationsInView(mapSources(), settledView.value, w, h, undefined, listApprox.value)
   const sort = mapQuery.value.sort
   return sort.length ? sortStations(list, sort) : list
 })
@@ -558,7 +648,7 @@ export const liveNowList = computed<Station[]>(() => {
  * play. Only Stations with a known country; an exact `geo` is never replaced. Empty until the places load.
  */
 export const approxPoints = computed(() => {
-  const out = new Map<string, ApproxPoint>(resultApprox.value)
+  const out = new Map<string, ApproxPoint>(listApprox.value)
   const anchors = countryAnchors.value
   if (!anchors) return out
   const cities = cityIndex.value
@@ -770,3 +860,12 @@ export function viewSummary(v: View, w: number, h: number): string {
   const b = viewBounds(v, w, h)
   return `${v.lat.toFixed(2)}°, ${v.lon.toFixed(2)}° · ${v.zoom < 10 ? v.zoom.toFixed(1) : Math.round(v.zoom)}× · ${Math.abs(b.north - b.south).toFixed(b.north - b.south < 2 ? 2 : 0)}° tall`
 }
+
+// Zoomed in on Search: fetch the Stations without coordinates of the regions in view (after discoverView is defined).
+effect(() => {
+  const entries = regionEntries.value
+  const v = settledView.value
+  const { w, h } = mapSize.value
+  if (!entries || v.zoom < NEAR_MIN_ZOOM || discoverView.value !== 'search' || !w || !h) return
+  void fetchRegions(regionsInView(entries, v, w, h))
+})
